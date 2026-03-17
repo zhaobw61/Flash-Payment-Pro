@@ -1,27 +1,37 @@
-import { getState } from "../models/store.js";
+import { PaymentLinkModel } from "../models/index.js";
 import { newId } from "../utils/id.js";
-import { signPaymentRequest } from "./SignatureService.js";
-import { buildPayUrl } from "./UrlBuilder.js";
+import { normalizeSharedPaymentRequest, signPaymentRequest } from "../lib/SignatureService.js";
+import { buildPayUrl } from "../lib/UrlBuilder.js";
 
-const TRON_ZERO_ADDRESS = "T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb";
-
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
+/**
+ * 构建支付参数并做签名标准化。
+ * @param {object} project 项目信息。
+ * @param {object} source 来源参数（订单/链接）。
+ * @returns {object}
+ */
 export function buildPayParams(project, source) {
-  // 步骤1：生成秒级时间戳，用于计算签名过期时间。
   const now = Math.floor(Date.now() / 1000);
+  const rawToken = source.tokenAddress || source.token || "";
 
-  // 步骤2：按支付页规范组装参数对象。
-  return {
-    chainId: "3448148188",
+  const normalized = normalizeSharedPaymentRequest({
     contractAddress: project.contractAddress,
     projectId: project.projectId,
     recipient: source.recipient || project.recipientAddress,
     amount: source.amountSun || source.amount,
     serialNo: source.merchantOrderNo || source.paymentLinkId,
     deadline: now + 1800,
-    // SharedPayment 当前仅支持 TRX（链上 token=address(0)）。
-    token: source.tokenAddress || source.token || TRON_ZERO_ADDRESS,
+    token: rawToken,
+  });
+
+  return {
+    chainId: normalized.chainId,
+    contractAddress: normalized.contractAddress,
+    projectId: normalized.request.projectId,
+    recipient: normalized.request.recipient,
+    amount: normalized.request.amount,
+    serialNo: normalized.request.serialNo,
+    deadline: normalized.request.deadline,
+    token: rawToken === "TRX" ? "" : rawToken,
     redirect: source.redirect || "",
     brand: source.brand || project.brandName || "flash-payment",
     lang: source.lang || "zh",
@@ -29,10 +39,14 @@ export function buildPayParams(project, source) {
   };
 }
 
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
-export function createFixedPriceLink(payload, project, merchantId) {
-  // 步骤1：生成支付链接主键并构建基础业务字段。
+/**
+ * 创建固定金额支付链接。
+ * @param {object} payload 创建参数。
+ * @param {object} project 项目信息。
+ * @param {string} merchantId 商户ID。
+ * @returns {Promise<object>}
+ */
+export async function createFixedPriceLink(payload, project, merchantId) {
   const paymentLinkId = newId("plink");
   const base = {
     paymentLinkId,
@@ -41,8 +55,8 @@ export function createFixedPriceLink(payload, project, merchantId) {
     name: payload.name,
     amount: payload.amount,
     amountSun: payload.amountSun || payload.amount,
-    token: payload.token || "TRX",
-    tokenAddress: payload.tokenAddress || TRON_ZERO_ADDRESS,
+    token: payload.token || "",
+    tokenAddress: payload.tokenAddress || "",
     redirect: payload.redirect || "",
     brand: payload.brand || project.brandName || "",
     lang: payload.lang || "zh",
@@ -52,50 +66,45 @@ export function createFixedPriceLink(payload, project, merchantId) {
     createdAt: new Date().toISOString(),
   };
 
-  // 步骤2：组装支付参数并生成签名。
   const payParams = buildPayParams(project, base);
   const signature = signPaymentRequest(payParams);
-
-  // 步骤3：拼接支付 URL。
   const paymentUrl = buildPayUrl({ ...payParams, signature });
 
-  // 步骤4：写入存储并返回完整链接对象。
   const link = { ...base, paymentUrl };
-  getState().paymentLinks.set(paymentLinkId, link);
+  await PaymentLinkModel.create(link);
   return link;
 }
 
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
-export function listPaymentLinks(projectId, merchantId) {
-  // 步骤1：先在商户范围内查询支付链接。
-  const items = [...getState().paymentLinks.values()].filter((item) => item.merchantId === merchantId);
-
-  // 步骤2：未指定项目则直接返回。
-  if (!projectId) return items;
-
-  // 步骤3：指定项目时按 projectId 过滤。
-  return items.filter((item) => item.projectId === projectId);
+/**
+ * 查询支付链接列表。
+ * @param {string} projectId 项目ID（可选）。
+ * @param {string} merchantId 商户ID。
+ * @returns {Promise<object[]>}
+ */
+export async function listPaymentLinks(projectId, merchantId) {
+  const query = { merchantId };
+  if (projectId) query.projectId = projectId;
+  return PaymentLinkModel.find(query).sort({ createdAt: -1 }).lean().exec();
 }
 
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
-export function getPaymentLink(paymentLinkId) {
-  // 步骤1：按链接 ID 查询，不存在返回 null。
-  return getState().paymentLinks.get(paymentLinkId) || null;
+/**
+ * 按链接ID查询支付链接。
+ * @param {string} paymentLinkId 支付链接ID。
+ * @returns {Promise<object|null>}
+ */
+export async function getPaymentLink(paymentLinkId) {
+  return PaymentLinkModel.findOne({ paymentLinkId }).lean().exec();
 }
 
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
-export function disablePaymentLink(paymentLinkId) {
-  // 步骤1：先读取原链接记录。
-  const old = getPaymentLink(paymentLinkId);
+/**
+ * 禁用支付链接。
+ * @param {string} paymentLinkId 支付链接ID。
+ * @returns {Promise<object|null>}
+ */
+export async function disablePaymentLink(paymentLinkId) {
+  const old = await getPaymentLink(paymentLinkId);
   if (!old) return null;
-
-  // 步骤2：把状态置为 disabled。
   const updated = { ...old, status: "disabled" };
-
-  // 步骤3：写回存储并返回更新结果。
-  getState().paymentLinks.set(paymentLinkId, updated);
+  await PaymentLinkModel.updateOne({ paymentLinkId }, { $set: { status: "disabled" } }).exec();
   return updated;
 }

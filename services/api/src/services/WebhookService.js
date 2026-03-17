@@ -1,45 +1,52 @@
-import { getState } from "../models/store.js";
-import { newId } from "../utils/id.js";
 import crypto from "crypto";
+import { WebhookDeliveryModel, WebhookModel } from "../models/index.js";
+import { newId } from "../utils/id.js";
 
-if (!getState().webhooks) {
-  getState().webhooks = new Map();
-}
-
-if (!getState().webhookDeliveries) {
-  getState().webhookDeliveries = new Map();
-}
-
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
-export function saveConfig(projectId, payload) {
-  const current = getState().webhooks.get(projectId) || {};
+/**
+ * 创建或更新项目 Webhook 配置。
+ * @param {string} projectId 项目ID。
+ * @param {object} payload Webhook配置参数。
+ * @returns {Promise<object>}
+ */
+export async function saveConfig(projectId, payload) {
+  const current = await WebhookModel.findOne({ projectId }).lean().exec();
   const config = {
     projectId,
-    url: payload.url || current.url || "",
-    secret: payload.secret || current.secret || "",
-    enabled: payload.enabled ?? current.enabled ?? true,
+    url: payload.url || current?.url || "",
+    secret: payload.secret || current?.secret || "",
+    enabled: payload.enabled ?? current?.enabled ?? true,
     updatedAt: new Date().toISOString(),
   };
-  getState().webhooks.set(projectId, config);
+  await WebhookModel.updateOne({ projectId }, { $set: config }, { upsert: true }).exec();
   return config;
 }
 
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
-export function getConfig(projectId) {
-  return getState().webhooks.get(projectId) || null;
+/**
+ * 查询项目 Webhook 配置。
+ * @param {string} projectId 项目ID。
+ * @returns {Promise<object|null>}
+ */
+export async function getConfig(projectId) {
+  return WebhookModel.findOne({ projectId }).lean().exec();
 }
 
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
-export function listDeliveries(projectId) {
-  return [...getState().webhookDeliveries.values()].filter((item) => item.projectId === projectId);
+/**
+ * 查询项目 Webhook 投递记录。
+ * @param {string} projectId 项目ID。
+ * @returns {Promise<object[]>}
+ */
+export async function listDeliveries(projectId) {
+  return WebhookDeliveryModel.find({ projectId }).sort({ createdAt: -1 }).lean().exec();
 }
 
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
-export function pushDelivery(projectId, eventType, payload) {
+/**
+ * 创建待投递 Webhook 任务。
+ * @param {string} projectId 项目ID。
+ * @param {string} eventType 事件类型。
+ * @param {object} payload 事件载荷。
+ * @returns {Promise<object>}
+ */
+export async function pushDelivery(projectId, eventType, payload) {
   const deliveryId = newId("wh");
   const delivery = {
     deliveryId,
@@ -51,69 +58,87 @@ export function pushDelivery(projectId, eventType, payload) {
     responseCode: null,
     createdAt: new Date().toISOString(),
   };
-  getState().webhookDeliveries.set(deliveryId, delivery);
+  await WebhookDeliveryModel.create(delivery);
   return delivery;
 }
 
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
-export function markDeliverySuccess(deliveryId, responseCode = 200) {
-  const old = getState().webhookDeliveries.get(deliveryId);
-  if (!old) return null;
-  const updated = {
-    ...old,
-    status: "success",
-    responseCode,
-    deliveredAt: new Date().toISOString(),
-  };
-  getState().webhookDeliveries.set(deliveryId, updated);
-  return updated;
+/**
+ * 将投递任务标记为成功。
+ * @param {string} deliveryId 投递ID。
+ * @param {number} [responseCode=200] HTTP响应码。
+ * @returns {Promise<object|null>}
+ */
+export async function markDeliverySuccess(deliveryId, responseCode = 200) {
+  await WebhookDeliveryModel.updateOne(
+    { deliveryId },
+    { $set: { status: "success", responseCode, deliveredAt: new Date().toISOString() } },
+  );
+  return WebhookDeliveryModel.findOne({ deliveryId }).lean().exec();
 }
 
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
-export function markDeliveryFailed(deliveryId, responseCode = null, errorMessage = "delivery failed") {
-  const old = getState().webhookDeliveries.get(deliveryId);
-  if (!old) return null;
-  const updated = {
-    ...old,
-    status: "failed",
-    responseCode,
-    errorMessage,
-    failedAt: new Date().toISOString(),
-  };
-  getState().webhookDeliveries.set(deliveryId, updated);
-  return updated;
+/**
+ * 将投递任务标记为失败。
+ * @param {string} deliveryId 投递ID。
+ * @param {number|null} [responseCode=null] HTTP响应码。
+ * @param {string} [errorMessage="delivery failed"] 错误信息。
+ * @returns {Promise<object|null>}
+ */
+export async function markDeliveryFailed(deliveryId, responseCode = null, errorMessage = "delivery failed") {
+  await WebhookDeliveryModel.updateOne(
+    { deliveryId },
+    {
+      $set: {
+        status: "failed",
+        responseCode,
+        errorMessage,
+        failedAt: new Date().toISOString(),
+      },
+    },
+  );
+  return WebhookDeliveryModel.findOne({ deliveryId }).lean().exec();
 }
 
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
-export function retryDelivery(deliveryId) {
-  const old = getState().webhookDeliveries.get(deliveryId);
+/**
+ * 标记任务重试并递增尝试次数。
+ * @param {string} deliveryId 投递ID。
+ * @returns {Promise<object|null>}
+ */
+export async function retryDelivery(deliveryId) {
+  const old = await WebhookDeliveryModel.findOne({ deliveryId }).lean().exec();
   if (!old) return null;
-  const updated = {
-    ...old,
-    attempt: old.attempt + 1,
-    status: "retrying",
-    retriedAt: new Date().toISOString(),
-  };
-  getState().webhookDeliveries.set(deliveryId, updated);
-  return updated;
+  await WebhookDeliveryModel.updateOne(
+    { deliveryId },
+    {
+      $set: {
+        attempt: (old.attempt || 0) + 1,
+        status: "retrying",
+        retriedAt: new Date().toISOString(),
+      },
+    },
+  );
+  return WebhookDeliveryModel.findOne({ deliveryId }).lean().exec();
 }
 
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
+/**
+ * 计算 Webhook 负载签名。
+ * @param {string} payload 待签名文本。
+ * @param {string} secret 签名密钥。
+ * @returns {string}
+ */
 export function signPayload(payload, secret) {
   return crypto.createHmac("sha256", secret).update(payload).digest("hex");
 }
 
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
+/**
+ * 实际执行 Webhook HTTP 投递。
+ * @param {string} deliveryId 投递ID。
+ * @returns {Promise<object|null>}
+ */
 export async function deliverEvent(deliveryId) {
-  const delivery = getState().webhookDeliveries.get(deliveryId);
+  const delivery = await WebhookDeliveryModel.findOne({ deliveryId }).lean().exec();
   if (!delivery) throw new Error("delivery not found");
 
-  const config = getConfig(delivery.projectId);
+  const config = await getConfig(delivery.projectId);
   if (!config?.enabled || !config.url) {
     throw new Error("webhook is not enabled");
   }
@@ -143,8 +168,7 @@ export async function deliverEvent(deliveryId) {
     });
 
     if (!response.ok) {
-      const failed = markDeliveryFailed(deliveryId, response.status, `webhook responded ${response.status}`);
-      return failed;
+      return markDeliveryFailed(deliveryId, response.status, `webhook responded ${response.status}`);
     }
 
     return markDeliverySuccess(deliveryId, response.status);

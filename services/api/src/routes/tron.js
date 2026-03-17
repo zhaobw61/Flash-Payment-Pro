@@ -8,32 +8,33 @@ import {
   postStartListener,
   postStopListener,
 } from "../controllers/tronController.js";
+import { asyncHandler } from "../middlewares/asyncHandler.js";
 
 const router = Router();
 
 // 接口用途：读取 Tron 集成配置。
 // 传参说明：无。
-router.get("/api/tron/config", getTronConfig);
+router.get("/api/tron/config", asyncHandler(getTronConfig));
 
 // 接口用途：启动 Tron 链上事件监听任务。
 // 传参说明：请求体：contractAddress(可选，未传则用环境配置地址)。
-router.post("/api/tron/listener/start", postStartListener);
+router.post("/api/tron/listener/start", asyncHandler(postStartListener));
 // 接口用途：停止 Tron 链上事件监听任务。
 // 传参说明：请求体：无。
-router.post("/api/tron/listener/stop", postStopListener);
+router.post("/api/tron/listener/stop", asyncHandler(postStopListener));
 // 接口用途：查询 Tron 监听器运行状态。
 // 传参说明：无。
-router.get("/api/tron/listener/status", getListener);
+router.get("/api/tron/listener/status", asyncHandler(getListener));
 
 // 接口用途：调用共享合约 pay 方法发起链上支付。
-// 传参说明：请求体：contractAddress/token/amount/serialNo/deadline/signature(必填)、callValue/feeLimit(可选)。
-router.post("/api/tron/contracts/shared/pay", postSharedPay);
+// 传参说明：请求体：contractAddress/projectId/recipient/token/amount/serialNo/deadline/signature(必填)、callValue/feeLimit(可选)。
+router.post("/api/tron/contracts/shared/pay", asyncHandler(postSharedPay));
 // 接口用途：查询共享合约某 serialNo 是否已使用。
 // 传参说明：查询参数：contractAddress(必填)、serialNo(必填)。
-router.get("/api/tron/contracts/shared/serial-used", getSharedSerialUsed);
+router.get("/api/tron/contracts/shared/serial-used", asyncHandler(getSharedSerialUsed));
 
 // 接口用途：查询链上交易详情与回执。
 // 传参说明：路径参数：txHash。
-router.get("/api/tron/tx/:txHash", getTxInfo);
+router.get("/api/tron/tx/:txHash", asyncHandler(getTxInfo));
 
 export default router;

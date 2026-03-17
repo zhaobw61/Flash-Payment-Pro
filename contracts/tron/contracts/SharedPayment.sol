@@ -15,7 +15,7 @@ contract SharedPayment {
         string projectId;
         // 商户收款地址（链上记账主体）。
         address recipient;
-        // 支付代币地址，当前仅支持 address(0)=TRX。
+        // 支付代币地址，当前仅支持 NATIVE_TOKEN（TRX）。
         address token;
         // 支付金额（最小单位）。
         uint256 amount;
@@ -55,7 +55,10 @@ contract SharedPayment {
     error InsufficientBalance(uint256 available, uint256 required);
 
     // owner 变更时触发。
-    event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);
+    event OwnershipTransferred(
+        address indexed previousOwner,
+        address indexed newOwner
+    );
     // 签名人地址变更时触发。
     event SignerUpdated(address indexed oldSigner, address indexed newSigner);
     // 支付手续费率变更时触发。
@@ -85,13 +88,25 @@ contract SharedPayment {
         uint256 netAmount
     );
     // owner 提取手续费成功时触发。
-    event OwnerFeeWithdrawn(address indexed token, address indexed to, uint256 amount);
+    event OwnerFeeWithdrawn(
+        address indexed token,
+        address indexed to,
+        uint256 amount
+    );
     // owner 提取合约全部原生币时触发（当前未使用）。
     event OwnerAllNativeWithdrawn(address indexed to, uint256 amount);
     // owner 提取合约全部指定代币时触发（当前未使用）。
-    event OwnerAllTokenWithdrawn(address indexed token, address indexed to, uint256 amount);
+    event OwnerAllTokenWithdrawn(
+        address indexed token,
+        address indexed to,
+        uint256 amount
+    );
     // 紧急恢复误转代币时触发。
-    event EmergencyTokenRecovered(address indexed token, address indexed to, uint256 amount);
+    event EmergencyTokenRecovered(
+        address indexed token,
+        address indexed to,
+        uint256 amount
+    );
 
     // Basis Points 分母：10000 = 100%。
     uint256 public constant BPS_DENOMINATOR = 10_000;
@@ -101,6 +116,9 @@ contract SharedPayment {
     uint256 public constant MAX_PAYMENT_FEE_BPS = 9_500; // 95%
     // 提现手续费上限：9500 bps（95%）。
     uint256 public constant MAX_WITHDRAW_FEE_BPS = 9_500; // 95%
+    // 原生币（TRX）在合约内部使用的 token 标识。
+    // 链下约定：token 为空字符串时，后端/前端会映射到该值。
+    address public constant NATIVE_TOKEN = address(0);
     // 合约管理员地址。
     address public owner;
     // 支付请求签名人地址（后端签名账户）。
@@ -120,7 +138,11 @@ contract SharedPayment {
     mapping(address => uint256) private ownerFeeBalances;
 
     // 初始化合约关键参数并设置 owner/signer/费率。
-    constructor(address initialSigner, uint256 initialPaymentFeeRate, uint256 initialWithdrawFeeRate) {
+    constructor(
+        address initialSigner,
+        uint256 initialPaymentFeeRate,
+        uint256 initialWithdrawFeeRate
+    ) {
         if (initialSigner == address(0)) revert InvalidSigner(initialSigner);
         if (initialPaymentFeeRate > MAX_PAYMENT_FEE_BPS) {
             revert FeeRateTooHigh(initialPaymentFeeRate, MAX_PAYMENT_FEE_BPS);
@@ -131,8 +153,12 @@ contract SharedPayment {
 
         owner = msg.sender;
         signer = initialSigner;
-        paymentFeeRate = initialPaymentFeeRate == 0 ? DEFAULT_FEE_BPS : initialPaymentFeeRate;
-        withdrawFeeRate = initialWithdrawFeeRate == 0 ? DEFAULT_FEE_BPS : initialWithdrawFeeRate;
+        paymentFeeRate = initialPaymentFeeRate == 0
+            ? DEFAULT_FEE_BPS
+            : initialPaymentFeeRate;
+        withdrawFeeRate = initialWithdrawFeeRate == 0
+            ? DEFAULT_FEE_BPS
+            : initialWithdrawFeeRate;
 
         emit OwnershipTransferred(address(0), msg.sender);
         emit SignerUpdated(address(0), initialSigner);
@@ -168,14 +194,16 @@ contract SharedPayment {
 
     // 设置支付手续费率（bps）。
     function setPaymentFeeRate(uint256 newRate) external onlyOwner {
-        if (newRate > MAX_PAYMENT_FEE_BPS) revert FeeRateTooHigh(newRate, MAX_PAYMENT_FEE_BPS);
+        if (newRate > MAX_PAYMENT_FEE_BPS)
+            revert FeeRateTooHigh(newRate, MAX_PAYMENT_FEE_BPS);
         emit PaymentFeeRateUpdated(paymentFeeRate, newRate);
         paymentFeeRate = newRate;
     }
 
     // 设置商户提现手续费率（bps）。
     function setWithdrawFeeRate(uint256 newRate) external onlyOwner {
-        if (newRate > MAX_WITHDRAW_FEE_BPS) revert FeeRateTooHigh(newRate, MAX_WITHDRAW_FEE_BPS);
+        if (newRate > MAX_WITHDRAW_FEE_BPS)
+            revert FeeRateTooHigh(newRate, MAX_WITHDRAW_FEE_BPS);
         emit WithdrawFeeRateUpdated(withdrawFeeRate, newRate);
         withdrawFeeRate = newRate;
     }
@@ -193,17 +221,24 @@ contract SharedPayment {
     }
 
     // 查询支付流水号是否已使用。
-    function isPaymentSerialNoUsed(string calldata serialNo) external view returns (bool) {
+    function isPaymentSerialNoUsed(
+        string calldata serialNo
+    ) external view returns (bool) {
         return usedSerialHashes[_serialKey(serialNo)];
     }
 
     // 查询指定商户在指定币种的可提现余额。
-    function getMerchantBalance(address merchant, address token) external view returns (uint256) {
+    function getMerchantBalance(
+        address merchant,
+        address token
+    ) external view returns (uint256) {
         return merchantBalances[merchant][token];
     }
 
     // 查询当前调用方在指定币种的可提现余额。
-    function getMyMerchantBalance(address token) external view returns (uint256) {
+    function getMyMerchantBalance(
+        address token
+    ) external view returns (uint256) {
         return merchantBalances[msg.sender][token];
     }
 
@@ -213,7 +248,9 @@ contract SharedPayment {
     }
 
     // 查询 owner 在指定币种的手续费余额（仅 owner）。
-    function getMyOwnerFeeBalance(address token) external view onlyOwner returns (uint256) {
+    function getMyOwnerFeeBalance(
+        address token
+    ) external view onlyOwner returns (uint256) {
         return ownerFeeBalances[token];
     }
 
@@ -223,46 +260,72 @@ contract SharedPayment {
     }
 
     // 查询合约持有的指定代币总余额。
-    function getTotalTokenBalance(address token) external view returns (uint256) {
-        if (token == address(0)) {
+    function getTotalTokenBalance(
+        address token
+    ) external view returns (uint256) {
+        if (token == NATIVE_TOKEN) {
             return address(this).balance;
         }
         return IERC20(token).balanceOf(address(this));
     }
 
     // 汇总指定商户与 owner 的原生币余额信息。
-    function getNativeSummary(address merchant)
+    function getNativeSummary(
+        address merchant
+    )
         external
         view
-        returns (uint256 merchantNativeBalance, uint256 ownerNativeFeeBalance, uint256 totalNativeBalance)
+        returns (
+            uint256 merchantNativeBalance,
+            uint256 ownerNativeFeeBalance,
+            uint256 totalNativeBalance
+        )
     {
-        merchantNativeBalance = merchantBalances[merchant][address(0)];
-        ownerNativeFeeBalance = ownerFeeBalances[address(0)];
+        merchantNativeBalance = merchantBalances[merchant][NATIVE_TOKEN];
+        ownerNativeFeeBalance = ownerFeeBalances[NATIVE_TOKEN];
         totalNativeBalance = address(this).balance;
     }
 
     // 汇总指定商户与 owner 的代币余额信息。
-    function getTokenSummary(address merchant, address token)
+    function getTokenSummary(
+        address merchant,
+        address token
+    )
         external
         view
-        returns (uint256 merchantTokenBalance, uint256 ownerTokenFeeBalance, uint256 totalTokenBalance)
+        returns (
+            uint256 merchantTokenBalance,
+            uint256 ownerTokenFeeBalance,
+            uint256 totalTokenBalance
+        )
     {
-        if (token == address(0)) revert TokenNotSupported(token);
+        if (token == NATIVE_TOKEN) revert TokenNotSupported(token);
         merchantTokenBalance = merchantBalances[merchant][token];
         ownerTokenFeeBalance = ownerFeeBalances[token];
         totalTokenBalance = IERC20(token).balanceOf(address(this));
     }
 
     // 对外暴露支付签名摘要，便于客户端签名前校验。
-    function getPaymentDigest(PaymentRequest calldata request) external view returns (bytes32) {
+    function getPaymentDigest(
+        PaymentRequest calldata request
+    ) external view returns (bytes32) {
         return _paymentDigest(request);
     }
 
     // 预估商户提现时的手续费与到账金额。
-    function previewWithdraw(address merchant, address token, uint256 amount)
+    function previewWithdraw(
+        address merchant,
+        address token,
+        uint256 amount
+    )
         external
         view
-        returns (uint256 available, uint256 fee, uint256 netAmount, bool sufficient)
+        returns (
+            uint256 available,
+            uint256 fee,
+            uint256 netAmount,
+            bool sufficient
+        )
     {
         available = merchantBalances[merchant][token];
         fee = (amount * withdrawFeeRate) / BPS_DENOMINATOR;
@@ -271,12 +334,19 @@ contract SharedPayment {
     }
 
     // 用户支付入口：校验签名并记账到商户余额与 owner 手续费池。
-    function pay(PaymentRequest calldata request, bytes calldata signature) external payable whenNotPaused {
-        if (request.token != address(0)) revert TokenNotSupported(request.token);
+    function pay(
+        PaymentRequest calldata request,
+        bytes calldata signature
+    ) external payable whenNotPaused {
+        if (request.token != NATIVE_TOKEN)
+            revert TokenNotSupported(request.token);
         if (request.amount == 0) revert InvalidAmount(request.amount);
-        if (msg.value != request.amount) revert MsgValueMismatch(msg.value, request.amount);
-        if (request.recipient == address(0)) revert InvalidRecipient(request.recipient);
-        if (block.timestamp > request.deadline) revert ExpiredDeadline(request.deadline, block.timestamp);
+        if (msg.value != request.amount)
+            revert MsgValueMismatch(msg.value, request.amount);
+        if (request.recipient == address(0))
+            revert InvalidRecipient(request.recipient);
+        if (block.timestamp > request.deadline)
+            revert ExpiredDeadline(request.deadline, block.timestamp);
 
         bytes32 serialKey = _serialKey(request.serialNo);
         if (serialKey == bytes32(0)) revert SerialNoEmpty();
@@ -305,29 +375,43 @@ contract SharedPayment {
 
     // 商户提取 TRX（会收取提现手续费）。
     function withdrawTRX(uint256 amount) external whenNotPaused {
-        _withdrawMerchant(address(0), amount);
+        _withdrawMerchant(NATIVE_TOKEN, amount);
     }
 
     // 商户提取指定代币（会收取提现手续费）。
-    function withdrawToken(address token, uint256 amount) external whenNotPaused {
-        if (token == address(0)) revert TokenNotSupported(token);
+    function withdrawToken(
+        address token,
+        uint256 amount
+    ) external whenNotPaused {
+        if (token == NATIVE_TOKEN) revert TokenNotSupported(token);
         _withdrawMerchant(token, amount);
     }
 
     // owner 提取 TRX 手续费余额。
-    function ownerWithdrawTRXFees(uint256 amount, address to) external onlyOwner {
-        _ownerWithdrawFees(address(0), amount, to);
+    function ownerWithdrawTRXFees(
+        uint256 amount,
+        address to
+    ) external onlyOwner {
+        _ownerWithdrawFees(NATIVE_TOKEN, amount, to);
     }
 
     // owner 提取指定代币手续费余额。
-    function ownerWithdrawTokenFees(address token, uint256 amount, address to) external onlyOwner {
-        if (token == address(0)) revert TokenNotSupported(token);
+    function ownerWithdrawTokenFees(
+        address token,
+        uint256 amount,
+        address to
+    ) external onlyOwner {
+        if (token == NATIVE_TOKEN) revert TokenNotSupported(token);
         _ownerWithdrawFees(token, amount, to);
     }
 
     // 紧急兜底：提取误转入合约的代币。要求先 pause，避免线上误操作。
-    function emergencyTokenRecover(address token, address to, uint256 amount) external onlyOwner {
-        if (token == address(0)) revert TokenNotSupported(token);
+    function emergencyTokenRecover(
+        address token,
+        address to,
+        uint256 amount
+    ) external onlyOwner {
+        if (token == NATIVE_TOKEN) revert TokenNotSupported(token);
         if (to == address(0)) revert InvalidRecipient(to);
         if (!paused) revert ProjectPausedError();
         if (amount == 0) revert InvalidAmount(amount);
@@ -357,7 +441,11 @@ contract SharedPayment {
     }
 
     // owner 手续费提取通用实现。
-    function _ownerWithdrawFees(address token, uint256 amount, address to) internal {
+    function _ownerWithdrawFees(
+        address token,
+        uint256 amount,
+        address to
+    ) internal {
         if (to == address(0)) revert InvalidRecipient(to);
         if (amount == 0) revert InvalidAmount(amount);
 
@@ -371,7 +459,9 @@ contract SharedPayment {
     }
 
     // 生成支付请求签名摘要（绑定合约地址，防止跨合约复用）。
-    function _paymentDigest(PaymentRequest calldata request) internal view returns (bytes32) {
+    function _paymentDigest(
+        PaymentRequest calldata request
+    ) internal view returns (bytes32) {
         bytes32 payloadHash = keccak256(
             abi.encode(
                 address(this),
@@ -384,11 +474,16 @@ contract SharedPayment {
             )
         );
 
-        return keccak256(abi.encodePacked("\x19TRON Signed Message:\n32", payloadHash));
+        return
+            keccak256(
+                abi.encodePacked("\x19TRON Signed Message:\n32", payloadHash)
+            );
     }
 
     // 生成流水号唯一键；空字符串返回零值用于快速校验。
-    function _serialKey(string calldata serialNo) internal pure returns (bytes32) {
+    function _serialKey(
+        string calldata serialNo
+    ) internal pure returns (bytes32) {
         if (bytes(serialNo).length == 0) {
             return bytes32(0);
         }
@@ -396,7 +491,10 @@ contract SharedPayment {
     }
 
     // 从签名中恢复签名地址并校验合法性。
-    function _recover(bytes32 digest, bytes calldata signature) internal pure returns (address) {
+    function _recover(
+        bytes32 digest,
+        bytes calldata signature
+    ) internal pure returns (address) {
         if (signature.length != 65) revert InvalidSignature();
 
         bytes32 r;
@@ -419,10 +517,10 @@ contract SharedPayment {
         return recovered;
     }
 
-    // 根据币种将资金转出：address(0) 表示 TRX，其它为 ERC20/TRC20 代币。
+    // 根据币种将资金转出：NATIVE_TOKEN 表示 TRX，其它为 ERC20/TRC20 代币。
     function _transferOut(address token, address to, uint256 amount) internal {
-        if (token == address(0)) {
-            (bool sent, ) = payable(to).call{ value: amount }("");
+        if (token == NATIVE_TOKEN) {
+            (bool sent, ) = payable(to).call{value: amount}("");
             if (!sent) revert TransferFailed(token, to, amount);
             return;
         }

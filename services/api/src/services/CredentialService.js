@@ -1,8 +1,12 @@
 import crypto from "crypto";
-import { getState } from "../models/store.js";
+import { CredentialModel } from "../models/index.js";
 
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
+/**
+ * 构建项目凭证对象。
+ * @param {string} projectId 项目ID。
+ * @param {string} actor 操作人。
+ * @returns {object}
+ */
 function makeCredential(projectId, actor) {
   return {
     projectId,
@@ -14,24 +18,35 @@ function makeCredential(projectId, actor) {
   };
 }
 
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
-export function create(projectId, actor) {
+/**
+ * 创建或覆盖项目凭证。
+ * @param {string} projectId 项目ID。
+ * @param {string} actor 操作人。
+ * @returns {Promise<object>}
+ */
+export async function create(projectId, actor) {
   const credential = makeCredential(projectId, actor);
-  getState().credentials.set(projectId, credential);
+  await CredentialModel.updateOne({ projectId }, { $set: credential }, { upsert: true }).exec();
   return credential;
 }
 
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
-export function rotate(projectId, actor) {
+/**
+ * 轮换项目凭证。
+ * @param {string} projectId 项目ID。
+ * @param {string} actor 操作人。
+ * @returns {Promise<object>}
+ */
+export async function rotate(projectId, actor) {
   const credential = makeCredential(projectId, actor);
-  getState().credentials.set(projectId, credential);
+  await CredentialModel.updateOne({ projectId }, { $set: credential }, { upsert: true }).exec();
   return credential;
 }
 
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
-export function getStatus(projectId) {
-  return getState().credentials.get(projectId) || null;
+/**
+ * 查询项目凭证状态。
+ * @param {string} projectId 项目ID。
+ * @returns {Promise<object|null>}
+ */
+export async function getStatus(projectId) {
+  return CredentialModel.findOne({ projectId }).lean().exec();
 }

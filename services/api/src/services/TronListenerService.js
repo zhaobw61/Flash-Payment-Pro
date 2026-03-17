@@ -1,20 +1,144 @@
 import { tronConfig } from "../config/tron.js";
+import { ScannerCursorModel, ScannerLockModel } from "../models/index.js";
 import { getTronWeb } from "../integrations/tron/tronClient.js";
 import { findOrderByProjectAndSerialNo, markOrderConfirmed } from "./OrderService.js";
 import { upsertPaymentFromTronEvent } from "./PaymentRecordService.js";
 import { deliverEvent, getConfig, pushDelivery } from "./WebhookService.js";
 
+/** 扫块监听器运行时状态。 */
 const state = {
   running: false,
+  ticking: false,
   timer: null,
-  lastTimestamp: tronConfig.listener.fromTimestamp || 0,
   scannedEvents: 0,
   latestError: null,
+  lastTimestamp: tronConfig.listener.fromTimestamp || 0,
   contractAddress: tronConfig.contracts.shared || "",
+  lastScannedBlock: 0,
+  lockOwner: `pid-${process.pid}-${Date.now()}`,
+  hasLock: false,
 };
 
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
+/**
+ * 生成扫描器唯一键。
+ * @param {string} contractAddress 合约地址。
+ * @returns {string}
+ */
+function scannerKey(contractAddress) {
+  return `${tronConfig.chain}:${tronConfig.network}:${String(contractAddress || "").toLowerCase()}`;
+}
+
+/**
+ * 读取数据库中的最新扫块游标。
+ * @param {string} contractAddress 合约地址。
+ * @returns {Promise<number>}
+ */
+async function loadLastScannedBlock(contractAddress) {
+  const key = scannerKey(contractAddress);
+  const row = await ScannerCursorModel.findOne({ key }).lean().exec();
+  const block = Number(row?.lastScannedBlock || 0);
+  return Number.isFinite(block) && block > 0 ? block : 0;
+}
+
+/**
+ * 持久化最新扫描区块高度。
+ * @param {string} contractAddress 合约地址。
+ * @param {number} blockNumber 区块高度。
+ * @returns {Promise<void>}
+ */
+async function saveLastScannedBlock(contractAddress, blockNumber) {
+  const key = scannerKey(contractAddress);
+  await ScannerCursorModel.updateOne(
+    { key },
+    {
+      $set: {
+        key,
+        chain: tronConfig.chain,
+        network: tronConfig.network,
+        contractAddress,
+        lastScannedBlock: blockNumber,
+        updatedAt: new Date().toISOString(),
+      },
+    },
+    { upsert: true },
+  );
+}
+
+/**
+ * 尝试获取扫描锁。
+ * @returns {Promise<boolean>}
+ */
+async function acquireScanLock() {
+  const key = scannerKey(state.contractAddress);
+  const now = Date.now();
+  const staleMs = Math.max(5000, Number(tronConfig.scanner.lockStaleMs || 15000));
+  const expiresAt = new Date(now + staleMs);
+
+  try {
+    const result = await ScannerLockModel.findOneAndUpdate(
+      {
+        key,
+        $or: [{ owner: state.lockOwner }, { expiresAt: { $lte: new Date(now) } }],
+      },
+      {
+        $set: {
+          key,
+          owner: state.lockOwner,
+          pid: process.pid,
+          contractAddress: state.contractAddress,
+          expiresAt,
+          updatedAt: new Date().toISOString(),
+        },
+      },
+      { upsert: true, new: true, lean: true },
+    );
+    state.hasLock = Boolean(result);
+    return state.hasLock;
+  } catch (error) {
+    if (error?.code === 11000) {
+      state.hasLock = false;
+      return false;
+    }
+    throw error;
+  }
+}
+
+/**
+ * 刷新扫描锁过期时间。
+ * @returns {Promise<void>}
+ */
+async function refreshScanLock() {
+  if (!state.hasLock) return;
+  const key = scannerKey(state.contractAddress);
+  const staleMs = Math.max(5000, Number(tronConfig.scanner.lockStaleMs || 15000));
+  const expiresAt = new Date(Date.now() + staleMs);
+  await ScannerLockModel.updateOne(
+    { key, owner: state.lockOwner },
+    {
+      $set: {
+        expiresAt,
+        updatedAt: new Date().toISOString(),
+      },
+    },
+  );
+}
+
+/**
+ * 释放扫描锁。
+ * @returns {Promise<void>}
+ */
+async function releaseScanLock() {
+  if (!state.hasLock) return;
+  const key = scannerKey(state.contractAddress);
+  await ScannerLockModel.deleteOne({ key, owner: state.lockOwner });
+  state.hasLock = false;
+}
+
+/**
+ * 将链上时间戳转换为毫秒。
+ * @param {number|string} input 输入时间戳。
+ * @returns {number}
+ */
 function toTimestampMs(input) {
   if (!input) return 0;
   const n = Number(input);
@@ -22,15 +146,18 @@ function toTimestampMs(input) {
   return n > 1_000_000_000_000 ? n : n * 1000;
 }
 
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
+/**
+ * 解析并标准化链上事件。
+ * @param {object} raw 原始事件。
+ * @returns {object|null}
+ */
 function parseEventResult(raw) {
   const result = raw?.result?.result || raw?.result || {};
   const eventName = raw?.event_name || raw?.eventName || "";
+  if (eventName !== "PaymentReceived") return null;
 
-  if (eventName !== "PaymentReceived") {
-    return null;
-  }
+  const eventIndexRaw = raw?.event_index ?? raw?.eventIndex ?? raw?.log_index ?? raw?.logIndex ?? 0;
+  const eventIndex = Number(eventIndexRaw);
 
   return {
     eventName,
@@ -41,76 +168,92 @@ function parseEventResult(raw) {
     token: result.token,
     recipient: result.recipient,
     payer: result.payer,
-    blockNumber: raw?.block_number || raw?.blockNumber || 0,
+    blockNumber: Number(raw?.block_number || raw?.blockNumber || 0),
     txHash: raw?.transaction_id || raw?.transactionId || raw?.transaction || "",
-    eventIndex: raw?.event_index || raw?.eventIndex || 0,
+    eventIndex: Number.isFinite(eventIndex) ? eventIndex : 0,
     timestamp: raw?.block_timestamp || raw?.timestamp || Date.now(),
     rawEvent: raw,
   };
 }
 
+/**
+ * 标准化事件列表结构。
+ * @param {any} payload 原始响应。
+ * @returns {Array<any>}
+ */
 function normalizeEvents(payload) {
-  if (Array.isArray(payload)) {
-    return payload;
-  }
-  if (Array.isArray(payload?.data)) {
-    return payload.data;
-  }
+  if (Array.isArray(payload)) return payload;
+  if (Array.isArray(payload?.data)) return payload.data;
   return [];
 }
 
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
-async function fetchEvents(contractAddress, minTimestamp) {
+/**
+ * 查询最新可确认区块高度。
+ * @returns {Promise<number>}
+ */
+async function getLatestConfirmedBlockNumber() {
   const tronWeb = getTronWeb();
-
-  if (tronWeb.event?.getEventsByContractAddress) {
-    const payload = await tronWeb.event.getEventsByContractAddress(contractAddress, {
-      eventName: "PaymentReceived",
-      onlyConfirmed: true,
-      minBlockTimestamp: minTimestamp,
-      orderBy: "block_timestamp,asc",
-      limit: 200,
-    });
-    return normalizeEvents(payload);
-  }
-
-  const search = new URLSearchParams({
-    only_confirmed: "true",
-    order_by: "block_timestamp,asc",
-    limit: "200",
-    event_name: "PaymentReceived",
-    min_block_timestamp: String(minTimestamp),
-  });
-
-  const url = `${tronConfig.fullHost}/v1/contracts/${contractAddress}/events?${search.toString()}`;
-  const response = await fetch(url, {
-    headers: tronConfig.apiKey ? { "TRON-PRO-API-KEY": tronConfig.apiKey } : undefined,
-  });
-
-  if (!response.ok) {
-    throw new Error(`fetch events failed: ${response.status}`);
-  }
-
-  const json = await response.json();
-  return normalizeEvents(json);
+  const currentBlock = await tronWeb.trx.getCurrentBlock();
+  const currentNumber = Number(currentBlock?.block_header?.raw_data?.number || 0);
+  const confirmations = Math.max(0, Number(tronConfig.listener.confirmations || 0));
+  const confirmed = currentNumber - confirmations;
+  return confirmed > 0 ? confirmed : 0;
 }
 
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
+/**
+ * 按区块范围拉取事件列表。
+ * @param {string} contractAddress 合约地址。
+ * @param {number} fromBlock 起始区块。
+ * @param {number} toBlock 结束区块。
+ * @returns {Promise<Array<any>>}
+ */
+async function fetchEventsByBlockRange(contractAddress, fromBlock, toBlock) {
+  const limit = 200;
+  const items = [];
+  let fingerprint = "";
+
+  while (true) {
+    const search = new URLSearchParams({
+      only_confirmed: "true",
+      order_by: "block_timestamp,asc",
+      event_name: "PaymentReceived",
+      min_block_number: String(fromBlock),
+      max_block_number: String(toBlock),
+      limit: String(limit),
+    });
+    if (fingerprint) search.set("fingerprint", fingerprint);
+
+    const url = `${tronConfig.fullHost}/v1/contracts/${contractAddress}/events?${search.toString()}`;
+    const response = await fetch(url, {
+      headers: tronConfig.apiKey ? { "TRON-PRO-API-KEY": tronConfig.apiKey } : undefined,
+    });
+
+    if (!response.ok) throw new Error(`fetch events failed: ${response.status}`);
+
+    const json = await response.json();
+    const page = normalizeEvents(json);
+    items.push(...page);
+    const next = json?.meta?.fingerprint || json?.fingerprint || "";
+    if (!next || page.length < limit) break;
+    fingerprint = next;
+  }
+
+  return items;
+}
+
+/**
+ * 处理单条链上事件并落库。
+ * @param {object} event 原始事件。
+ * @returns {Promise<void>}
+ */
 async function processEvent(event) {
   const parsed = parseEventResult(event);
-  if (!parsed || !parsed.projectId || !parsed.serialNo || !parsed.txHash) {
-    return;
-  }
+  if (!parsed || !parsed.projectId || !parsed.serialNo || !parsed.txHash) return;
 
-  const order = findOrderByProjectAndSerialNo(parsed.projectId, parsed.serialNo);
-  if (!order) {
-    return;
-  }
+  const order = await findOrderByProjectAndSerialNo(parsed.projectId, parsed.serialNo);
+  if (!order) return;
 
-  const confirmed = markOrderConfirmed(order.orderId);
-  const payment = upsertPaymentFromTronEvent({
+  const payment = await upsertPaymentFromTronEvent({
     merchantId: order.merchantId,
     orderId: order.orderId,
     projectId: order.projectId,
@@ -126,13 +269,14 @@ async function processEvent(event) {
     rawEvent: parsed.rawEvent,
   });
 
-  if (!confirmed || !payment) {
-    return;
-  }
+  if (!payment) return;
 
-  const webhookConfig = getConfig(order.projectId);
+  const confirmed = await markOrderConfirmed(order.orderId);
+  if (!confirmed) return;
+
+  const webhookConfig = await getConfig(order.projectId);
   if (webhookConfig?.enabled && webhookConfig.url) {
-    const delivery = pushDelivery(order.projectId, "payment.confirmed", {
+    const delivery = await pushDelivery(order.projectId, "payment.confirmed", {
       orderId: order.orderId,
       projectId: order.projectId,
       paymentId: payment.paymentId,
@@ -144,49 +288,85 @@ async function processEvent(event) {
   }
 }
 
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
+/**
+ * 执行一次扫块周期。
+ * @returns {Promise<void>}
+ */
 async function tick() {
-  if (!state.contractAddress) {
-    return;
-  }
+  if (state.ticking) return;
+  state.ticking = true;
 
-  const minTimestamp = state.lastTimestamp || tronConfig.listener.fromTimestamp || Date.now() - 5 * 60 * 1000;
-  const events = await fetchEvents(state.contractAddress, minTimestamp);
+  try {
+    if (!state.contractAddress) return;
+    const lockOk = await acquireScanLock();
+    if (!lockOk) {
+      state.latestError = "scanner lock is held by another process";
+      return;
+    }
 
-  for (const event of events) {
-    await processEvent(event);
-    state.scannedEvents += 1;
-    state.lastTimestamp = Math.max(state.lastTimestamp, toTimestampMs(event?.block_timestamp || event?.timestamp));
+    const latestConfirmed = await getLatestConfirmedBlockNumber();
+    const batchBlocks = Math.max(1, Number(tronConfig.scanner.batchBlocks || 200));
+
+    let fromBlock = state.lastScannedBlock > 0 ? state.lastScannedBlock + 1 : 0;
+    if (fromBlock === 0) {
+      const configuredStart = Math.max(0, Number(tronConfig.scanner.startBlock || 0));
+      fromBlock = configuredStart > 0 ? configuredStart : latestConfirmed;
+    }
+    if (fromBlock > latestConfirmed) {
+      await refreshScanLock();
+      return;
+    }
+
+    const toBlock = Math.min(fromBlock + batchBlocks - 1, latestConfirmed);
+    const events = await fetchEventsByBlockRange(state.contractAddress, fromBlock, toBlock);
+
+    for (const event of events) {
+      await processEvent(event);
+      state.scannedEvents += 1;
+      state.lastTimestamp = Math.max(state.lastTimestamp, toTimestampMs(event?.block_timestamp || event?.timestamp));
+    }
+
+    state.lastScannedBlock = toBlock;
+    await saveLastScannedBlock(state.contractAddress, toBlock);
+    await refreshScanLock();
+    state.latestError = null;
+  } finally {
+    state.ticking = false;
   }
 }
 
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
+/**
+ * 获取监听器状态。
+ * @returns {object}
+ */
 export function getListenerStatus() {
   return {
     running: state.running,
     contractAddress: state.contractAddress,
-    intervalMs: tronConfig.listener.intervalMs,
+    intervalMs: tronConfig.scanner.intervalMs,
     confirmations: tronConfig.listener.confirmations,
     lastTimestamp: state.lastTimestamp,
+    lastScannedBlock: state.lastScannedBlock,
     scannedEvents: state.scannedEvents,
+    hasLock: state.hasLock,
     latestError: state.latestError,
   };
 }
 
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
+/**
+ * 启动监听器。
+ * @param {string} contractAddress 合约地址。
+ * @returns {Promise<object>}
+ */
 export async function startListener(contractAddress) {
-  if (state.running) {
-    return getListenerStatus();
-  }
+  if (state.running) return getListenerStatus();
 
   state.contractAddress = contractAddress || tronConfig.contracts.shared;
   if (!state.contractAddress) {
     throw new Error("shared contract address is required to start listener");
   }
 
+  state.lastScannedBlock = await loadLastScannedBlock(state.contractAddress);
   state.running = true;
   state.latestError = null;
 
@@ -196,19 +376,20 @@ export async function startListener(contractAddress) {
     } catch (error) {
       state.latestError = error.message;
     }
-  }, tronConfig.listener.intervalMs);
+  }, tronConfig.scanner.intervalMs);
 
   await tick();
   return getListenerStatus();
 }
 
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
-export function stopListener() {
-  if (state.timer) {
-    clearInterval(state.timer);
-  }
+/**
+ * 停止监听器并释放锁。
+ * @returns {Promise<object>}
+ */
+export async function stopListener() {
+  if (state.timer) clearInterval(state.timer);
   state.timer = null;
   state.running = false;
+  await releaseScanLock();
   return getListenerStatus();
 }

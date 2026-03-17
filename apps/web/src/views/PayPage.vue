@@ -27,7 +27,11 @@ const chainName = computed(() => {
   return chainId ? `Chain ${chainId}` : "-";
 });
 
-const tokenName = computed(() => String(query.value.token || "TRX"));
+const tokenName = computed(() => {
+  const token = String(query.value.token || "");
+  if (!token || token === "TRX") return "TRX";
+  return token;
+});
 
 const amountRaw = computed(() => String(query.value.amount || "0"));
 
@@ -162,9 +166,10 @@ async function payNow() {
       throw new Error("收款地址不合法");
     }
 
-    let token = String(query.value.token || "TRX");
+    let token = String(query.value.token || "");
     if (!token || token === "TRX") {
-      token = "T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb";
+      if (!tronWeb.address?.fromHex) throw new Error("当前钱包 tronWeb 不支持地址格式转换");
+      token = tronWeb.address.fromHex("410000000000000000000000000000000000000000");
     } else if (token.startsWith("0x") && token.length === 42) {
       if (!tronWeb.address?.fromHex) throw new Error("当前钱包 tronWeb 不支持地址格式转换");
       token = tronWeb.address.fromHex(token);

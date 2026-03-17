@@ -1,16 +1,12 @@
-import { getState } from "../models/store.js";
+import { DeploymentModel } from "../models/index.js";
 
-if (!getState().deployments) {
-  getState().deployments = new Map();
-}
-
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
-export function deployProjectContract(project) {
-  // 步骤1：根据项目 ID 生成一个模拟合约地址（当前为占位实现）。
+/**
+ * 部署项目独立合约（占位实现）。
+ * @param {object} project 项目信息。
+ * @returns {Promise<object>}
+ */
+export async function deployProjectContract(project) {
   const contractAddress = `T${project.projectId.slice(-20)}`;
-
-  // 步骤2：组装部署记录。
   const deployment = {
     projectId: project.projectId,
     contractAddress,
@@ -18,34 +14,32 @@ export function deployProjectContract(project) {
     network: "nile",
     deployedAt: new Date().toISOString(),
   };
-
-  // 步骤3：写入部署索引并返回。
-  getState().deployments.set(project.projectId, deployment);
+  await DeploymentModel.updateOne({ projectId: project.projectId }, { $set: deployment }, { upsert: true }).exec();
   return deployment;
 }
 
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
-export function bindProjectContract(projectId, contractAddress) {
-  // 步骤1：读取历史部署记录（可能不存在）。
-  const deployment = getState().deployments.get(projectId);
-
-  // 步骤2：合并新地址并标记为已绑定。
+/**
+ * 绑定项目合约地址。
+ * @param {string} projectId 项目ID。
+ * @param {string} contractAddress 合约地址。
+ * @returns {Promise<object|null>}
+ */
+export async function bindProjectContract(projectId, contractAddress) {
   const updated = {
-    ...(deployment || { projectId }),
+    projectId,
     contractAddress,
     status: "bound",
     updatedAt: new Date().toISOString(),
   };
-
-  // 步骤3：写回部署索引并返回。
-  getState().deployments.set(projectId, updated);
-  return updated;
+  await DeploymentModel.updateOne({ projectId }, { $set: updated }, { upsert: true }).exec();
+  return DeploymentModel.findOne({ projectId }).lean().exec();
 }
 
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
-export function getProjectContract(projectId) {
-  // 步骤1：按项目 ID 查询部署信息，不存在返回 null。
-  return getState().deployments.get(projectId) || null;
+/**
+ * 查询项目部署/绑定状态。
+ * @param {string} projectId 项目ID。
+ * @returns {Promise<object|null>}
+ */
+export async function getProjectContract(projectId) {
+  return DeploymentModel.findOne({ projectId }).lean().exec();
 }

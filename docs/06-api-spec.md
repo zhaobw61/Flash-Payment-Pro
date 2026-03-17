@@ -183,7 +183,7 @@ x-merchant-chain
 支付页示例：
 
 ```text
-/pay?chainId=3448148188&contractAddress=TN...&projectId=proj_xxx&recipient=TN...&amount=10000000&serialNo=MO-10001&deadline=1773729945&token=TRX&signature=0x...
+/pay?chainId=3448148188&contractAddress=TN...&projectId=proj_xxx&recipient=TN...&amount=10000000&serialNo=MO-10001&deadline=1773729945&signature=0x...
 ```
 
 参数说明：
@@ -195,7 +195,7 @@ x-merchant-chain
 - `amount`：链上最小单位（sun）
 - `serialNo`：订单号
 - `deadline`：签名过期时间
-- `token`：当前为 `TRX`
+- `token`：可选；空值或不传表示 `TRX`（原生币）
 - `signature`：后端签名
 
 ## 12. 错误码建议

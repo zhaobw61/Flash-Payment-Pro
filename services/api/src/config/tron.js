@@ -18,6 +18,15 @@ export const tronConfig = {
     confirmations: env.tronListenerConfirmations,
     fromTimestamp: env.tronListenerFromTimestamp,
   },
+  scanner: {
+    enabled: env.tronScannerEnabled,
+    intervalMs: env.tronScannerIntervalMs,
+    batchBlocks: env.tronScannerBatchBlocks,
+    startBlock: env.tronScannerStartBlock,
+    cursorFile: env.tronScannerCursorFile,
+    lockFile: env.tronScannerLockFile,
+    lockStaleMs: env.tronScannerLockStaleMs,
+  },
   sharedFees: {
     payFeeRateBps: env.tronSharedPayFeeRateBps,
     withdrawFeeRateBps: env.tronSharedWithdrawFeeRateBps,

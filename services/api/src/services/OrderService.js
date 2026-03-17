@@ -1,23 +1,26 @@
-import { getState } from "../models/store.js";
+import { OrderModel } from "../models/index.js";
 import { newId } from "../utils/id.js";
 
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
-export function validateSerialNo(projectId, serialNo) {
-  // 步骤1：遍历订单集合，检查同项目下是否已存在相同 merchantOrderNo。
-  // 步骤2：未命中则返回 true，表示该单号可用。
-  return ![...getState().orders.values()].some(
-    (item) => item.projectId === projectId && item.merchantOrderNo === serialNo,
-  );
+/**
+ * 校验商户单号在项目内是否可用。
+ * @param {string} projectId 项目ID。
+ * @param {string} serialNo 商户单号。
+ * @returns {Promise<boolean>}
+ */
+export async function validateSerialNo(projectId, serialNo) {
+  const existing = await OrderModel.findOne({ projectId, merchantOrderNo: serialNo }, { _id: 1 }).lean().exec();
+  return !existing;
 }
 
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
-export function createOrder(payload, merchantId) {
-  // 步骤1：生成平台订单号。
+/**
+ * 创建订单。
+ * @param {object} payload 订单参数。
+ * @param {string} merchantId 商户ID。
+ * @returns {Promise<object>}
+ */
+export async function createOrder(payload, merchantId) {
   const orderId = newId("ord");
-
-  // 步骤2：组装订单对象，默认状态为 pending。
+  const now = new Date().toISOString();
   const order = {
     orderId,
     merchantId,
@@ -30,73 +33,62 @@ export function createOrder(payload, merchantId) {
     status: "pending",
     expiredAt: payload.expiredAt || null,
     redirect: payload.redirect || "",
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
+    createdAt: now,
+    updatedAt: now,
   };
-
-  // 步骤3：写入订单存储并返回。
-  getState().orders.set(orderId, order);
+  await OrderModel.create(order);
   return order;
 }
 
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
-export function listOrders(projectId, merchantId) {
-  // 步骤1：先按 merchantId 做数据隔离。
-  const items = [...getState().orders.values()].filter((item) => item.merchantId === merchantId);
-
-  // 步骤2：若未指定项目，直接返回商户全部订单。
-  if (!projectId) return items;
-
-  // 步骤3：指定项目时再按 projectId 二次筛选。
-  return items.filter((item) => item.projectId === projectId);
+/**
+ * 查询订单列表。
+ * @param {string} projectId 项目ID（可选）。
+ * @param {string} merchantId 商户ID。
+ * @returns {Promise<object[]>}
+ */
+export async function listOrders(projectId, merchantId) {
+  const query = { merchantId };
+  if (projectId) query.projectId = projectId;
+  return OrderModel.find(query).sort({ createdAt: -1 }).lean().exec();
 }
 
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
-export function getOrder(orderId) {
-  // 步骤1：按平台订单号读取订单，不存在返回 null。
-  return getState().orders.get(orderId) || null;
+/**
+ * 按订单ID查询订单详情。
+ * @param {string} orderId 订单ID。
+ * @returns {Promise<object|null>}
+ */
+export async function getOrder(orderId) {
+  return OrderModel.findOne({ orderId }).lean().exec();
 }
 
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
-export function getOrderByMerchantSerialNo(projectId, merchantOrderNo, merchantId) {
-  // 步骤1：在当前商户范围内，用 projectId + merchantOrderNo 查单。
-  // 步骤2：命中返回订单，未命中返回 null。
-  return (
-    [...getState().orders.values()].find(
-      (item) =>
-        item.merchantId === merchantId &&
-        item.projectId === projectId &&
-        item.merchantOrderNo === merchantOrderNo,
-    ) || null
-  );
+/**
+ * 按项目ID+商户单号+商户ID查询订单。
+ * @param {string} projectId 项目ID。
+ * @param {string} merchantOrderNo 商户单号。
+ * @param {string} merchantId 商户ID。
+ * @returns {Promise<object|null>}
+ */
+export async function getOrderByMerchantSerialNo(projectId, merchantOrderNo, merchantId) {
+  return OrderModel.findOne({ projectId, merchantOrderNo, merchantId }).lean().exec();
 }
 
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
-export function findOrderByProjectAndSerialNo(projectId, serialNo) {
-  // 步骤1：监听器场景下，通过 projectId + serialNo 回查订单。
-  // 步骤2：命中返回订单，未命中返回 null。
-  return (
-    [...getState().orders.values()].find(
-      (item) => item.projectId === projectId && item.merchantOrderNo === serialNo,
-    ) || null
-  );
+/**
+ * 在监听场景按项目ID与商户单号查询订单。
+ * @param {string} projectId 项目ID。
+ * @param {string} serialNo 商户单号。
+ * @returns {Promise<object|null>}
+ */
+export async function findOrderByProjectAndSerialNo(projectId, serialNo) {
+  return OrderModel.findOne({ projectId, merchantOrderNo: serialNo }).lean().exec();
 }
 
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
-export function markOrderConfirmed(orderId) {
-  // 步骤1：读取订单，若不存在直接返回 null。
-  const order = getOrder(orderId);
-  if (!order) return null;
-
-  // 步骤2：将状态从 pending 流转到 confirmed，并刷新更新时间。
-  const updated = { ...order, status: "confirmed", updatedAt: new Date().toISOString() };
-
-  // 步骤3：写回存储并返回更新后的订单。
-  getState().orders.set(orderId, updated);
-  return updated;
+/**
+ * 将订单状态标记为已确认。
+ * @param {string} orderId 订单ID。
+ * @returns {Promise<object|null>}
+ */
+export async function markOrderConfirmed(orderId) {
+  const updatedAt = new Date().toISOString();
+  await OrderModel.updateOne({ orderId }, { $set: { status: "confirmed", updatedAt } }).exec();
+  return getOrder(orderId);
 }

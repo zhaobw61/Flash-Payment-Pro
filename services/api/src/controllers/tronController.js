@@ -36,8 +36,13 @@ export async function postStartListener(req, res) {
 
 // 步骤1：接收并校验函数输入参数。
 // 步骤2：执行核心逻辑并返回处理结果。
-export function postStopListener(req, res) {
-  return ok(res, stopListener());
+export async function postStopListener(req, res) {
+  try {
+    const data = await stopListener();
+    return ok(res, data);
+  } catch (error) {
+    return fail(res, 5001, error.message);
+  }
 }
 
 // 步骤1：接收并校验函数输入参数。

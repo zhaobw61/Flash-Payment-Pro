@@ -1,29 +1,34 @@
-import { getState } from "../models/store.js";
+import { MerchantModel } from "../models/index.js";
 import { newId } from "../utils/id.js";
 
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
-export function findOrCreateByWallet(walletAddress, chain) {
-  // 步骤1：按“链 + 钱包地址”生成商户唯一键。
-  const key = `${chain}:${walletAddress}`;
+/**
+ * 按钱包查找商户，不存在则自动创建。
+ * @param {string} walletAddress 钱包地址。
+ * @param {string} chain 链标识。
+ * @returns {Promise<object|null>} 商户档案。
+ */
+export async function findOrCreateByWallet(walletAddress, chain) {
+  const now = new Date().toISOString();
+  const walletKey = `${chain}:${walletAddress}`.toLowerCase();
 
-  // 步骤2：从内存存储中读取当前商户记录。
-  const store = getState();
-  let merchant = store.merchants.get(key);
+  const result = await MerchantModel.findOneAndUpdate(
+    { walletKey },
+    {
+      $setOnInsert: {
+        merchantId: newId("mch"),
+        walletAddress,
+        walletChain: chain,
+        walletKey,
+        tier: "normal",
+        status: "active",
+        createdAt: now,
+      },
+      $set: {
+        updatedAt: now,
+      },
+    },
+    { upsert: true, new: true, lean: true },
+  );
 
-  // 步骤3：若不存在，则创建默认商户档案并写入存储。
-  if (!merchant) {
-    merchant = {
-      merchantId: newId("mch"),
-      walletAddress,
-      walletChain: chain,
-      tier: "normal",
-      status: "active",
-      createdAt: new Date().toISOString(),
-    };
-    store.merchants.set(key, merchant);
-  }
-
-  // 步骤4：返回已有或新建的商户对象。
-  return merchant;
+  return result;
 }

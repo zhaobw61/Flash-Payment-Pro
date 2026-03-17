@@ -1,55 +1,57 @@
-import { getState } from "../models/store.js";
+import { PaymentModel } from "../models/index.js";
 import { newId } from "../utils/id.js";
 
-if (!getState().payments) {
-  getState().payments = new Map();
+/**
+ * 查询支付记录列表。
+ * @param {object} filters 过滤条件。
+ * @param {string} merchantId 商户ID。
+ * @returns {Promise<object[]>}
+ */
+export async function listPayments(filters = {}, merchantId) {
+  const query = { merchantId };
+  if (filters.projectId) query.projectId = filters.projectId;
+  if (filters.txHash) query.txHash = filters.txHash;
+  if (filters.status) query.status = filters.status;
+  return PaymentModel.find(query).sort({ createdAt: -1 }).lean().exec();
 }
 
-if (!getState().paymentEventKeys) {
-  getState().paymentEventKeys = new Set();
+/**
+ * 按支付ID查询支付记录。
+ * @param {string} paymentId 支付ID。
+ * @returns {Promise<object|null>}
+ */
+export async function getPayment(paymentId) {
+  return PaymentModel.findOne({ paymentId }).lean().exec();
 }
 
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
-export function listPayments(filters = {}, merchantId) {
-  const items = [...getState().payments.values()].filter((item) => item.merchantId === merchantId);
-  return items.filter((p) => {
-    if (filters.projectId && p.projectId !== filters.projectId) return false;
-    if (filters.txHash && p.txHash !== filters.txHash) return false;
-    if (filters.status && p.status !== filters.status) return false;
-    return true;
-  });
+/**
+ * 按交易哈希查询支付记录。
+ * @param {string} txHash 交易哈希。
+ * @returns {Promise<object|null>}
+ */
+export async function getPaymentByTxHash(txHash) {
+  return PaymentModel.findOne({ txHash }).lean().exec();
 }
 
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
-export function getPayment(paymentId) {
-  return getState().payments.get(paymentId) || null;
+/**
+ * 查询订单最新支付记录。
+ * @param {string} orderId 订单ID。
+ * @returns {Promise<object|null>}
+ */
+export async function getLatestPaymentByOrderId(orderId) {
+  return PaymentModel.findOne({ orderId }).sort({ confirmedAt: -1, createdAt: -1 }).lean().exec();
 }
 
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
-export function getPaymentByTxHash(txHash) {
-  return [...getState().payments.values()].find((p) => p.txHash === txHash) || null;
-}
-
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
-export function getLatestPaymentByOrderId(orderId) {
-  return (
-    [...getState().payments.values()]
-      .filter((p) => p.orderId === orderId)
-      .sort((a, b) => new Date(b.confirmedAt || b.createdAt).getTime() - new Date(a.confirmedAt || a.createdAt).getTime())[0] ||
-    null
-  );
-}
-
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
-export function createMockPayment(order) {
+/**
+ * 创建模拟支付记录。
+ * @param {object} order 订单对象。
+ * @returns {Promise<object>}
+ */
+export async function createMockPayment(order) {
   const paymentId = newId("pay");
   const payment = {
     paymentId,
+    eventKey: `${newId("evt")}:0`,
     merchantId: order.merchantId,
     orderId: order.orderId,
     projectId: order.projectId,
@@ -64,43 +66,49 @@ export function createMockPayment(order) {
     confirmedAt: new Date().toISOString(),
     rawEvent: null,
   };
-  getState().payments.set(paymentId, payment);
+  await PaymentModel.create(payment);
   return payment;
 }
 
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
-export function upsertPaymentFromTronEvent(payload) {
-  const eventKey = `${payload.txHash}:${payload.eventIndex ?? payload.eventName ?? "0"}`;
-  if (getState().paymentEventKeys.has(eventKey)) {
-    return null;
-  }
+/**
+ * 根据链上事件幂等写入支付记录。
+ * @param {object} payload 链上事件映射参数。
+ * @returns {Promise<object|null>}
+ */
+export async function upsertPaymentFromTronEvent(payload) {
+  const txHash = String(payload.txHash || "");
+  const eventIndexRaw = payload.eventIndex ?? 0;
+  const eventIndex = Number(eventIndexRaw);
+  const normalizedEventIndex = Number.isFinite(eventIndex) ? eventIndex : 0;
+  const eventKey = `${txHash}:${normalizedEventIndex}`;
 
-  const existing = getPaymentByTxHash(payload.txHash);
-  if (existing) {
-    getState().paymentEventKeys.add(eventKey);
-    return existing;
-  }
+  if (!txHash) return null;
 
-  const paymentId = newId("pay");
   const payment = {
-    paymentId,
+    paymentId: newId("pay"),
+    eventKey,
     merchantId: payload.merchantId,
     orderId: payload.orderId,
     projectId: payload.projectId,
-    txHash: payload.txHash,
+    txHash,
     blockNumber: payload.blockNumber ?? 0,
     confirmations: payload.confirmations ?? 0,
     fee: payload.fee ?? "0",
     amount: payload.amount ?? "0",
-    token: payload.token ?? "TRX",
+    token: payload.token ?? "",
     status: payload.status || "confirmed",
     createdAt: new Date().toISOString(),
     confirmedAt: new Date().toISOString(),
     rawEvent: payload.rawEvent || null,
   };
 
-  getState().payments.set(paymentId, payment);
-  getState().paymentEventKeys.add(eventKey);
-  return payment;
+  try {
+    await PaymentModel.create(payment);
+    return payment;
+  } catch (error) {
+    if (error?.code === 11000) {
+      return null;
+    }
+    throw error;
+  }
 }

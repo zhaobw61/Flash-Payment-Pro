@@ -1,25 +1,25 @@
 import { getPayTheFlyProAbi, getPayTheFlyProFactoryAbi } from "../integrations/tron/abiLoader.js";
 import { getTronWeb, hasSigner } from "../integrations/tron/tronClient.js";
+import { normalizeSharedPaymentRequest } from "../lib/SignatureService.js";
 
-const TRON_ZERO_ADDRESS = "T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb";
-
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
+/**
+ * 创建合约实例。
+ * @param {Array<object>} abi 合约ABI。
+ * @param {string} address 合约地址。
+ * @returns {Promise<any>}
+ */
 async function getContract(abi, address) {
   const tronWeb = getTronWeb();
   return tronWeb.contract(abi, address);
 }
 
-function getTokenAddress(token) {
-  if (!token || token === "TRX") {
-    // Tron Base58 零地址，对应 Solidity address(0)。
-    return TRON_ZERO_ADDRESS;
-  }
-  return token;
-}
-
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
+/**
+ * 调用共享合约只读方法。
+ * @param {string} address 合约地址。
+ * @param {string} method 方法名。
+ * @param {Array<any>} [args=[]] 参数列表。
+ * @returns {Promise<any>}
+ */
 export async function callSharedRead(address, method, args = []) {
   const contract = await getContract(getPayTheFlyProAbi(), address);
   const fn = contract?.[method];
@@ -27,8 +27,13 @@ export async function callSharedRead(address, method, args = []) {
   return fn(...args).call();
 }
 
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
+/**
+ * 调用工厂合约只读方法。
+ * @param {string} address 合约地址。
+ * @param {string} method 方法名。
+ * @param {Array<any>} [args=[]] 参数列表。
+ * @returns {Promise<any>}
+ */
 export async function callFactoryRead(address, method, args = []) {
   const contract = await getContract(getPayTheFlyProFactoryAbi(), address);
   const fn = contract?.[method];
@@ -36,8 +41,11 @@ export async function callFactoryRead(address, method, args = []) {
   return fn(...args).call();
 }
 
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
+/**
+ * 调用共享合约支付方法。
+ * @param {object} params 交易参数。
+ * @returns {Promise<{txid: string}>}
+ */
 export async function sendSharedPay({
   contractAddress,
   projectId,
@@ -51,15 +59,24 @@ export async function sendSharedPay({
   feeLimit,
 }) {
   if (!hasSigner()) throw new Error("TRON_PRIVATE_KEY is required for state-changing contract calls");
-
-  const contract = await getContract(getPayTheFlyProAbi(), contractAddress);
-  const request = {
+  const normalized = normalizeSharedPaymentRequest({
+    contractAddress,
     projectId,
     recipient,
-    token: getTokenAddress(token),
-    amount: String(amount),
+    token,
+    amount,
     serialNo,
-    deadline: Number(deadline),
+    deadline,
+  });
+
+  const contract = await getContract(getPayTheFlyProAbi(), normalized.contractAddress);
+  const request = {
+    projectId: normalized.request.projectId,
+    recipient: normalized.request.recipient,
+    token: normalized.request.token,
+    amount: normalized.request.amount,
+    serialNo: normalized.request.serialNo,
+    deadline: normalized.request.deadline,
   };
 
   const txid = await contract
@@ -73,8 +90,11 @@ export async function sendSharedPay({
   return { txid };
 }
 
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
+/**
+ * 调用工厂合约创建项目。
+ * @param {object} params 交易参数。
+ * @returns {Promise<{txid: string}>}
+ */
 export async function sendFactoryCreateProject({
   factoryAddress,
   projectId,
@@ -96,8 +116,11 @@ export async function sendFactoryCreateProject({
   return { txid };
 }
 
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
+/**
+ * 查询链上交易与回执信息。
+ * @param {string} txHash 交易哈希。
+ * @returns {Promise<{tx: any, info: any}>}
+ */
 export async function getTransactionInfo(txHash) {
   const tronWeb = getTronWeb();
   const tx = await tronWeb.trx.getTransaction(txHash);

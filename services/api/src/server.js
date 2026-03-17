@@ -6,13 +6,15 @@ import { startListener } from "./services/TronListenerService.js";
 // 步骤1：接收并校验函数输入参数。
 // 步骤2：执行核心逻辑并返回处理结果。
 async function bootstrap() {
-  await connectDatabase(env.mongodbUri);
+  const dbStatus = await connectDatabase(env.mongodbUri);
+  // eslint-disable-next-line no-console
+  console.log(`[startup] database connected db=${dbStatus.dbName}`);
 
   app.listen(env.port, async () => {
     // eslint-disable-next-line no-console
     console.log(`API listening on http://localhost:${env.port}`);
 
-    if (env.tronListenerEnabled && env.tronSharedContractAddress) {
+    if (env.tronListenerEnabled && !env.tronScannerEnabled && env.tronSharedContractAddress) {
       try {
         const status = await startListener(env.tronSharedContractAddress);
         // eslint-disable-next-line no-console

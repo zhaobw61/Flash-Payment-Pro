@@ -11,8 +11,8 @@ import * as CredentialService from "../services/CredentialService.js";
 
 // 步骤1：接收并校验函数输入参数。
 // 步骤2：执行核心逻辑并返回处理结果。
-function getOwnedProject(projectId, merchantId, res) {
-  const owned = ensureProjectOwnership(projectId, merchantId);
+async function getOwnedProject(projectId, merchantId, res) {
+  const owned = await ensureProjectOwnership(projectId, merchantId);
   if (owned === null) {
     fail(res, 2001, "project not found");
     return null;
@@ -26,7 +26,7 @@ function getOwnedProject(projectId, merchantId, res) {
 
 // 步骤1：接收并校验函数输入参数。
 // 步骤2：执行核心逻辑并返回处理结果。
-export function postProject(req, res) {
+export async function postProject(req, res) {
   const merchant = req.merchant;
   const payload = req.body || {};
 
@@ -35,61 +35,61 @@ export function postProject(req, res) {
     return fail(res, 2002, "merchant tier does not allow dedicated mode");
   }
 
-  return ok(res, createProject(payload, merchant));
+  return ok(res, await createProject(payload, merchant));
 }
 
 // 步骤1：接收并校验函数输入参数。
 // 步骤2：执行核心逻辑并返回处理结果。
-export function getProjectList(req, res) {
-  return ok(res, { items: listProjects(req.merchant.merchantId) });
+export async function getProjectList(req, res) {
+  return ok(res, { items: await listProjects(req.merchant.merchantId) });
 }
 
 // 步骤1：接收并校验函数输入参数。
 // 步骤2：执行核心逻辑并返回处理结果。
-export function getProjectDetail(req, res) {
-  const project = getOwnedProject(req.params.projectId, req.merchant.merchantId, res);
+export async function getProjectDetail(req, res) {
+  const project = await getOwnedProject(req.params.projectId, req.merchant.merchantId, res);
   if (!project) return;
   return ok(res, project);
 }
 
 // 步骤1：接收并校验函数输入参数。
 // 步骤2：执行核心逻辑并返回处理结果。
-export function patchProject(req, res) {
-  const project = getOwnedProject(req.params.projectId, req.merchant.merchantId, res);
+export async function patchProject(req, res) {
+  const project = await getOwnedProject(req.params.projectId, req.merchant.merchantId, res);
   if (!project) return;
-  return ok(res, updateProject(project.projectId, req.body || {}));
+  return ok(res, await updateProject(project.projectId, req.body || {}));
 }
 
 // 步骤1：接收并校验函数输入参数。
 // 步骤2：执行核心逻辑并返回处理结果。
-export function postDisableProject(req, res) {
-  const project = getOwnedProject(req.params.projectId, req.merchant.merchantId, res);
+export async function postDisableProject(req, res) {
+  const project = await getOwnedProject(req.params.projectId, req.merchant.merchantId, res);
   if (!project) return;
-  return ok(res, disableProject(project.projectId));
+  return ok(res, await disableProject(project.projectId));
 }
 
 // 步骤1：接收并校验函数输入参数。
 // 步骤2：执行核心逻辑并返回处理结果。
-export function postCreateCredential(req, res) {
-  const project = getOwnedProject(req.params.projectId, req.merchant.merchantId, res);
+export async function postCreateCredential(req, res) {
+  const project = await getOwnedProject(req.params.projectId, req.merchant.merchantId, res);
   if (!project) return;
-  return ok(res, CredentialService.create(project.projectId, "merchant_admin"));
+  return ok(res, await CredentialService.create(project.projectId, "merchant_admin"));
 }
 
 // 步骤1：接收并校验函数输入参数。
 // 步骤2：执行核心逻辑并返回处理结果。
-export function postRotateCredential(req, res) {
-  const project = getOwnedProject(req.params.projectId, req.merchant.merchantId, res);
+export async function postRotateCredential(req, res) {
+  const project = await getOwnedProject(req.params.projectId, req.merchant.merchantId, res);
   if (!project) return;
-  return ok(res, CredentialService.rotate(project.projectId, "merchant_admin"));
+  return ok(res, await CredentialService.rotate(project.projectId, "merchant_admin"));
 }
 
 // 步骤1：接收并校验函数输入参数。
 // 步骤2：执行核心逻辑并返回处理结果。
-export function getCredentialStatus(req, res) {
-  const project = getOwnedProject(req.params.projectId, req.merchant.merchantId, res);
+export async function getCredentialStatus(req, res) {
+  const project = await getOwnedProject(req.params.projectId, req.merchant.merchantId, res);
   if (!project) return;
-  const credential = CredentialService.getStatus(project.projectId);
+  const credential = await CredentialService.getStatus(project.projectId);
   if (!credential) return fail(res, 2003, "credential not found");
   return ok(res, credential);
 }

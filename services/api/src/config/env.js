@@ -27,4 +27,12 @@ export const env = {
   tronListenerIntervalMs: Number(process.env.TRON_LISTENER_INTERVAL_MS || 8000),
   tronListenerConfirmations: Number(process.env.TRON_LISTENER_CONFIRMATIONS || 1),
   tronListenerFromTimestamp: Number(process.env.TRON_LISTENER_FROM_TIMESTAMP || 0),
+
+  tronScannerEnabled: process.env.TRON_SCANNER_ENABLED === "true",
+  tronScannerIntervalMs: Number(process.env.TRON_SCANNER_INTERVAL_MS || 3000),
+  tronScannerBatchBlocks: Number(process.env.TRON_SCANNER_BATCH_BLOCKS || 200),
+  tronScannerStartBlock: Number(process.env.TRON_SCANNER_START_BLOCK || 0),
+  tronScannerCursorFile: process.env.TRON_SCANNER_CURSOR_FILE || "",
+  tronScannerLockFile: process.env.TRON_SCANNER_LOCK_FILE || "",
+  tronScannerLockStaleMs: Number(process.env.TRON_SCANNER_LOCK_STALE_MS || 15000),
 };

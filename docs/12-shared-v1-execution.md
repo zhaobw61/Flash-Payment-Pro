@@ -27,7 +27,7 @@
 - `pay(...)`、签名验签、`serialNo` 防重放、托管记账逻辑可用
 - `withdrawTRX/withdrawToken` 商户提款可用
 - `ownerWithdrawTRXFees/ownerWithdrawTokenFees` 合约创作者提款可用
-- `ownerWithdrawAllTRX/ownerWithdrawAllToken` 紧急全量提取可用（需 pause）
+- 不包含 `ownerWithdrawAllTRX/ownerWithdrawAllToken` 紧急全量提取方法
 - 支付手续费与提款手续费默认均为 `15 bps`（千五）
 
 完成标准：
@@ -57,13 +57,27 @@
 目标：
 
 - 监听 `PaymentReceived` 事件
+- 增加“定时扫块”兜底任务（建议每 `3s` 扫描一次）
 - 订单状态从 `pending` 到 `confirmed`
 - 支付记录按 `txHash + eventIndex` 幂等写入
+- 服务重启后可从“上次游标”继续连续扫描，避免漏单
 
 完成标准：
 
 - 同一事件重复扫描不重复入账
 - 订单、支付记录状态一致
+- 监听服务重启后不丢失重启期间交易
+- 多进程部署（如 PM2）下不重复处理同一事件
+
+Step 3 实施约束（强制）：
+
+- 监听器与扫块器解耦：扫块器作为**独立进程/独立服务**运行，不与主 API 进程绑定。
+- 扫块游标持久化：数据库记录 `last_scanned_block`（按 `chain + network + contractAddress` 维度）。
+- 连续扫块：每轮从 `last_scanned_block + 1` 扫到 `latest_confirmed_block`，中间不跳块。
+- 事件幂等键：统一使用 `chain + contractAddress + txHash + eventIndex`。
+- 数据库唯一约束：支付记录表必须对幂等键建唯一索引，接口层仅做补充防抖，不能替代 DB 约束。
+- 订单状态更新必须基于幂等写入成功后再执行（先写支付记录，再改订单）。
+- 多实例并发控制：扫块任务需加分布式锁（如 DB 乐观锁 / Redis 锁），同一合约同一时刻只允许一个 worker 扫描。
 
 ---
 
@@ -114,3 +128,4 @@
 - 未完成当前 Step 前，不进入下一 Step。
 - 新需求默认先放入待办，不插入当前 Step。
 - 所有“范围扩大”变更（如恢复 dedicated/factory）必须单独评审后再排期。
+- Step 2 与 Step 3 的具体验收操作，见 `docs/14-step2-step3-流程验收手册.md`。

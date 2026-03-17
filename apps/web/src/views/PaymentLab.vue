@@ -151,7 +151,7 @@ async function createOrder() {
   form.orderId = data.data.orderId;
   payParams.value = data.data.payParams;
   paymentUrl.value = data.data.paymentUrl || "";
-  signature.value = parseSignatureFromPayUrl(paymentUrl.value);
+  signature.value = data.data.signature || parseSignatureFromPayUrl(paymentUrl.value);
   await refreshQrCode();
   pushLog("创建订单成功", data);
 }
