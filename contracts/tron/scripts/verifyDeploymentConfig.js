@@ -22,7 +22,6 @@ const required = [
   "TRON_PRIVATE_KEY",
   "TRON_FULL_HOST",
   "TRON_SIGNER_PRIVATE_KEY",
-  "TRON_FEE_VAULT_ADDRESS",
 ];
 const missing = required.filter((key) => !process.env[key]);
 

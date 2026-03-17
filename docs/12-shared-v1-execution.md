@@ -24,12 +24,17 @@
 目标：
 
 - `SharedPayment` 合约可编译、可部署到 `Tron Nile`
-- `pay(...)`、签名验签、`serialNo` 防重放、手续费逻辑可用
+- `pay(...)`、签名验签、`serialNo` 防重放、托管记账逻辑可用
+- `withdrawTRX/withdrawToken` 商户提款可用
+- `ownerWithdrawTRXFees/ownerWithdrawTokenFees` 合约创作者提款可用
+- `ownerWithdrawAllTRX/ownerWithdrawAllToken` 紧急全量提取可用（需 pause）
+- 支付手续费与提款手续费默认均为 `15 bps`（千五）
 
 完成标准：
 
 - 成功部署并记录地址
 - 至少 1 笔链上支付成功，事件字段可被后端稳定解析
+- 支付后商户余额在合约内增加，商户可手动提款
 
 ---
 
@@ -98,6 +103,7 @@
 完成标准：
 
 - 支付成功、重复单号失败、过期签名失败、无效签名失败
+- 支付资金进入合约托管、商户提款成功、owner 手续费提款成功
 - 监听稳定、Webhook 可追踪
 - 文档、合约地址、ABI 一致
 

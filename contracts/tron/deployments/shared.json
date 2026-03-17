@@ -1,9 +1,9 @@
 {
   "network": "nile",
-  "addressHex": "41855bca25253f942e42a44817e775c2cae055a08b",
-  "addressBase58": "TN8LqEADyLqvnbS7YcQq7fRzr81fMD9bLy",
+  "addressHex": "41fd0a88a11060a21bdd49be8ac1bc7a125c317710",
+  "addressBase58": "TZ3AaVCJDn9eJKiki9rcp7C5SdemFRWfSz",
   "signerAddress": "TKdQiH76JBQuUnhA8Ak8D8w2YWhR7xeWdj",
-  "feeVault": "TKdQiH76JBQuUnhA8Ak8D8w2YWhR7xeWdj",
-  "feeRate": 100,
-  "deployedAt": "2026-03-17T04:12:55.812Z"
+  "paymentFeeRate": 15,
+  "withdrawFeeRate": 15,
+  "deployedAt": "2026-03-17T10:44:12.690Z"
 }

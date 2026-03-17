@@ -18,4 +18,8 @@ export const tronConfig = {
     confirmations: env.tronListenerConfirmations,
     fromTimestamp: env.tronListenerFromTimestamp,
   },
+  sharedFees: {
+    payFeeRateBps: env.tronSharedPayFeeRateBps,
+    withdrawFeeRateBps: env.tronSharedWithdrawFeeRateBps,
+  },
 };

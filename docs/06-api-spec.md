@@ -1,38 +1,20 @@
-# 开放 API 规范
+# 开放 API 规范（Shared V1）
 
-## 1. 设计原则
+## 1. 范围与约束
 
-- 面向商户服务端调用
-- 所有接口返回统一结构
-- 所有写操作要求签名验证
-- 所有列表接口支持分页
-- 支付链接参数兼容支付页直连
-
-首期范围：
+当前仅支持：
 
 - `Tron Nile`
 - 原生代币 `TRX`
-- `TronWeb` 相关地址与参数规范
+- `shared` 公共合约模式
+- 资金托管 + 商户手动提款
 
-## 2. 认证方式
+手续费规则（默认）：
 
-开放 API 使用：
+- 支付手续费：`15 bps`（千五）
+- 提款手续费：`15 bps`（千五）
 
-- `API Key`
-- `timestamp`
-- `nonce`
-- `signature`
-
-请求头建议如下：
-
-```text
-X-API-KEY
-X-TIMESTAMP
-X-NONCE
-X-SIGNATURE
-```
-
-## 3. 返回结构
+## 2. 统一返回结构
 
 ```json
 {
@@ -42,280 +24,200 @@ X-SIGNATURE
 }
 ```
 
-分页结构建议：
+## 3. 商户识别（当前实现）
 
-```json
-{
-  "code": 0,
-  "message": "ok",
-  "data": {
-    "items": [],
-    "page": 1,
-    "pageSize": 20,
-    "total": 100
-  }
-}
+当前服务通过请求头识别商户（开发联调模式）：
+
+```text
+x-merchant-wallet
+x-merchant-chain
 ```
 
-## 4. 商户接口
+## 4. 认证接口
 
 ### 4.1 获取挑战消息
-
 - `POST /api/auth/challenge`
-- 用于生成钱包签名挑战消息
+
+### 4.2 钱包登录
+- `POST /api/auth/login`
+
+### 4.3 钱包选项
+- `GET /api/wallets/options?chain=tron`
+
+## 5. 项目接口
+
+### 5.1 创建项目
+- `POST /api/projects`
 
 请求示例：
 
 ```json
 {
-  "walletAddress": "Txxx-or-0x123",
-  "chain": "tron"
+  "name": "demo project",
+  "mode": "shared",
+  "chain": "tron",
+  "network": "nile"
 }
 ```
 
-### 4.2 钱包登录 / 注册
-
-- `POST /api/auth/login`
-- 验证钱包签名并返回登录态
-
-### 4.3 获取钱包选项
-
-- `GET /api/wallets/options?chain=tron`
-
-返回建议：
-
-- `chain`
-- `network`
-- `wallets`
-
-## 5. 项目接口
-
-### 5.1 创建项目
-
-- `POST /api/projects`
-
-请求字段建议：
-
-- `name`
-- `chain`
-- `network`
-- `mode`
-- `webhookUrl`
-- `supportedTokens`
-- `feeRate`
-- `brandName`
-
 ### 5.2 查询项目列表
-
 - `GET /api/projects`
 
 ### 5.3 查询项目详情
-
 - `GET /api/projects/:projectId`
 
-### 5.4 更新项目配置
-
+### 5.4 更新项目
 - `PATCH /api/projects/:projectId`
 
 ### 5.5 禁用项目
-
 - `POST /api/projects/:projectId/disable`
 
-## 6. API 凭证接口
+## 6. 订单与支付接口
 
-### 6.1 创建凭证
-
-- `POST /api/projects/:projectId/credentials`
-
-### 6.2 轮换凭证
-
-- `POST /api/projects/:projectId/credentials/rotate`
-
-### 6.3 查询凭证状态
-
-- `GET /api/projects/:projectId/credentials`
-
-## 7. 订单接口
-
-### 7.1 创建支付订单
-
+### 6.1 创建订单
 - `POST /api/orders`
 
-请求字段建议：
+请求示例：
 
-- `projectId`
-- `merchantOrderNo`
-- `token`
-- `amount`
-- `extraData`
-- `expiredAt`
-- `redirect`
-- `lang`
+```json
+{
+  "projectId": "proj_xxx",
+  "merchantOrderNo": "MO-10001",
+  "amount": "10",
+  "token": "TRX"
+}
+```
 
-返回字段建议：
+返回重点字段：
 
 - `orderId`
 - `status`
-- `chain`
-- `contractAddress`
 - `payParams`
 - `paymentUrl`
 
-### 7.2 查询订单详情
-
+### 6.2 查询订单详情
 - `GET /api/orders/:orderId`
 
-### 7.3 按商户订单号查询
+### 6.3 按商户订单号查询
+- `GET /api/orders/by-merchant-order-no/:merchantOrderNo?projectId=...`
 
-- `GET /api/orders/by-merchant-order-no/:merchantOrderNo`
+### 6.4 查询订单状态
+- `GET /api/orders/:orderId/status`
 
-### 7.4 查询订单列表
+### 6.5 发起链上支付（后端代发）
+- `POST /api/tron/contracts/shared/pay`
 
-- `GET /api/orders`
+### 6.6 查询交易详情
+- `GET /api/tron/tx/:txHash`
 
-## 8. 支付链接接口
+### 6.7 查询 serial 是否已使用
+- `GET /api/tron/contracts/shared/serial-used?contractAddress=...&serialNo=...`
 
-### 8.1 创建支付链接
+## 7. 监听器接口
 
-- `POST /api/payment-links`
+### 7.1 启动监听
+- `POST /api/tron/listener/start`
 
-请求字段建议：
+### 7.2 停止监听
+- `POST /api/tron/listener/stop`
 
-- `projectId`
-- `name`
-- `amount`
-- `token`
-- `redirect`
-- `brand`
-- `lang`
-- `inWallet`
+### 7.3 查询监听状态
+- `GET /api/tron/listener/status`
 
-返回字段建议：
+### 7.4 读取 Tron 配置
+- `GET /api/tron/config`
 
-- `paymentLinkId`
-- `paymentUrl`
-- `qrCodePayload`
-- `mode`
+## 8. 支付记录接口
 
-### 8.2 查询支付链接列表
+### 8.1 查询支付记录列表
+- `GET /api/payments`
 
-- `GET /api/payment-links`
+### 8.2 查询支付记录详情
+- `GET /api/payments/:paymentId`
 
-### 8.3 查询支付链接详情
+## 9. Webhook 接口
 
-- `GET /api/payment-links/:paymentLinkId`
+### 9.1 创建配置
+- `POST /api/projects/:projectId/webhook`
 
-### 8.4 禁用支付链接
+### 9.2 更新配置
+- `PATCH /api/projects/:projectId/webhook`
 
-- `POST /api/payment-links/:paymentLinkId/disable`
+### 9.3 查询配置
+- `GET /api/projects/:projectId/webhook`
 
-## 9. 支付页参数规范
+### 9.4 查询投递记录
+- `GET /api/projects/:projectId/webhook/deliveries`
+
+### 9.5 重试投递
+- `POST /api/projects/:projectId/webhook/deliveries/:deliveryId/retry`
+
+## 10. 提款相关接口（本轮新增目标）
+
+> 说明：以下接口为“本轮代码改造目标”，用于匹配最新合约托管模型。
+
+### 10.1 查询商户合约余额
+- `GET /api/tron/contracts/shared/merchant-balance?contractAddress=...&merchant=...&token=...`
+
+### 10.2 商户提款（后端代发）
+- `POST /api/tron/contracts/shared/withdraw`
+
+请求示例：
+
+```json
+{
+  "contractAddress": "TN...",
+  "token": "TRX",
+  "amount": "1000000"
+}
+```
+
+### 10.3 查询 owner 手续费余额
+- `GET /api/tron/contracts/shared/owner-fee-balance?contractAddress=...&token=...`
+
+### 10.4 owner 提款手续费余额
+- `POST /api/tron/contracts/shared/owner-withdraw-fees`
+
+## 11. 支付页参数规范
 
 支付页示例：
 
 ```text
-/pay?chainId=3448148188&projectId=xxx&amount=0.01&serialNo=ORDER001&deadline=1735689600&signature=0x...&redirect=https%3A%2F%2Fexample.com&brand=demo&in_wallet=1&lang=zh
+/pay?chainId=3448148188&contractAddress=TN...&projectId=proj_xxx&recipient=TN...&amount=10000000&serialNo=MO-10001&deadline=1773729945&token=TRX&signature=0x...
 ```
 
-参数约定：
+参数说明：
 
-- `chainId`：首期使用 `3448148188`
+- `chainId`：固定 `3448148188`
+- `contractAddress`：共享合约地址
 - `projectId`：项目标识
-- `amount`：人类可读金额，例如 `0.01`
-- `serialNo`：项目内唯一订单号
+- `recipient`：商户收款地址（用于合约内部记账）
+- `amount`：链上最小单位（sun）
+- `serialNo`：订单号
 - `deadline`：签名过期时间
-- `signature`：项目签名者生成的签名
-- `token`：可选，首期默认 `TRX`
-- `redirect`：支付成功后跳转地址
-- `brand`：品牌名称
-- `in_wallet`：移动端优先展示打开钱包
-- `lang`：页面语言
+- `token`：当前为 `TRX`
+- `signature`：后端签名
 
-## 10. 支付记录接口
-
-### 8.1 查询支付记录列表
-
-- `GET /api/payments`
-
-支持按以下条件筛选：
-
-- `projectId`
-- `merchantOrderNo`
-- `txHash`
-- `status`
-- `chain`
-
-### 8.2 查询支付详情
-
-- `GET /api/payments/:paymentId`
-
-## 11. Webhook 接口
-
-### 9.1 配置 Webhook
-
-- `POST /api/projects/:projectId/webhook`
-
-### 9.2 更新 Webhook
-
-- `PATCH /api/projects/:projectId/webhook`
-
-### 9.3 查询 Webhook 配置
-
-- `GET /api/projects/:projectId/webhook`
-
-### 9.4 查询回调记录
-
-- `GET /api/projects/:projectId/webhook/deliveries`
-
-### 9.5 重发回调
-
-- `POST /api/projects/:projectId/webhook/deliveries/:deliveryId/retry`
-
-## 12. 后台接口
-
-### 10.1 审核商户
-
-- `POST /admin/merchants/:merchantId/review`
-
-### 10.2 审核项目
-
-- `POST /admin/projects/:projectId/review`
-
-### 10.3 人工补单
-
-- `POST /admin/orders/:orderId/manual-reconcile`
-
-### 10.4 重发任意回调
-
-- `POST /admin/webhook/deliveries/:deliveryId/retry`
-
-## 13. 错误码规范
-
-建议统一错误码区间：
+## 12. 错误码建议
 
 - `0`：成功
-- `1000-1999`：认证与权限错误
-- `2000-2999`：商户与项目错误
-- `3000-3999`：订单与支付错误
+- `2000-2999`：商户/项目错误
+- `3000-3999`：订单/支付错误
 - `4000-4999`：Webhook 错误
-- `5000-5999`：系统与链节点错误
+- `5000-5999`：系统/链节点错误
 
 示例：
 
-- `1001`：签名无效
-- `1002`：API Key 不存在
 - `2001`：项目不存在
 - `2002`：项目已禁用
-- `3001`：订单不存在
-- `3002`：支付金额不匹配
-- `3003`：钱包网络不匹配
-- `3004`：支付链接已失效
-- `4001`：Webhook 地址不可用
-- `5001`：链节点异常
+- `2004`：项目不归属当前商户
+- `3001`：订单不存在或参数缺失
+- `3002`：重复商户订单号
+- `5001`：链上调用异常
 
-## 14. 验收标准
+## 13. 验收要求
 
-- 接口覆盖商户接入、项目管理、订单、支付、Webhook、后台
-- 字段命名和错误码可供前后端直接联调
-- 支持商户使用 API 独立完成下单、查询和回调管理
-- 支持商户生成专属支付链接与二维码
+- 商户可独立完成：创建项目 -> 下单 -> 支付 -> 状态确认 -> Webhook 查询
+- 监听可稳定把订单从 `pending` 更新为 `confirmed`
+- 支付后资金进入合约托管余额
+- 支持商户提款与 owner 提手续费余额（新增目标）

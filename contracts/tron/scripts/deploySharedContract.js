@@ -23,13 +23,13 @@ const network = process.env.TRON_NETWORK || "nile";
 const fullHost = process.env.TRON_FULL_HOST;
 const privateKey = process.env.TRON_PRIVATE_KEY;
 const signerPrivateKey = process.env.TRON_SIGNER_PRIVATE_KEY || privateKey;
-const feeVault = process.env.TRON_FEE_VAULT_ADDRESS;
-const feeRate = Number(process.env.TRON_SHARED_FEE_RATE_BPS || 100);
+const paymentFeeRate = Number(process.env.TRON_SHARED_PAY_FEE_RATE_BPS || 15);
+const withdrawFeeRate = Number(process.env.TRON_SHARED_WITHDRAW_FEE_RATE_BPS || 15);
 const artifactPath =
   process.env.TRON_SHARED_ARTIFACT_PATH || path.resolve("bin/contracts/tron/contracts/SharedPayment.json");
 
-if (!fullHost || !privateKey || !signerPrivateKey || !feeVault) {
-  console.error("Missing env: TRON_FULL_HOST, TRON_PRIVATE_KEY, TRON_SIGNER_PRIVATE_KEY, TRON_FEE_VAULT_ADDRESS");
+if (!fullHost || !privateKey || !signerPrivateKey) {
+  console.error("Missing env: TRON_FULL_HOST, TRON_PRIVATE_KEY, TRON_SIGNER_PRIVATE_KEY");
   process.exit(1);
 }
 
@@ -54,14 +54,14 @@ const tronWeb = new TronWeb.TronWeb({
 
 console.log(`[deploySharedContract] network=${network}`);
 console.log(`[deploySharedContract] signer=${signerAddress}`);
-console.log(`[deploySharedContract] feeVault=${feeVault}`);
-console.log(`[deploySharedContract] feeRateBps=${feeRate}`);
+console.log(`[deploySharedContract] paymentFeeRateBps=${paymentFeeRate}`);
+console.log(`[deploySharedContract] withdrawFeeRateBps=${withdrawFeeRate}`);
 
 const contract = await tronWeb.contract().new({
   abi: artifact.abi,
   bytecode: artifact.bytecode,
   feeLimit: Number(process.env.TRON_DEPLOY_FEE_LIMIT || 2_000_000_000),
-  parameters: [signerAddress, feeVault, feeRate],
+  parameters: [signerAddress, paymentFeeRate, withdrawFeeRate],
 });
 
 const deployment = {
@@ -69,8 +69,8 @@ const deployment = {
   addressHex: contract.address,
   addressBase58: TronWeb.utils.address.fromHex(contract.address),
   signerAddress,
-  feeVault,
-  feeRate,
+  paymentFeeRate,
+  withdrawFeeRate,
   deployedAt: new Date().toISOString(),
 };
 

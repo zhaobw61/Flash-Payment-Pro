@@ -4,6 +4,22 @@
 
 合约层负责完成链上收款、事件输出和项目归属识别，同时为平台后端提供稳定可解析的支付事件结构。
 
+当前 Shared V1（实际实现）新增约束：
+
+- 买家支付金额先进入合约托管，不再实时转商户钱包
+- 商户需要手动调用提款函数（输入代币与金额）
+- 平台手续费地址已移除
+- 合约创作者（owner）可从合约手续费余额中提款
+- 支付手续费与商户提款手续费均为 `15 bps`（千五，可由 owner 调整）
+
+当前关键方法（SharedPayment）：
+
+- 支付：`pay(request, signature)`
+- 商户提款：`withdrawTRX(amount)`、`withdrawToken(token, amount)`
+- owner 手续费提款：`ownerWithdrawTRXFees(amount, to)`、`ownerWithdrawTokenFees(token, amount, to)`
+- 应急全量提取（需 pause）：`ownerWithdrawAllTRX(to)`、`ownerWithdrawAllToken(token, to)`
+- 风控/辅助：`previewWithdraw(...)`、`emergencyTokenRecover(...)`、`pause/unpause`
+
 首期支持：
 
 - `Tron Nile`
@@ -81,7 +97,8 @@
 - 默认只支持 `TRX`
 - `token` 为空地址或约定原生代币地址
 - `amount` 在前端传人类可读值，在后端与合约换算为 `sun`
-- 支持平台费率抽佣并在事件中输出 `fee`
+- 支付时计算支付手续费并在事件中输出 `fee`
+- 支付净额记账到商户合约内余额，商户手动提款时再计算提款手续费
 
 ## 4. 独立合约模式
 

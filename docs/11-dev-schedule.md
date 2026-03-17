@@ -237,12 +237,22 @@
 
 - 实现公共合约基础状态变量
   - `projectRegistry` 或项目配置读取接口
-  - `feeRate`
-  - `feeVault`
+  - `paymentFeeRate`
+  - `withdrawFeeRate`
+  - `merchantBalances`
+  - `ownerFeeBalances`
   - `paused`
 - 实现公共合约管理函数
-  - `setFeeRate(...)`
-  - `setFeeVault(...)`
+  - `setPaymentFeeRate(...)`
+  - `setWithdrawFeeRate(...)`
+  - `withdrawTRX(amount)`
+  - `withdrawToken(token, amount)`
+  - `ownerWithdrawTRXFees(amount, to)`
+  - `ownerWithdrawTokenFees(token, amount, to)`
+  - `ownerWithdrawAllTRX(to)`（pause 后）
+  - `ownerWithdrawAllToken(token, to)`（pause 后）
+  - `previewWithdraw(merchant, token, amount)`
+  - `emergencyTokenRecover(token, to, amount)`（pause 后）
   - `pause()`
   - `unpause()`
 - 实现项目配置读取函数

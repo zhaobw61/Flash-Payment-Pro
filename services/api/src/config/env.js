@@ -17,7 +17,8 @@ export const env = {
   tronFullHost: process.env.TRON_FULL_HOST || "https://nile.trongrid.io",
   tronPrivateKey: process.env.TRON_PRIVATE_KEY || "",
   tronSignerPrivateKey: process.env.TRON_SIGNER_PRIVATE_KEY || process.env.TRON_PRIVATE_KEY || "",
-  tronFeeVaultAddress: process.env.TRON_FEE_VAULT_ADDRESS || "",
+  tronSharedPayFeeRateBps: Number(process.env.TRON_SHARED_PAY_FEE_RATE_BPS || 15),
+  tronSharedWithdrawFeeRateBps: Number(process.env.TRON_SHARED_WITHDRAW_FEE_RATE_BPS || 15),
 
   tronSharedContractAddress: process.env.TRON_SHARED_CONTRACT_ADDRESS || "",
   tronFactoryContractAddress: process.env.TRON_FACTORY_CONTRACT_ADDRESS || "",
