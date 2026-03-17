@@ -1,0 +1,9 @@
+{
+  "network": "nile",
+  "addressHex": "41855bca25253f942e42a44817e775c2cae055a08b",
+  "addressBase58": "TN8LqEADyLqvnbS7YcQq7fRzr81fMD9bLy",
+  "signerAddress": "TKdQiH76JBQuUnhA8Ak8D8w2YWhR7xeWdj",
+  "feeVault": "TKdQiH76JBQuUnhA8Ak8D8w2YWhR7xeWdj",
+  "feeRate": 100,
+  "deployedAt": "2026-03-17T04:12:55.812Z"
+}

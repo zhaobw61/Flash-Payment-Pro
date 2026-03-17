@@ -1,6 +1,8 @@
 import { getPayTheFlyProAbi, getPayTheFlyProFactoryAbi } from "../integrations/tron/abiLoader.js";
 import { getTronWeb, hasSigner } from "../integrations/tron/tronClient.js";
 
+const TRON_ZERO_ADDRESS = "T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb";
+
 // 步骤1：接收并校验函数输入参数。
 // 步骤2：执行核心逻辑并返回处理结果。
 async function getContract(abi, address) {
@@ -10,7 +12,8 @@ async function getContract(abi, address) {
 
 function getTokenAddress(token) {
   if (!token || token === "TRX") {
-    return "T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb";
+    // Tron Base58 零地址，对应 Solidity address(0)。
+    return TRON_ZERO_ADDRESS;
   }
   return token;
 }

@@ -1,5 +1,11 @@
 # 项目排期与里程碑
 
+## 执行切换说明（当前生效）
+
+- 自即日起，开发执行口径切换为 `docs/12-shared-v1-execution.md`。
+- 本文档保留为全量路线图（含 `dedicated/factory`、后台扩展、多链扩展），用于后续阶段参考。
+- 若与 `docs/12-shared-v1-execution.md` 冲突，以 `docs/12-shared-v1-execution.md` 为准。
+
 ## 1. 规划原则
 
 排期以“先跑通主链路，再扩展运营能力”为原则，优先确保：

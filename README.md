@@ -33,8 +33,9 @@ npm run demo:api
 
 ## 当前实现阶段
 
-- 已完成：按 `docs/11-dev-schedule.md` 的 Week1 基建 + Week2~Week8 核心 API 骨架与联调主流程
-- 当前限制：数据库、链上签名验签、真实监听与真实部署仍为后续迭代项（当前为内存/模拟实现）
+- 当前执行版：`docs/12-shared-v1-execution.md`
+- 执行策略：先跑通 `Tron Nile + TRX + shared` 最小闭环，再扩展到 dedicated / 多链 / 复杂运营能力
+- 历史全量排期：`docs/10-roadmap.md`、`docs/11-dev-schedule.md`（保留参考）
 
 ## 文档导航
 
@@ -49,3 +50,4 @@ npm run demo:api
 - `docs/09-admin-operations.md`：后台运营与运维管理
 - `docs/10-roadmap.md`：项目排期与里程碑
 - `docs/11-dev-schedule.md`：细化到接口、函数、页面操作项的开发周期表
+- `docs/12-shared-v1-execution.md`：当前生效的 shared-v1 分步执行清单

@@ -2,6 +2,23 @@ import fs from "fs";
 import path from "path";
 import TronWeb from "tronweb";
 
+function loadEnvFromFile(filePath) {
+  if (!fs.existsSync(filePath)) return;
+  const raw = fs.readFileSync(filePath, "utf8");
+  for (const line of raw.split(/\r?\n/)) {
+    if (!line || line.trim().startsWith("#")) continue;
+    const idx = line.indexOf("=");
+    if (idx <= 0) continue;
+    const key = line.slice(0, idx).trim();
+    const value = line.slice(idx + 1).trim();
+    if (!process.env[key]) {
+      process.env[key] = value;
+    }
+  }
+}
+
+loadEnvFromFile(path.resolve(process.cwd(), "services/api/.env"));
+
 const network = process.env.TRON_NETWORK || "nile";
 const fullHost = process.env.TRON_FULL_HOST;
 const privateKey = process.env.TRON_PRIVATE_KEY;
@@ -28,8 +45,8 @@ if (!artifact?.abi || !artifact?.bytecode) {
   process.exit(1);
 }
 
-const signerAddress = TronWeb.address.fromPrivateKey(signerPrivateKey);
-const tronWeb = new TronWeb({
+const signerAddress = TronWeb.utils.address.fromPrivateKey(signerPrivateKey);
+const tronWeb = new TronWeb.TronWeb({
   fullHost,
   privateKey,
   headers: process.env.TRON_API_KEY ? { "TRON-PRO-API-KEY": process.env.TRON_API_KEY } : undefined,
@@ -49,7 +66,8 @@ const contract = await tronWeb.contract().new({
 
 const deployment = {
   network,
-  address: contract.address,
+  addressHex: contract.address,
+  addressBase58: TronWeb.utils.address.fromHex(contract.address),
   signerAddress,
   feeVault,
   feeRate,

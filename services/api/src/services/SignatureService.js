@@ -1,11 +1,14 @@
 import TronWeb from "tronweb";
 import { env } from "../config/env.js";
 
+const TRON_ZERO_ADDRESS = "T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb";
+
 // 步骤1：接收并校验函数输入参数。
 // 步骤2：执行核心逻辑并返回处理结果。
 function getTokenAddress(token) {
   if (!token || token === "TRX") {
-    return "T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb";
+    // Tron Base58 零地址，对应 Solidity address(0)。
+    return TRON_ZERO_ADDRESS;
   }
   return token;
 }
@@ -31,7 +34,8 @@ export function buildPaymentHash(params) {
     ],
   );
 
-  return TronWeb.sha3(encoded, false);
+  // SharedPayment 合约使用 keccak256(abi.encode(...)) 作为 payloadHash。
+  return TronWeb.utils.ethersUtils.keccak256(encoded);
 }
 
 // 步骤1：接收并校验函数输入参数。
@@ -43,5 +47,5 @@ export function signPaymentRequest(params) {
   }
 
   const paymentHash = buildPaymentHash(params);
-  return TronWeb.Trx.signString(paymentHash, privateKey, true);
+  return TronWeb.Trx.signString(paymentHash.replace(/^0x/, ""), privateKey, true);
 }

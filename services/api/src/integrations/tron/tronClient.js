@@ -8,7 +8,7 @@ let tronWeb = null;
 function buildTronWeb() {
   const headers = tronConfig.apiKey ? { "TRON-PRO-API-KEY": tronConfig.apiKey } : undefined;
 
-  return new TronWeb({
+  return new TronWeb.TronWeb({
     fullHost: tronConfig.fullHost,
     privateKey: tronConfig.privateKey || undefined,
     headers,

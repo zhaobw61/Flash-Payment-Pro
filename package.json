@@ -9,6 +9,7 @@
   ],
   "scripts": {
     "dev:api": "node services/api/src/server.js",
+    "dev:web": "npm run dev -w @flash-payment/web",
     "demo:api": "node services/api/scripts/demo-flow.mjs",
     "check:api": "find services/api/src -name '*.js' -print0 | xargs -0 -n1 node --check"
   }

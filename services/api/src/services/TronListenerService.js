@@ -25,7 +25,7 @@ function toTimestampMs(input) {
 // 步骤1：接收并校验函数输入参数。
 // 步骤2：执行核心逻辑并返回处理结果。
 function parseEventResult(raw) {
-  const result = raw?.result || raw?.result?.result || {};
+  const result = raw?.result?.result || raw?.result || {};
   const eventName = raw?.event_name || raw?.eventName || "";
 
   if (eventName !== "PaymentReceived") {
@@ -49,20 +49,30 @@ function parseEventResult(raw) {
   };
 }
 
+function normalizeEvents(payload) {
+  if (Array.isArray(payload)) {
+    return payload;
+  }
+  if (Array.isArray(payload?.data)) {
+    return payload.data;
+  }
+  return [];
+}
+
 // 步骤1：接收并校验函数输入参数。
 // 步骤2：执行核心逻辑并返回处理结果。
 async function fetchEvents(contractAddress, minTimestamp) {
   const tronWeb = getTronWeb();
 
   if (tronWeb.event?.getEventsByContractAddress) {
-    const events = await tronWeb.event.getEventsByContractAddress(contractAddress, {
+    const payload = await tronWeb.event.getEventsByContractAddress(contractAddress, {
       eventName: "PaymentReceived",
       onlyConfirmed: true,
       minBlockTimestamp: minTimestamp,
       orderBy: "block_timestamp,asc",
       limit: 200,
     });
-    return Array.isArray(events) ? events : [];
+    return normalizeEvents(payload);
   }
 
   const search = new URLSearchParams({
@@ -83,7 +93,7 @@ async function fetchEvents(contractAddress, minTimestamp) {
   }
 
   const json = await response.json();
-  return Array.isArray(json?.data) ? json.data : [];
+  return normalizeEvents(json);
 }
 
 // 步骤1：接收并校验函数输入参数。

@@ -3,6 +3,8 @@ import { newId } from "../utils/id.js";
 import { signPaymentRequest } from "./SignatureService.js";
 import { buildPayUrl } from "./UrlBuilder.js";
 
+const TRON_ZERO_ADDRESS = "T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb";
+
 // 步骤1：接收并校验函数输入参数。
 // 步骤2：执行核心逻辑并返回处理结果。
 export function buildPayParams(project, source) {
@@ -18,7 +20,8 @@ export function buildPayParams(project, source) {
     amount: source.amountSun || source.amount,
     serialNo: source.merchantOrderNo || source.paymentLinkId,
     deadline: now + 1800,
-    token: source.tokenAddress || source.token || "T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb",
+    // SharedPayment 当前仅支持 TRX（链上 token=address(0)）。
+    token: source.tokenAddress || source.token || TRON_ZERO_ADDRESS,
     redirect: source.redirect || "",
     brand: source.brand || project.brandName || "flash-payment",
     lang: source.lang || "zh",
@@ -39,7 +42,7 @@ export function createFixedPriceLink(payload, project, merchantId) {
     amount: payload.amount,
     amountSun: payload.amountSun || payload.amount,
     token: payload.token || "TRX",
-    tokenAddress: payload.tokenAddress || "T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb",
+    tokenAddress: payload.tokenAddress || TRON_ZERO_ADDRESS,
     redirect: payload.redirect || "",
     brand: payload.brand || project.brandName || "",
     lang: payload.lang || "zh",

@@ -16,6 +16,7 @@ import { parseDisplayAmount, toSun } from "../services/AmountService.js";
 // 步骤2：执行核心逻辑并返回处理结果。
 export function postOrder(req, res) {
   const payload = req.body || {};
+  console.log("postOrder", payload);
   if (!payload.projectId || !payload.merchantOrderNo || !payload.amount) {
     return fail(res, 3001, "projectId/merchantOrderNo/amount are required");
   }
