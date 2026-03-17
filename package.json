@@ -1,0 +1,15 @@
+{
+  "name": "flash-payment",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "services/*",
+    "apps/*",
+    "contracts/*"
+  ],
+  "scripts": {
+    "dev:api": "node services/api/src/server.js",
+    "demo:api": "node services/api/scripts/demo-flow.mjs",
+    "check:api": "find services/api/src -name '*.js' -print0 | xargs -0 -n1 node --check"
+  }
+}

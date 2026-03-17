@@ -1,0 +1,21 @@
+import dotenv from "dotenv";
+
+dotenv.config();
+
+export const env = {
+  nodeEnv: process.env.NODE_ENV || "development",
+  port: Number(process.env.PORT || 3000),
+  mongodbUri: process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/flash_payment",
+
+  tronApiKey: process.env.TRON_API_KEY || "",
+  tronFullHost: process.env.TRON_FULL_HOST || "https://nile.trongrid.io",
+  tronPrivateKey: process.env.TRON_PRIVATE_KEY || "",
+
+  tronSharedContractAddress: process.env.TRON_SHARED_CONTRACT_ADDRESS || "",
+  tronFactoryContractAddress: process.env.TRON_FACTORY_CONTRACT_ADDRESS || "",
+
+  tronListenerEnabled: process.env.TRON_LISTENER_ENABLED === "true",
+  tronListenerIntervalMs: Number(process.env.TRON_LISTENER_INTERVAL_MS || 8000),
+  tronListenerConfirmations: Number(process.env.TRON_LISTENER_CONFIRMATIONS || 1),
+  tronListenerFromTimestamp: Number(process.env.TRON_LISTENER_FROM_TIMESTAMP || 0),
+};

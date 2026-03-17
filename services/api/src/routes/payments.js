@@ -1,0 +1,19 @@
+import { Router } from "express";
+import { getOrderStatus, getPaymentDetail, getPaymentList } from "../controllers/paymentController.js";
+import { attachMerchant } from "../middlewares/merchantAuth.js";
+
+const router = Router();
+
+router.use(attachMerchant);
+
+// 接口用途：查询支付记录列表。
+// 传参说明：查询参数：projectId/status/txHash(均可选)。
+router.get("/api/payments", getPaymentList);
+// 接口用途：查询支付记录详情。
+// 传参说明：路径参数：paymentId。
+router.get("/api/payments/:paymentId", getPaymentDetail);
+// 接口用途：查询订单支付状态（并触发模拟确认流程）。
+// 传参说明：路径参数：orderId。
+router.get("/api/orders/:orderId/status", getOrderStatus);
+
+export default router;
