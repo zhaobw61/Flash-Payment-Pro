@@ -12,11 +12,13 @@ export function buildPayParams(project, source) {
   // 步骤2：按支付页规范组装参数对象。
   return {
     chainId: "3448148188",
+    contractAddress: project.contractAddress,
     projectId: project.projectId,
-    amount: source.amount,
+    recipient: source.recipient || project.recipientAddress,
+    amount: source.amountSun || source.amount,
     serialNo: source.merchantOrderNo || source.paymentLinkId,
     deadline: now + 1800,
-    token: source.token || "TRX",
+    token: source.tokenAddress || source.token || "T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb",
     redirect: source.redirect || "",
     brand: source.brand || project.brandName || "flash-payment",
     lang: source.lang || "zh",
@@ -35,18 +37,21 @@ export function createFixedPriceLink(payload, project, merchantId) {
     projectId: payload.projectId,
     name: payload.name,
     amount: payload.amount,
+    amountSun: payload.amountSun || payload.amount,
     token: payload.token || "TRX",
+    tokenAddress: payload.tokenAddress || "T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb",
     redirect: payload.redirect || "",
     brand: payload.brand || project.brandName || "",
     lang: payload.lang || "zh",
     inWallet: Boolean(payload.inWallet),
+    recipient: payload.recipient || project.recipientAddress,
     status: "active",
     createdAt: new Date().toISOString(),
   };
 
   // 步骤2：组装支付参数并生成签名。
   const payParams = buildPayParams(project, base);
-  const signature = signPaymentRequest(payParams, project.signerAddress || "demo-signer");
+  const signature = signPaymentRequest(payParams);
 
   // 步骤3：拼接支付 URL。
   const paymentUrl = buildPayUrl({ ...payParams, signature });

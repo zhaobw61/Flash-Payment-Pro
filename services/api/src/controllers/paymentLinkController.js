@@ -6,7 +6,7 @@ import {
   listPaymentLinks,
 } from "../services/PaymentLinkService.js";
 import { ensureProjectOwnership } from "../services/ProjectService.js";
-import { parseDisplayAmount } from "../services/AmountService.js";
+import { parseDisplayAmount, toSun } from "../services/AmountService.js";
 
 // 步骤1：接收并校验函数输入参数。
 // 步骤2：执行核心逻辑并返回处理结果。
@@ -22,8 +22,10 @@ export function postPaymentLink(req, res) {
 
   const amount = parseDisplayAmount(payload.amount);
   if (!amount) return fail(res, 3006, "invalid amount");
+  const amountSun = toSun(payload.amount);
+  if (!amountSun) return fail(res, 3006, "invalid amount");
 
-  return ok(res, createFixedPriceLink({ ...payload, amount }, project, req.merchant.merchantId));
+  return ok(res, createFixedPriceLink({ ...payload, amount, amountSun }, project, req.merchant.merchantId));
 }
 
 // 步骤1：接收并校验函数输入参数。

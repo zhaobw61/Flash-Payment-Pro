@@ -5,7 +5,6 @@
   "scripts": {
     "build": "echo \"Configure Tron compiler toolchain here\"",
     "deploy:shared": "node scripts/deploySharedContract.js",
-    "deploy:factory": "node scripts/deployFactoryContract.js",
     "verify:config": "node scripts/verifyDeploymentConfig.js"
   }
 }

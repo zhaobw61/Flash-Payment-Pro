@@ -2,7 +2,7 @@ import { tronConfig } from "../config/tron.js";
 import { getTronWeb } from "../integrations/tron/tronClient.js";
 import { findOrderByProjectAndSerialNo, markOrderConfirmed } from "./OrderService.js";
 import { upsertPaymentFromTronEvent } from "./PaymentRecordService.js";
-import { getConfig, markDeliverySuccess, pushDelivery } from "./WebhookService.js";
+import { deliverEvent, getConfig, pushDelivery } from "./WebhookService.js";
 
 const state = {
   running: false,
@@ -28,7 +28,7 @@ function parseEventResult(raw) {
   const result = raw?.result || raw?.result?.result || {};
   const eventName = raw?.event_name || raw?.eventName || "";
 
-  if (eventName !== "PayTheFlyTransaction") {
+  if (eventName !== "PaymentReceived") {
     return null;
   }
 
@@ -39,7 +39,8 @@ function parseEventResult(raw) {
     amount: result.amount,
     fee: result.fee,
     token: result.token,
-    txType: result.txType,
+    recipient: result.recipient,
+    payer: result.payer,
     blockNumber: raw?.block_number || raw?.blockNumber || 0,
     txHash: raw?.transaction_id || raw?.transactionId || raw?.transaction || "",
     eventIndex: raw?.event_index || raw?.eventIndex || 0,
@@ -55,7 +56,7 @@ async function fetchEvents(contractAddress, minTimestamp) {
 
   if (tronWeb.event?.getEventsByContractAddress) {
     const events = await tronWeb.event.getEventsByContractAddress(contractAddress, {
-      eventName: "PayTheFlyTransaction",
+      eventName: "PaymentReceived",
       onlyConfirmed: true,
       minBlockTimestamp: minTimestamp,
       orderBy: "block_timestamp,asc",
@@ -68,7 +69,7 @@ async function fetchEvents(contractAddress, minTimestamp) {
     only_confirmed: "true",
     order_by: "block_timestamp,asc",
     limit: "200",
-    event_name: "PayTheFlyTransaction",
+    event_name: "PaymentReceived",
     min_block_timestamp: String(minTimestamp),
   });
 
@@ -129,7 +130,7 @@ async function processEvent(event) {
       token: payment.token,
       txHash: payment.txHash,
     });
-    markDeliverySuccess(delivery.deliveryId, 200);
+    await deliverEvent(delivery.deliveryId);
   }
 }
 

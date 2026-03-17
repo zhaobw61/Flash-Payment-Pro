@@ -35,6 +35,17 @@ export function getPaymentByTxHash(txHash) {
 
 // 步骤1：接收并校验函数输入参数。
 // 步骤2：执行核心逻辑并返回处理结果。
+export function getLatestPaymentByOrderId(orderId) {
+  return (
+    [...getState().payments.values()]
+      .filter((p) => p.orderId === orderId)
+      .sort((a, b) => new Date(b.confirmedAt || b.createdAt).getTime() - new Date(a.confirmedAt || a.createdAt).getTime())[0] ||
+    null
+  );
+}
+
+// 步骤1：接收并校验函数输入参数。
+// 步骤2：执行核心逻辑并返回处理结果。
 export function createMockPayment(order) {
   const paymentId = newId("pay");
   const payment = {

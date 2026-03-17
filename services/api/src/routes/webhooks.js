@@ -3,7 +3,6 @@ import {
   getWebhookConfig,
   getWebhookDeliveries,
   patchWebhookConfig,
-  postMockWebhook,
   postRetryWebhookDelivery,
   postWebhookConfig,
 } from "../controllers/webhookController.js";
@@ -28,9 +27,5 @@ router.get("/api/projects/:projectId/webhook/deliveries", getWebhookDeliveries);
 // 接口用途：商户端手动重试指定 webhook 投递。
 // 传参说明：路径参数：projectId、deliveryId；请求体：无。
 router.post("/api/projects/:projectId/webhook/deliveries/:deliveryId/retry", postRetryWebhookDelivery);
-
-// 接口用途：创建模拟 webhook 投递记录（测试用）。
-// 传参说明：路径参数：projectId；请求体：eventType/payload(可选)。
-router.post("/api/projects/:projectId/webhook/mock-delivery", postMockWebhook);
 
 export default router;

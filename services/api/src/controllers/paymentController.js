@@ -1,7 +1,7 @@
 import { ok, fail } from "../utils/response.js";
-import { getOrder, markOrderConfirmed } from "../services/OrderService.js";
-import { createMockPayment, getPayment, listPayments } from "../services/PaymentRecordService.js";
-import { getConfig, markDeliverySuccess, pushDelivery } from "../services/WebhookService.js";
+import { getOrder } from "../services/OrderService.js";
+import { getLatestPaymentByOrderId, getPayment, listPayments } from "../services/PaymentRecordService.js";
+import { listDeliveries } from "../services/WebhookService.js";
 
 // 步骤1：接收并校验函数输入参数。
 // 步骤2：执行核心逻辑并返回处理结果。
@@ -23,29 +23,12 @@ export function getOrderStatus(req, res) {
   const order = getOrder(req.params.orderId);
   if (!order || order.merchantId !== req.merchant.merchantId) return fail(res, 3001, "order not found");
 
-  if (order.status === "pending") {
-    markOrderConfirmed(order.orderId);
-  }
-
-  const payment = createMockPayment({ ...order, status: "confirmed" });
-  const webhookConfig = getConfig(order.projectId);
-  let delivery = null;
-
-  if (webhookConfig?.enabled && webhookConfig.url) {
-    delivery = pushDelivery(order.projectId, "payment.confirmed", {
-      orderId: order.orderId,
-      projectId: order.projectId,
-      paymentId: payment.paymentId,
-      amount: payment.amount,
-      token: payment.token,
-      txHash: payment.txHash,
-    });
-    delivery = markDeliverySuccess(delivery.deliveryId, 200);
-  }
+  const payment = getLatestPaymentByOrderId(order.orderId);
+  const delivery = listDeliveries(order.projectId).find((item) => item.payload?.orderId === order.orderId) || null;
 
   return ok(res, {
     orderId: order.orderId,
-    status: "confirmed",
+    status: order.status,
     latestPayment: payment,
     webhookDelivery: delivery,
   });

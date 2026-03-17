@@ -10,6 +10,8 @@ export const env = {
   tronApiKey: process.env.TRON_API_KEY || "",
   tronFullHost: process.env.TRON_FULL_HOST || "https://nile.trongrid.io",
   tronPrivateKey: process.env.TRON_PRIVATE_KEY || "",
+  tronSignerPrivateKey: process.env.TRON_SIGNER_PRIVATE_KEY || process.env.TRON_PRIVATE_KEY || "",
+  tronFeeVaultAddress: process.env.TRON_FEE_VAULT_ADDRESS || "",
 
   tronSharedContractAddress: process.env.TRON_SHARED_CONTRACT_ADDRESS || "",
   tronFactoryContractAddress: process.env.TRON_FACTORY_CONTRACT_ADDRESS || "",

@@ -8,6 +8,13 @@ async function getContract(abi, address) {
   return tronWeb.contract(abi, address);
 }
 
+function getTokenAddress(token) {
+  if (!token || token === "TRX") {
+    return "T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb";
+  }
+  return token;
+}
+
 // 步骤1：接收并校验函数输入参数。
 // 步骤2：执行核心逻辑并返回处理结果。
 export async function callSharedRead(address, method, args = []) {
@@ -30,6 +37,8 @@ export async function callFactoryRead(address, method, args = []) {
 // 步骤2：执行核心逻辑并返回处理结果。
 export async function sendSharedPay({
   contractAddress,
+  projectId,
+  recipient,
   token,
   amount,
   serialNo,
@@ -41,7 +50,14 @@ export async function sendSharedPay({
   if (!hasSigner()) throw new Error("TRON_PRIVATE_KEY is required for state-changing contract calls");
 
   const contract = await getContract(getPayTheFlyProAbi(), contractAddress);
-  const request = { token, amount, serialNo, deadline };
+  const request = {
+    projectId,
+    recipient,
+    token: getTokenAddress(token),
+    amount: String(amount),
+    serialNo,
+    deadline: Number(deadline),
+  };
 
   const txid = await contract
     .pay(request, signature)

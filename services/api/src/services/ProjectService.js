@@ -1,5 +1,6 @@
 import { getState } from "../models/store.js";
 import { newId } from "../utils/id.js";
+import { env } from "../config/env.js";
 
 // 步骤1：接收并校验函数输入参数。
 // 步骤2：执行核心逻辑并返回处理结果。
@@ -26,7 +27,8 @@ export function createProject(payload, merchant) {
     feeRate: payload.feeRate ?? "0.01",
     brandName: payload.brandName || "",
     signerAddress: payload.signerAddress || merchant.walletAddress,
-    contractAddress: payload.contractAddress || "",
+    recipientAddress: payload.recipientAddress || merchant.walletAddress,
+    contractAddress: payload.contractAddress || (payload.mode === "shared" ? env.tronSharedContractAddress : ""),
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
   };

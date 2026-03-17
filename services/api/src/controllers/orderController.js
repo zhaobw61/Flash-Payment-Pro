@@ -44,15 +44,17 @@ export function postOrder(req, res) {
 
   const payParams = buildPayParams(project, {
     amount: order.amount,
+    amountSun,
     merchantOrderNo: order.merchantOrderNo,
     token: order.token,
+    recipient: project.recipientAddress,
     redirect: order.redirect,
     brand: project.brandName,
     lang: "zh",
     inWallet: true,
   });
 
-  const signature = signPaymentRequest(payParams, project.signerAddress || "demo-signer");
+  const signature = signPaymentRequest(payParams);
   const paymentUrl = buildPayUrl({ ...payParams, signature });
 
   return ok(res, {
