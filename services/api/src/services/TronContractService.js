@@ -1,4 +1,4 @@
-import { getPayTheFlyProAbi, getPayTheFlyProFactoryAbi } from "../integrations/tron/abiLoader.js";
+import { getPayTheFlyProAbi } from "../integrations/tron/abiLoader.js";
 import { getTronWeb, hasSigner } from "../integrations/tron/tronClient.js";
 import { normalizeSharedPaymentRequest } from "../lib/SignatureService.js";
 
@@ -24,20 +24,6 @@ export async function callSharedRead(address, method, args = []) {
   const contract = await getContract(getPayTheFlyProAbi(), address);
   const fn = contract?.[method];
   if (!fn) throw new Error(`shared method not found: ${method}`);
-  return fn(...args).call();
-}
-
-/**
- * 调用工厂合约只读方法。
- * @param {string} address 合约地址。
- * @param {string} method 方法名。
- * @param {Array<any>} [args=[]] 参数列表。
- * @returns {Promise<any>}
- */
-export async function callFactoryRead(address, method, args = []) {
-  const contract = await getContract(getPayTheFlyProFactoryAbi(), address);
-  const fn = contract?.[method];
-  if (!fn) throw new Error(`factory method not found: ${method}`);
   return fn(...args).call();
 }
 
@@ -84,32 +70,6 @@ export async function sendSharedPay({
     .send({
       callValue: Number(callValue || amount || 0),
       feeLimit: Number(feeLimit || 100_000_000),
-      shouldPollResponse: false,
-    });
-
-  return { txid };
-}
-
-/**
- * 调用工厂合约创建项目。
- * @param {object} params 交易参数。
- * @returns {Promise<{txid: string}>}
- */
-export async function sendFactoryCreateProject({
-  factoryAddress,
-  projectId,
-  name,
-  admin,
-  signer,
-  feeLimit,
-}) {
-  if (!hasSigner()) throw new Error("TRON_PRIVATE_KEY is required for state-changing contract calls");
-
-  const contract = await getContract(getPayTheFlyProFactoryAbi(), factoryAddress);
-  const txid = await contract
-    .createProject(projectId, name, admin, signer)
-    .send({
-      feeLimit: Number(feeLimit || 200_000_000),
       shouldPollResponse: false,
     });
 

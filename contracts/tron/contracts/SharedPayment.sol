@@ -65,6 +65,18 @@ contract SharedPayment {
     event PaymentFeeRateUpdated(uint256 oldRate, uint256 newRate);
     // 提现手续费率变更时触发。
     event WithdrawFeeRateUpdated(uint256 oldRate, uint256 newRate);
+    // 商户支付手续费率配置变更时触发。
+    event MerchantPaymentFeeRateUpdated(
+        address indexed merchant,
+        bool enabled,
+        uint256 rate
+    );
+    // 商户提现手续费率配置变更时触发。
+    event MerchantWithdrawFeeRateUpdated(
+        address indexed merchant,
+        bool enabled,
+        uint256 rate
+    );
     // 合约暂停时触发。
     event Paused(address indexed account);
     // 合约恢复时触发。
@@ -136,6 +148,14 @@ contract SharedPayment {
     mapping(address => mapping(address => uint256)) private merchantBalances;
     // owner 可提手续费余额：token => amount。
     mapping(address => uint256) private ownerFeeBalances;
+    // 商户支付手续费率覆盖配置。
+    mapping(address => uint256) private merchantPaymentFeeRates;
+    // 商户支付手续费率覆盖是否启用。
+    mapping(address => bool) private merchantPaymentFeeRateEnabled;
+    // 商户提现手续费率覆盖配置。
+    mapping(address => uint256) private merchantWithdrawFeeRates;
+    // 商户提现手续费率覆盖是否启用。
+    mapping(address => bool) private merchantWithdrawFeeRateEnabled;
 
     // 初始化合约关键参数并设置 owner/signer/费率。
     constructor(
@@ -208,6 +228,56 @@ contract SharedPayment {
         withdrawFeeRate = newRate;
     }
 
+    // 设置商户专属支付手续费率（bps）。
+    function setMerchantPaymentFeeRate(
+        address merchant,
+        uint256 newRate
+    ) external onlyOwner {
+        if (merchant == address(0)) revert InvalidRecipient(merchant);
+        if (newRate > MAX_PAYMENT_FEE_BPS)
+            revert FeeRateTooHigh(newRate, MAX_PAYMENT_FEE_BPS);
+
+        merchantPaymentFeeRates[merchant] = newRate;
+        merchantPaymentFeeRateEnabled[merchant] = true;
+
+        emit MerchantPaymentFeeRateUpdated(merchant, true, newRate);
+    }
+
+    // 清除商户专属支付手续费率，恢复使用全局费率。
+    function clearMerchantPaymentFeeRate(address merchant) external onlyOwner {
+        if (merchant == address(0)) revert InvalidRecipient(merchant);
+
+        merchantPaymentFeeRates[merchant] = 0;
+        merchantPaymentFeeRateEnabled[merchant] = false;
+
+        emit MerchantPaymentFeeRateUpdated(merchant, false, 0);
+    }
+
+    // 设置商户专属提现手续费率（bps）。
+    function setMerchantWithdrawFeeRate(
+        address merchant,
+        uint256 newRate
+    ) external onlyOwner {
+        if (merchant == address(0)) revert InvalidRecipient(merchant);
+        if (newRate > MAX_WITHDRAW_FEE_BPS)
+            revert FeeRateTooHigh(newRate, MAX_WITHDRAW_FEE_BPS);
+
+        merchantWithdrawFeeRates[merchant] = newRate;
+        merchantWithdrawFeeRateEnabled[merchant] = true;
+
+        emit MerchantWithdrawFeeRateUpdated(merchant, true, newRate);
+    }
+
+    // 清除商户专属提现手续费率，恢复使用全局费率。
+    function clearMerchantWithdrawFeeRate(address merchant) external onlyOwner {
+        if (merchant == address(0)) revert InvalidRecipient(merchant);
+
+        merchantWithdrawFeeRates[merchant] = 0;
+        merchantWithdrawFeeRateEnabled[merchant] = false;
+
+        emit MerchantWithdrawFeeRateUpdated(merchant, false, 0);
+    }
+
     // 暂停支付与提现主流程。
     function pause() external onlyOwner {
         paused = true;
@@ -245,6 +315,32 @@ contract SharedPayment {
     // 查询 owner 在指定币种的手续费余额（公开只读）。
     function getOwnerFeeBalance(address token) external view returns (uint256) {
         return ownerFeeBalances[token];
+    }
+
+    // 查询商户支付手续费配置与实际生效费率。
+    function getMerchantPaymentFeeRate(
+        address merchant
+    )
+        external
+        view
+        returns (bool enabled, uint256 configuredRate, uint256 effectiveRate)
+    {
+        enabled = merchantPaymentFeeRateEnabled[merchant];
+        configuredRate = merchantPaymentFeeRates[merchant];
+        effectiveRate = _effectivePaymentFeeRate(merchant);
+    }
+
+    // 查询商户提现手续费配置与实际生效费率。
+    function getMerchantWithdrawFeeRate(
+        address merchant
+    )
+        external
+        view
+        returns (bool enabled, uint256 configuredRate, uint256 effectiveRate)
+    {
+        enabled = merchantWithdrawFeeRateEnabled[merchant];
+        configuredRate = merchantWithdrawFeeRates[merchant];
+        effectiveRate = _effectiveWithdrawFeeRate(merchant);
     }
 
     // 查询 owner 在指定币种的手续费余额（仅 owner）。
@@ -286,7 +382,7 @@ contract SharedPayment {
         totalNativeBalance = address(this).balance;
     }
 
-    // 汇总指定商户与 owner 的代币余额信息。
+    // 汇总指定商户与 owner 的币种余额信息（支持原生币与代币）。
     function getTokenSummary(
         address merchant,
         address token
@@ -299,10 +395,13 @@ contract SharedPayment {
             uint256 totalTokenBalance
         )
     {
-        if (token == NATIVE_TOKEN) revert TokenNotSupported(token);
         merchantTokenBalance = merchantBalances[merchant][token];
         ownerTokenFeeBalance = ownerFeeBalances[token];
-        totalTokenBalance = IERC20(token).balanceOf(address(this));
+        if (token == NATIVE_TOKEN) {
+            totalTokenBalance = address(this).balance;
+        } else {
+            totalTokenBalance = IERC20(token).balanceOf(address(this));
+        }
     }
 
     // 对外暴露支付签名摘要，便于客户端签名前校验。
@@ -328,7 +427,8 @@ contract SharedPayment {
         )
     {
         available = merchantBalances[merchant][token];
-        fee = (amount * withdrawFeeRate) / BPS_DENOMINATOR;
+        uint256 rate = _effectiveWithdrawFeeRate(merchant);
+        fee = (amount * rate) / BPS_DENOMINATOR;
         sufficient = available >= amount;
         netAmount = sufficient ? amount - fee : 0;
     }
@@ -357,7 +457,8 @@ contract SharedPayment {
 
         usedSerialHashes[serialKey] = true;
 
-        uint256 fee = (request.amount * paymentFeeRate) / BPS_DENOMINATOR;
+        uint256 rate = _effectivePaymentFeeRate(request.recipient);
+        uint256 fee = (request.amount * rate) / BPS_DENOMINATOR;
         uint256 netAmount = request.amount - fee;
         merchantBalances[request.recipient][request.token] += netAmount;
         ownerFeeBalances[request.token] += fee;
@@ -429,7 +530,8 @@ contract SharedPayment {
         uint256 balance = merchantBalances[msg.sender][token];
         if (balance < amount) revert InsufficientBalance(balance, amount);
 
-        uint256 fee = (amount * withdrawFeeRate) / BPS_DENOMINATOR;
+        uint256 rate = _effectiveWithdrawFeeRate(msg.sender);
+        uint256 fee = (amount * rate) / BPS_DENOMINATOR;
         uint256 netAmount = amount - fee;
 
         merchantBalances[msg.sender][token] = balance - amount;
@@ -456,6 +558,26 @@ contract SharedPayment {
         _transferOut(token, to, amount);
 
         emit OwnerFeeWithdrawn(token, to, amount);
+    }
+
+    // 计算商户实际生效支付费率：优先商户配置，其次全局费率。
+    function _effectivePaymentFeeRate(
+        address merchant
+    ) internal view returns (uint256) {
+        if (merchantPaymentFeeRateEnabled[merchant]) {
+            return merchantPaymentFeeRates[merchant];
+        }
+        return paymentFeeRate;
+    }
+
+    // 计算商户实际生效提现费率：优先商户配置，其次全局费率。
+    function _effectiveWithdrawFeeRate(
+        address merchant
+    ) internal view returns (uint256) {
+        if (merchantWithdrawFeeRateEnabled[merchant]) {
+            return merchantWithdrawFeeRates[merchant];
+        }
+        return withdrawFeeRate;
     }
 
     // 生成支付请求签名摘要（绑定合约地址，防止跨合约复用）。

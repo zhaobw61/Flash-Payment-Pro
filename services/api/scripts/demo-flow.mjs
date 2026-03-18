@@ -2,7 +2,6 @@ const BASE_URL = process.env.BASE_URL || "http://127.0.0.1:3000";
 const headers = {
   "content-type": "application/json",
   "x-merchant-wallet": "TMerchantDemo001",
-  "x-merchant-tier": "vip",
 };
 
 async function call(path, options = {}) {
@@ -27,7 +26,7 @@ async function run() {
     method: "POST",
     body: {
       name: "Demo Project",
-      mode: "dedicated",
+      mode: "shared",
       brandName: "Flash Demo",
       webhookUrl: "https://merchant.example/webhook",
     },
@@ -60,12 +59,7 @@ async function run() {
   console.log("5) confirm order (simulate listener)");
   const status = await call(`/api/orders/${order.orderId}/status`);
 
-  console.log("6) deploy dedicated contract");
-  const deploy = await call(`/api/projects/${project.projectId}/deploy-contract`, {
-    method: "POST",
-  });
-
-  console.log("7) list webhook deliveries");
+  console.log("6) list webhook deliveries");
   const deliveries = await call(`/api/projects/${project.projectId}/webhook/deliveries`);
 
   console.log(
@@ -74,7 +68,6 @@ async function run() {
         projectId: project.projectId,
         orderId: order.orderId,
         paymentStatus: status.status,
-        deployedContract: deploy.contractAddress,
         webhookDeliveries: deliveries.items.length,
       },
       null,

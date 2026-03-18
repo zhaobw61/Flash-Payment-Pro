@@ -4,6 +4,7 @@ import { getTronWeb } from "../integrations/tron/tronClient.js";
 import { findOrderByProjectAndSerialNo, markOrderConfirmed } from "./OrderService.js";
 import { upsertPaymentFromTronEvent } from "./PaymentRecordService.js";
 import { deliverEvent, getConfig, pushDelivery } from "./WebhookService.js";
+import { error, errorMeta, info } from "../utils/logger.js";
 
 /** 扫块监听器运行时状态。 */
 const state = {
@@ -188,6 +189,63 @@ function normalizeEvents(payload) {
 }
 
 /**
+ * 标准化区块列表返回结构。
+ * @param {any} payload 原始响应。
+ * @returns {Array<any>}
+ */
+function normalizeBlocks(payload) {
+  if (Array.isArray(payload)) return payload;
+  if (Array.isArray(payload?.block)) return payload.block;
+  if (Array.isArray(payload?.blocks)) return payload.blocks;
+  if (Array.isArray(payload?.data)) return payload.data;
+  return [];
+}
+
+/**
+ * 提取区块号。
+ * @param {object} block 区块对象。
+ * @returns {number}
+ */
+function getBlockNumber(block) {
+  const number = Number(block?.block_header?.raw_data?.number ?? block?.number ?? 0);
+  return Number.isFinite(number) ? number : 0;
+}
+
+/**
+ * 使用 getBlockRange 校准本轮可扫描的真实结束区块，避免边界误差导致跳块。
+ * @param {number} fromBlock 起始区块。
+ * @param {number} targetToBlock 目标结束区块。
+ * @returns {Promise<number>}
+ */
+async function resolveScanToBlock(fromBlock, targetToBlock) {
+  try {
+    const tronWeb = getTronWeb();
+    // getBlockRange 单次窗口有限制，这里按 <=99 分片查询并取最大区块号。
+    const maxWindowSize = 99;
+    let cursor = fromBlock;
+    let maxBlock = 0;
+
+    while (cursor <= targetToBlock) {
+      const right = Math.min(cursor + maxWindowSize - 1, targetToBlock);
+      // getBlockRange 右边界为开区间，所以传 right + 1。
+      const payload = await tronWeb.trx.getBlockRange(cursor, right + 1);
+      const blocks = normalizeBlocks(payload);
+      for (const item of blocks) {
+        const n = getBlockNumber(item);
+        if (n > maxBlock) maxBlock = n;
+      }
+      cursor = right + 1;
+    }
+
+    if (maxBlock <= 0) return targetToBlock;
+    return Math.min(targetToBlock, maxBlock);
+  } catch {
+    // 校准失败时回退到目标区间，保证主流程可继续。
+    return targetToBlock;
+  }
+}
+
+/**
  * 查询最新可确认区块高度。
  * @returns {Promise<number>}
  */
@@ -273,6 +331,14 @@ async function processEvent(event) {
 
   const confirmed = await markOrderConfirmed(order.orderId);
   if (!confirmed) return;
+  info("tron.listener", "order confirmed from chain event", {
+    orderId: order.orderId,
+    projectId: order.projectId,
+    txHash: payment.txHash,
+    blockNumber: payment.blockNumber,
+    amount: payment.amount,
+    token: payment.token,
+  });
 
   const webhookConfig = await getConfig(order.projectId);
   if (webhookConfig?.enabled && webhookConfig.url) {
@@ -306,6 +372,7 @@ async function tick() {
 
     const latestConfirmed = await getLatestConfirmedBlockNumber();
     const batchBlocks = Math.max(1, Number(tronConfig.scanner.batchBlocks || 200));
+    const maxBatchesPerTick = Math.max(1, Number(tronConfig.scanner.maxBatchesPerTick || 1));
 
     let fromBlock = state.lastScannedBlock > 0 ? state.lastScannedBlock + 1 : 0;
     if (fromBlock === 0) {
@@ -317,18 +384,42 @@ async function tick() {
       return;
     }
 
-    const toBlock = Math.min(fromBlock + batchBlocks - 1, latestConfirmed);
-    const events = await fetchEventsByBlockRange(state.contractAddress, fromBlock, toBlock);
+    const startedFromBlock = fromBlock;
+    let processedBatches = 0;
 
-    for (const event of events) {
-      await processEvent(event);
-      state.scannedEvents += 1;
-      state.lastTimestamp = Math.max(state.lastTimestamp, toTimestampMs(event?.block_timestamp || event?.timestamp));
+    while (fromBlock <= latestConfirmed && processedBatches < maxBatchesPerTick) {
+      const targetToBlock = Math.min(fromBlock + batchBlocks - 1, latestConfirmed);
+      const toBlock = await resolveScanToBlock(fromBlock, targetToBlock);
+      if (toBlock < fromBlock) break;
+
+      const events = await fetchEventsByBlockRange(state.contractAddress, fromBlock, toBlock);
+
+      for (const event of events) {
+        await processEvent(event);
+        state.scannedEvents += 1;
+        state.lastTimestamp = Math.max(state.lastTimestamp, toTimestampMs(event?.block_timestamp || event?.timestamp));
+      }
+
+      state.lastScannedBlock = toBlock;
+      await saveLastScannedBlock(state.contractAddress, toBlock);
+      await refreshScanLock();
+
+      fromBlock = toBlock + 1;
+      processedBatches += 1;
     }
 
-    state.lastScannedBlock = toBlock;
-    await saveLastScannedBlock(state.contractAddress, toBlock);
-    await refreshScanLock();
+    const remainingBlocks = Math.max(0, latestConfirmed - state.lastScannedBlock);
+    if (processedBatches > 1 || remainingBlocks > 0) {
+      info("tron.listener", "catch-up scan progressed", {
+        contractAddress: state.contractAddress,
+        fromBlock: startedFromBlock,
+        toBlock: state.lastScannedBlock,
+        latestConfirmed,
+        processedBatches,
+        remainingBlocks,
+      });
+    }
+
     state.latestError = null;
   } finally {
     state.ticking = false;
@@ -373,12 +464,19 @@ export async function startListener(contractAddress) {
   state.timer = setInterval(async () => {
     try {
       await tick();
-    } catch (error) {
-      state.latestError = error.message;
+    } catch (err) {
+      state.latestError = err.message;
+      error("tron.listener", "tick failed", errorMeta(err, { contractAddress: state.contractAddress }));
     }
   }, tronConfig.scanner.intervalMs);
 
   await tick();
+  info("tron.listener", "listener started", {
+    contractAddress: state.contractAddress,
+    intervalMs: tronConfig.scanner.intervalMs,
+    confirmations: tronConfig.listener.confirmations,
+    lastScannedBlock: state.lastScannedBlock,
+  });
   return getListenerStatus();
 }
 
@@ -391,5 +489,6 @@ export async function stopListener() {
   state.timer = null;
   state.running = false;
   await releaseScanLock();
+  info("tron.listener", "listener stopped", { contractAddress: state.contractAddress });
   return getListenerStatus();
 }

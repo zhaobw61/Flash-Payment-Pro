@@ -10,7 +10,6 @@
  *   payments: string,
  *   webhooks: string,
  *   webhookDeliveries: string,
- *   deployments: string,
  *   scannerCursors: string,
  *   scannerLocks: string
  * }}
@@ -25,7 +24,6 @@ export const COLLECTIONS = {
   payments: "payments",
   webhooks: "webhooks",
   webhookDeliveries: "webhook_deliveries",
-  deployments: "deployments",
   scannerCursors: "scanner_cursors",
   scannerLocks: "scanner_locks",
 };

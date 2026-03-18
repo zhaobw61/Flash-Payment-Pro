@@ -9,10 +9,8 @@ import { env } from "../config/env.js";
  * @returns {boolean}
  */
 export function validateProjectMode(merchantTier, mode) {
-  if (mode === "dedicated" && merchantTier !== "vip") {
-    return false;
-  }
-  return true;
+  void merchantTier;
+  return (mode || "shared") === "shared";
 }
 
 /**
@@ -30,14 +28,14 @@ export async function createProject(payload, merchant) {
     name: payload.name,
     chain: payload.chain || "tron",
     network: payload.network || "nile",
-    mode: payload.mode || "shared",
+    mode: "shared",
     status: "active",
     webhookUrl: payload.webhookUrl || "",
     feeRate: payload.feeRate ?? "0.01",
     brandName: payload.brandName || "",
     signerAddress: payload.signerAddress || merchant.walletAddress,
     recipientAddress: payload.recipientAddress || merchant.walletAddress,
-    contractAddress: payload.contractAddress || (payload.mode === "shared" ? env.tronSharedContractAddress : ""),
+    contractAddress: payload.contractAddress || env.tronSharedContractAddress,
     createdAt: now,
     updatedAt: now,
   };

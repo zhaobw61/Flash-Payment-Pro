@@ -23,9 +23,3 @@ function loadJson(relativePath) {
 export function getPayTheFlyProAbi() {
   return loadJson("contracts/tron/abis/SharedPayment.abi.json");
 }
-
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
-export function getPayTheFlyProFactoryAbi() {
-  return loadJson("PayTheFlyProFactory.abi.json");
-}

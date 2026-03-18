@@ -14,7 +14,7 @@ const projectSchema = new Schema(
     chain: { type: String, required: true },
     /** 网络名称（如 nile/mainnet）。 */
     network: { type: String, required: true },
-    /** 项目模式（shared/dedicated）。 */
+    /** 项目模式（当前固定为 shared）。 */
     mode: { type: String, required: true },
     /** 项目状态（active/disabled）。 */
     status: { type: String, required: true },
@@ -45,7 +45,7 @@ const credentialSchema = new Schema(
   {
     /** 所属项目ID。 */
     projectId: { type: String, required: true },
-    /** 凭证模式（shared/dedicated）。 */
+    /** 凭证模式（当前固定为 shared）。 */
     mode: { type: String, required: true },
     /** 签名私钥（仅服务端保存）。 */
     signerPrivateKey: { type: String },
@@ -62,29 +62,7 @@ const credentialSchema = new Schema(
 );
 credentialSchema.index({ projectId: 1 }, { unique: true });
 
-// 字段定义：部署文档结构。
-const deploymentSchema = new Schema(
-  {
-    /** 所属项目ID。 */
-    projectId: { type: String, required: true },
-    /** 项目部署或绑定的合约地址。 */
-    contractAddress: { type: String, required: true },
-    /** 部署状态（deployed/bound）。 */
-    status: { type: String, required: true },
-    /** 目标网络。 */
-    network: { type: String },
-    /** 部署完成时间（ISO 字符串）。 */
-    deployedAt: { type: String },
-    /** 记录更新时间（ISO 字符串）。 */
-    updatedAt: { type: String },
-  },
-  BASE_SCHEMA_OPTIONS,
-);
-deploymentSchema.index({ projectId: 1 }, { unique: true });
-
 // Mongoose Model：项目。
 export const ProjectModel = createModel("Project", projectSchema, COLLECTIONS.projects);
 // Mongoose Model：凭证。
 export const CredentialModel = createModel("Credential", credentialSchema, COLLECTIONS.credentials);
-// Mongoose Model：部署记录。
-export const DeploymentModel = createModel("Deployment", deploymentSchema, COLLECTIONS.deployments);

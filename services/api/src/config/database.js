@@ -2,7 +2,6 @@ import mongoose from "mongoose";
 import {
   ChallengeModel,
   CredentialModel,
-  DeploymentModel,
   MerchantModel,
   OrderModel,
   PaymentLinkModel,
@@ -49,7 +48,6 @@ async function ensureIndexes() {
     PaymentModel.createIndexes(),
     WebhookModel.createIndexes(),
     WebhookDeliveryModel.createIndexes(),
-    DeploymentModel.createIndexes(),
     ScannerCursorModel.createIndexes(),
     ScannerLockModel.createIndexes(),
   ]);

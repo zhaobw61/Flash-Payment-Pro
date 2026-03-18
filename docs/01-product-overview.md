@@ -174,7 +174,7 @@ owner 调用 `ownerWithdrawTRXFees(amount, to)` 或 `ownerWithdrawTokenFees(toke
 
 ## 6. 当前不做（冻结）
 
-- `factory / dedicated` 独立合约路线
+- 独立部署合约路线（工厂/代理/专属合约）
 - `TRC20` 正式接入
 - 多链（`BSC`、`Tron Mainnet`）正式联调
 - 法币出入金

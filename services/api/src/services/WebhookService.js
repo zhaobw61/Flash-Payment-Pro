@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { WebhookDeliveryModel, WebhookModel } from "../models/index.js";
 import { newId } from "../utils/id.js";
+import { error, errorMeta, info, warn } from "../utils/logger.js";
 
 /**
  * 创建或更新项目 Webhook 配置。
@@ -140,8 +141,20 @@ export async function deliverEvent(deliveryId) {
 
   const config = await getConfig(delivery.projectId);
   if (!config?.enabled || !config.url) {
+    warn("webhook.deliver", "webhook is disabled or url missing", {
+      deliveryId,
+      projectId: delivery.projectId,
+    });
     throw new Error("webhook is not enabled");
   }
+
+  info("webhook.deliver", "start delivery", {
+    deliveryId,
+    projectId: delivery.projectId,
+    eventType: delivery.eventType,
+    url: config.url,
+    attempt: delivery.attempt,
+  });
 
   const body = JSON.stringify({
     id: delivery.deliveryId,
@@ -168,11 +181,22 @@ export async function deliverEvent(deliveryId) {
     });
 
     if (!response.ok) {
+      warn("webhook.deliver", "delivery failed with non-2xx", {
+        deliveryId,
+        projectId: delivery.projectId,
+        responseCode: response.status,
+      });
       return markDeliveryFailed(deliveryId, response.status, `webhook responded ${response.status}`);
     }
 
+    info("webhook.deliver", "delivery success", {
+      deliveryId,
+      projectId: delivery.projectId,
+      responseCode: response.status,
+    });
     return markDeliverySuccess(deliveryId, response.status);
-  } catch (error) {
-    return markDeliveryFailed(deliveryId, null, error.message);
+  } catch (err) {
+    error("webhook.deliver", "delivery exception", errorMeta(err, { deliveryId, projectId: delivery.projectId }));
+    return markDeliveryFailed(deliveryId, null, err.message);
   }
 }

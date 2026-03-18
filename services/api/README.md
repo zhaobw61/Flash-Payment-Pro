@@ -40,14 +40,13 @@ npm run demo:api
 - `TRON_API_KEY` TronGrid API key (optional but recommended)
 - `TRON_PRIVATE_KEY` required for sending on-chain transactions
 - `TRON_SHARED_CONTRACT_ADDRESS` shared payment contract address
-- `TRON_FACTORY_CONTRACT_ADDRESS` factory contract address
 - `TRON_LISTENER_ENABLED` whether auto-start listener on boot
-- `TRON_LISTENER_INTERVAL_MS` listener polling interval
 - `TRON_LISTENER_CONFIRMATIONS` required confirmations count (stored metadata)
 - `TRON_LISTENER_FROM_TIMESTAMP` initial min event timestamp (ms)
 - `TRON_SCANNER_ENABLED` whether block scanner is enabled
 - `TRON_SCANNER_INTERVAL_MS` scanner interval in ms (recommend `3000`)
 - `TRON_SCANNER_BATCH_BLOCKS` max blocks scanned per tick
+- `TRON_SCANNER_MAX_BATCHES_PER_TICK` max continuous batches per tick (catch-up acceleration)
 - `TRON_SCANNER_START_BLOCK` start block when no cursor exists (`0` means from latest confirmed block)
 - `TRON_SCANNER_CURSOR_FILE` persisted cursor file path
 - `TRON_SCANNER_LOCK_FILE` scanner lock file path
@@ -59,7 +58,6 @@ Merchant-scoped APIs read headers:
 
 - `x-merchant-wallet` (required)
 - `x-merchant-chain` (optional, default: `tron`)
-- `x-merchant-tier` (default: `normal`, set `vip` for dedicated project deploy)
 
 ## Tron APIs
 
@@ -82,8 +80,6 @@ curl -X POST http://127.0.0.1:3000/api/tron/listener/start \
 
 - `POST /api/tron/contracts/shared/pay`
 - `GET /api/tron/contracts/shared/serial-used?contractAddress=T...&serialNo=ORDER-001`
-- `POST /api/tron/contracts/factory/create-project`
-- `GET /api/tron/contracts/factory/project?factoryAddress=T...&projectId=proj_001`
 - `GET /api/tron/tx/:txHash`
 
 `shared/pay` payload:
@@ -108,19 +104,6 @@ curl -X POST http://127.0.0.1:3000/api/tron/listener/start \
 - `""`（空）或省略表示 `TRX`（原生币）
 - 非空时需传合法 Tron 地址（用于 TRC20）
 
-`factory/create-project` payload:
-
-```json
-{
-  "factoryAddress": "T...",
-  "projectId": "proj_001",
-  "name": "Demo Project",
-  "admin": "T...",
-  "signer": "T...",
-  "feeLimit": 200000000
-}
-```
-
 ## Event handling behavior
 
 Listener polls `PaymentReceived` events from shared contract.
@@ -140,5 +123,5 @@ Scanner fallback:
 ## Notes
 
 - Persistence is currently in-memory.
-- ABI is loaded from repository files: `contracts/tron/abis/SharedPayment.abi.json` and `PayTheFlyProFactory.abi.json`.
+- ABI is loaded from repository file: `contracts/tron/abis/SharedPayment.abi.json`.
 - Real webhook HTTP delivery, persistent DB, and production-grade retry queue remain follow-up work.

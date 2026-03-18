@@ -32,7 +32,7 @@ export async function postProject(req, res) {
 
   if (!payload.name) return fail(res, 2001, "name is required");
   if (!validateProjectMode(merchant.tier, payload.mode || "shared")) {
-    return fail(res, 2002, "merchant tier does not allow dedicated mode");
+    return fail(res, 2002, "only shared mode is supported");
   }
 
   return ok(res, await createProject(payload, merchant));

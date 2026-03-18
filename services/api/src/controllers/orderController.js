@@ -11,27 +11,56 @@ import { ensureProjectOwnership } from "../services/ProjectService.js";
 import { signPaymentRequest } from "../lib/SignatureService.js";
 import { buildPayUrl } from "../lib/UrlBuilder.js";
 import { parseDisplayAmount, toSun } from "../lib/AmountService.js";
+import { error, errorMeta, info, warn } from "../utils/logger.js";
 
 // 步骤1：接收并校验函数输入参数。
 // 步骤2：执行核心逻辑并返回处理结果。
 export async function postOrder(req, res) {
   const payload = req.body || {};
+  const traceId = req.traceId || "";
+
+  info("order.create", "create order request received", {
+    traceId,
+    merchantId: req.merchant?.merchantId,
+    projectId: payload.projectId,
+    merchantOrderNo: payload.merchantOrderNo,
+    amount: payload.amount,
+  });
+
   if (!payload.projectId || !payload.merchantOrderNo || !payload.amount) {
+    warn("order.create", "required params missing", { traceId });
     return fail(res, 3001, "projectId/merchantOrderNo/amount are required");
   }
 
   const project = await ensureProjectOwnership(payload.projectId, req.merchant.merchantId);
-  if (project === null) return fail(res, 2001, "project not found");
-  if (project === false) return fail(res, 2004, "project is not owned by current merchant");
-  if (project.status !== "active") return fail(res, 2002, "project disabled");
+  if (project === null) {
+    warn("order.create", "project not found", { traceId, projectId: payload.projectId });
+    return fail(res, 2001, "project not found");
+  }
+  if (project === false) {
+    warn("order.create", "project ownership mismatch", { traceId, projectId: payload.projectId });
+    return fail(res, 2004, "project is not owned by current merchant");
+  }
+  if (project.status !== "active") {
+    warn("order.create", "project is disabled", { traceId, projectId: payload.projectId });
+    return fail(res, 2002, "project disabled");
+  }
 
   if (!(await validateSerialNo(payload.projectId, payload.merchantOrderNo))) {
+    warn("order.create", "duplicate merchantOrderNo", {
+      traceId,
+      projectId: payload.projectId,
+      merchantOrderNo: payload.merchantOrderNo,
+    });
     return fail(res, 3002, "duplicate merchantOrderNo in project");
   }
 
   const normalizedAmount = parseDisplayAmount(payload.amount);
   const amountSun = toSun(payload.amount);
-  if (!normalizedAmount || !amountSun) return fail(res, 3006, "invalid amount");
+  if (!normalizedAmount || !amountSun) {
+    warn("order.create", "invalid amount", { traceId, amount: payload.amount });
+    return fail(res, 3006, "invalid amount");
+  }
 
   const order = await createOrder(
     {
@@ -65,6 +94,14 @@ export async function postOrder(req, res) {
       deadline: payParams.deadline,
     };
     const paymentUrl = buildPayUrl({ ...payParams, signature });
+    info("order.create", "order created", {
+      traceId,
+      orderId: order.orderId,
+      projectId: order.projectId,
+      merchantOrderNo: order.merchantOrderNo,
+      amount: order.amount,
+      token: order.token,
+    });
 
     return ok(res, {
       ...order,
@@ -73,8 +110,9 @@ export async function postOrder(req, res) {
       payParams,
       paymentUrl,
     });
-  } catch (error) {
-    return fail(res, 3007, error.message || "failed to build signed pay params");
+  } catch (err) {
+    error("order.create", "failed to build signed pay params", errorMeta(err, { traceId, orderId: order.orderId }));
+    return fail(res, 3007, err.message || "failed to build signed pay params");
   }
 }
 

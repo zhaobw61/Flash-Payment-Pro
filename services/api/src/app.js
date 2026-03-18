@@ -8,7 +8,6 @@ import orderRouter from "./routes/orders.js";
 import paymentLinkRouter from "./routes/paymentLinks.js";
 import paymentRouter from "./routes/payments.js";
 import webhookRouter from "./routes/webhooks.js";
-import deployRouter from "./routes/deploy.js";
 import adminRouter from "./routes/admin.js";
 import tronRouter from "./routes/tron.js";
 import { requestLogger } from "./middlewares/requestLogger.js";
@@ -28,7 +27,6 @@ app.use(orderRouter);
 app.use(paymentLinkRouter);
 app.use(paymentRouter);
 app.use(webhookRouter);
-app.use(deployRouter);
 app.use(adminRouter);
 app.use(tronRouter);
 
