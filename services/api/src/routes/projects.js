@@ -14,7 +14,7 @@ import { asyncHandler } from "../middlewares/asyncHandler.js";
 
 const router = Router();
 
-router.use(asyncHandler(attachMerchant));
+router.use("/api/projects", asyncHandler(attachMerchant));
 
 // 接口用途：创建商户项目。
 // 传参说明：请求体：name(必填)、mode/chain/network/webhookUrl/feeRate/brandName/signerAddress(可选)。

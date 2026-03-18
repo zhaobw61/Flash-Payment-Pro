@@ -5,7 +5,8 @@ import { asyncHandler } from "../middlewares/asyncHandler.js";
 
 const router = Router();
 
-router.use(asyncHandler(attachMerchant));
+router.use("/api/payments", asyncHandler(attachMerchant));
+router.use("/api/orders", asyncHandler(attachMerchant));
 
 // 接口用途：查询支付记录列表。
 // 传参说明：查询参数：projectId/status/txHash(均可选)。

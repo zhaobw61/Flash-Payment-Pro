@@ -17,6 +17,7 @@ const pollInfo = ref({
   txSuccess: false,
   lastCheckAt: "",
 });
+const tokenOptions = ref([]);
 let pollTimer = null;
 
 const query = computed(() => route.query || {});
@@ -33,15 +34,21 @@ const tokenName = computed(() => {
   return token;
 });
 
+const currentTokenMeta = computed(() => {
+  const tokenUpper = String(query.value.token || "").toUpperCase();
+  if (!tokenUpper) return null;
+  return tokenOptions.value.find((item) => String(item.code || "").toUpperCase() === tokenUpper) || null;
+});
+
 const amountRaw = computed(() => String(query.value.amount || "0"));
 
 const amountDisplay = computed(() => {
   const amount = Number(amountRaw.value);
   if (!Number.isFinite(amount)) return amountRaw.value;
-  if (tokenName.value === "TRX") {
-    return `${(amount / 1_000_000).toFixed(6).replace(/\.?0+$/, "")} TRX`;
-  }
-  return amountRaw.value;
+  const decimals = Number(currentTokenMeta.value?.decimals ?? (tokenName.value === "TRX" ? 6 : 0));
+  if (!Number.isFinite(decimals) || decimals < 0) return amountRaw.value;
+  const display = amount / 10 ** decimals;
+  return `${display.toFixed(Math.min(decimals, 8)).replace(/\.?0+$/, "")} ${tokenName.value}`;
 });
 
 const deadlineText = computed(() => {
@@ -56,6 +63,12 @@ const deadlineText = computed(() => {
 const paymentUrl = computed(() => window.location.href);
 const apiBase = computed(() => String(route.query.apiBase || "http://localhost:3000").replace(/\/+$/, ""));
 const paidDone = computed(() => pollInfo.value.serialUsed || pollInfo.value.txSuccess);
+const fixedLinkId = computed(() => String(query.value.fixedLinkId || ""));
+const isFixedFlow = computed(() => String(query.value.flow || "").toLowerCase() === "fixed" || Boolean(fixedLinkId.value));
+const nextFixedPayUrl = computed(() => {
+  if (!fixedLinkId.value) return "";
+  return `/fixed-pay/${fixedLinkId.value}?apiBase=${encodeURIComponent(apiBase.value)}`;
+});
 
 const summaryRows = computed(() => [
   { label: "项目 ID", value: query.value.projectId || "-" },
@@ -64,9 +77,32 @@ const summaryRows = computed(() => [
   { label: "合约地址", value: query.value.contractAddress || "-" },
   { label: "链路", value: chainName.value },
   { label: "Token", value: tokenName.value },
+  { label: "Token 合约", value: currentTokenMeta.value?.contractAddress || (tokenName.value === "TRX" ? "TRX 原生币" : "-") },
   { label: "金额(最小单位)", value: amountRaw.value },
   { label: "支付截止", value: deadlineText.value },
 ]);
+
+async function loadTokenOptions() {
+  const { data } = await axios.get(`${apiBase.value}/api/system/tokens`, {
+    params: { includeInactive: true },
+    timeout: 10000,
+  });
+  tokenOptions.value = Array.isArray(data?.data?.items) ? data.data.items : [];
+}
+
+function isTronAddress(tronWeb, value) {
+  if (!value) return false;
+  if (typeof tronWeb?.isAddress === "function") return tronWeb.isAddress(value);
+  if (typeof tronWeb?.address?.toHex === "function") {
+    try {
+      tronWeb.address.toHex(value);
+      return true;
+    } catch (_error) {
+      return false;
+    }
+  }
+  return false;
+}
 
 async function updateQrCode() {
   qrDataUrl.value = await QRCode.toDataURL(paymentUrl.value, {
@@ -154,23 +190,23 @@ async function payNow() {
       throw new Error("支付参数不完整，请回到联调台重新生成支付链接");
     }
 
-    if (typeof tronWeb.isAddress !== "function") {
-      throw new Error("当前钱包 tronWeb 不支持地址校验");
-    }
-
-    if (!tronWeb.isAddress(contractAddress)) {
+    if (!isTronAddress(tronWeb, contractAddress)) {
       throw new Error("合约地址不合法");
     }
 
-    if (!tronWeb.isAddress(String(query.value.recipient))) {
+    if (!isTronAddress(tronWeb, String(query.value.recipient))) {
       throw new Error("收款地址不合法");
     }
 
-    let token = String(query.value.token || "");
+    let token = String(query.value.token || "").toUpperCase();
     if (!token || token === "TRX") {
-      if (!tronWeb.address?.fromHex) throw new Error("当前钱包 tronWeb 不支持地址格式转换");
-      token = tronWeb.address.fromHex("410000000000000000000000000000000000000000");
-    } else if (token.startsWith("0x") && token.length === 42) {
+      token = currentTokenMeta.value?.contractAddress || "410000000000000000000000000000000000000000";
+    } else {
+      const matched = tokenOptions.value.find((item) => String(item.code || "").toUpperCase() === token);
+      token = String(matched?.contractAddress || token);
+    }
+
+    if (token.startsWith("0x") && token.length === 42) {
       if (!tronWeb.address?.fromHex) throw new Error("当前钱包 tronWeb 不支持地址格式转换");
       token = tronWeb.address.fromHex(token);
     }
@@ -235,7 +271,17 @@ function backToLab() {
   router.push("/");
 }
 
+function continueFixedPay() {
+  if (!nextFixedPayUrl.value) return;
+  window.location.href = nextFixedPayUrl.value;
+}
+
 onMounted(updateQrCode);
+onMounted(() => {
+  loadTokenOptions().catch(() => {
+    tokenOptions.value = [];
+  });
+});
 watch(() => route.fullPath, updateQrCode);
 watch(paidDone, (done) => {
   if (done) stopPolling();
@@ -273,6 +319,10 @@ onBeforeUnmount(() => {
           <p class="text-sm text-blue-700">应付金额</p>
           <p class="mt-2 text-3xl font-semibold text-blue-900">{{ amountDisplay }}</p>
           <p class="mt-1 text-xs text-blue-700">链：{{ chainName }} · Token：{{ tokenName }}</p>
+          <div v-if="currentTokenMeta?.icon" class="mt-2 flex items-center gap-2 text-xs text-blue-700">
+            <img :src="currentTokenMeta.icon" :alt="tokenName" class="h-4 w-4 rounded-full" />
+            <span>精度：{{ currentTokenMeta.decimals }} · {{ currentTokenMeta.name }}</span>
+          </div>
         </div>
 
         <div class="mt-4 grid gap-3 md:grid-cols-2">
@@ -297,11 +347,13 @@ onBeforeUnmount(() => {
       <h3 class="card-title">快捷操作</h3>
       <div class="flex flex-wrap gap-2">
         <button v-if="!paidDone" class="action-btn" :disabled="paying" @click="payNow">{{ paying ? "支付中..." : "立即支付" }}</button>
+        <button v-if="paidDone && isFixedFlow" class="action-btn" @click="continueFixedPay">继续支付下一笔</button>
         <button class="action-btn" @click="copyText(paymentUrl, '支付链接')">复制支付链接</button>
         <button class="action-btn" @click="copyText(String(query.signature || ''), '签名')">复制签名</button>
         <button class="action-btn" @click="copyText(String(query.serialNo || ''), '订单号')">复制订单号</button>
       </div>
       <p v-if="payTxid" class="mt-3 break-all text-sm text-emerald-700">支付已提交，TxID：{{ payTxid }}</p>
+      <p v-if="paidDone && isFixedFlow" class="mt-1 text-xs text-emerald-600">固定收款模式：当前订单已完成，可直接创建下一笔支付。</p>
       <p class="mt-2 text-xs text-slate-500">
         轮询状态：{{ polling ? "轮询中" : "已停止" }} · serialUsed={{ pollInfo.serialUsed }} · txSuccess={{ pollInfo.txSuccess }}
         <span v-if="pollInfo.lastCheckAt"> · 最近检查：{{ pollInfo.lastCheckAt }}</span>

@@ -2,6 +2,8 @@ import { Router } from "express";
 import {
   getPaymentLinkDetail,
   getPaymentLinkList,
+  getPublicPaymentLinkDetail,
+  postPublicPaymentLinkOrder,
   postDisablePaymentLink,
   postPaymentLink,
 } from "../controllers/paymentLinkController.js";
@@ -10,7 +12,14 @@ import { asyncHandler } from "../middlewares/asyncHandler.js";
 
 const router = Router();
 
-router.use(asyncHandler(attachMerchant));
+// 接口用途：公开查询固定金额收款链接详情（用于买家侧打开收款页）。
+// 传参说明：路径参数：paymentLinkId。
+router.get("/api/public/payment-links/:paymentLinkId", asyncHandler(getPublicPaymentLinkDetail));
+// 接口用途：公开按固定金额收款链接创建一笔新订单（每次调用都会生成新 serialNo）。
+// 传参说明：路径参数：paymentLinkId。
+router.post("/api/public/payment-links/:paymentLinkId/orders", asyncHandler(postPublicPaymentLinkOrder));
+
+router.use("/api/payment-links", asyncHandler(attachMerchant));
 
 // 接口用途：创建固定金额支付链接。
 // 传参说明：请求体：projectId/name/amount(必填)、token/redirect/brand/lang/inWallet(可选)。

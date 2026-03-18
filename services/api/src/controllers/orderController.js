@@ -102,7 +102,7 @@ export async function postOrder(req, res) {
       serialNo: payParams.serialNo,
       deadline: payParams.deadline,
     };
-    const paymentUrl = buildPayUrl({ ...payParams, signature });
+    const paymentUrl = buildPayUrl({ ...payParams, signature, flow: "order" });
     info("order.create", "order created", {
       traceId,
       orderId: order.orderId,
@@ -113,6 +113,7 @@ export async function postOrder(req, res) {
     });
 
     return ok(res, {
+      mode: "order",
       ...order,
       signature,
       paymentRequest,

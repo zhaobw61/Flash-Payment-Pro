@@ -1,7 +1,16 @@
 import { PaymentLinkModel } from "../models/index.js";
 import { newId } from "../utils/id.js";
-import { normalizeSharedPaymentRequest, signPaymentRequest } from "../lib/SignatureService.js";
-import { buildPayUrl } from "../lib/UrlBuilder.js";
+import { normalizeSharedPaymentRequest } from "../lib/SignatureService.js";
+
+function normalizeFixedLinkUrls(link) {
+  if (!link) return link;
+  const checkoutUrl = link.checkoutUrl || `/fixed-pay/${link.paymentLinkId}`;
+  return {
+    ...link,
+    checkoutUrl,
+    paymentUrl: checkoutUrl,
+  };
+}
 
 /**
  * 构建支付参数并做签名标准化。
@@ -50,10 +59,12 @@ export function buildPayParams(project, source) {
  */
 export async function createFixedPriceLink(payload, project, merchantId) {
   const paymentLinkId = newId("plink");
+  const checkoutUrl = `/fixed-pay/${paymentLinkId}`;
   const base = {
     paymentLinkId,
     merchantId,
     projectId: payload.projectId,
+    mode: "fixed",
     name: payload.name,
     amount: payload.amount,
     amountSun: payload.amountSun || payload.amount,
@@ -66,15 +77,14 @@ export async function createFixedPriceLink(payload, project, merchantId) {
     recipient: payload.recipient || project.recipientAddress,
     status: "active",
     createdAt: new Date().toISOString(),
+    checkoutUrl,
+    // 固定收款场景下，paymentUrl 即固定入口地址（可长期复用），
+    // 实际链上支付链接会在买家打开入口后动态生成。
+    paymentUrl: checkoutUrl,
   };
 
-  const payParams = buildPayParams(project, base);
-  const signature = signPaymentRequest(payParams);
-  const paymentUrl = buildPayUrl({ ...payParams, signature });
-
-  const link = { ...base, paymentUrl };
-  await PaymentLinkModel.create(link);
-  return link;
+  await PaymentLinkModel.create(base);
+  return normalizeFixedLinkUrls(base);
 }
 
 /**
@@ -86,7 +96,8 @@ export async function createFixedPriceLink(payload, project, merchantId) {
 export async function listPaymentLinks(projectId, merchantId) {
   const query = { merchantId };
   if (projectId) query.projectId = projectId;
-  return PaymentLinkModel.find(query).sort({ createdAt: -1 }).lean().exec();
+  const items = await PaymentLinkModel.find(query).sort({ createdAt: -1 }).lean().exec();
+  return items.map(normalizeFixedLinkUrls);
 }
 
 /**
@@ -95,7 +106,8 @@ export async function listPaymentLinks(projectId, merchantId) {
  * @returns {Promise<object|null>}
  */
 export async function getPaymentLink(paymentLinkId) {
-  return PaymentLinkModel.findOne({ paymentLinkId }).lean().exec();
+  const link = await PaymentLinkModel.findOne({ paymentLinkId }).lean().exec();
+  return normalizeFixedLinkUrls(link);
 }
 
 /**

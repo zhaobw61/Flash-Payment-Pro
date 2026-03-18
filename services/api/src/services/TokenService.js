@@ -1,61 +1,66 @@
 import { TokenOptionModel } from "../models/index.js";
 import { tronConfig } from "../config/tron.js";
-
-const TRON_NATIVE_TOKEN_HEX = "410000000000000000000000000000000000000000";
-const TRON_USDT_MAINNET_CONTRACT = "TLa2f6VPqDgRE67v1736s7bJ8Ray5wYjU7";
+import { loadTokenOptionsConfig } from "../config/tokenOptions.js";
 
 function nowIso() {
   return new Date().toISOString();
 }
 
+function normalizeTokenInput(value) {
+  return String(value || "").trim();
+}
+
+function isNativeTrxAlias(value) {
+  const native = loadTokenOptionsConfig().nativeToken;
+  const raw = normalizeTokenInput(value);
+  if (!raw) return false;
+  return native.aliases.map((item) => String(item || "").toLowerCase()).includes(raw.toLowerCase());
+}
+
+function normalizeTokenDoc(item) {
+  const native = loadTokenOptionsConfig().nativeToken;
+  if (!item) return item;
+  if (String(item.code || "").toUpperCase() === native.code || isNativeTrxAlias(item.contractAddress)) {
+    return {
+      ...item,
+      code: native.code,
+      symbol: native.symbol,
+      isNative: true,
+      contractAddress: native.contractAddress,
+    };
+  }
+  return item;
+}
+
 function defaultTokens() {
+  const tokenConfig = loadTokenOptionsConfig();
   const base = {
     chain: tronConfig.chain,
     network: tronConfig.network,
   };
-
-  return [
-    {
-      ...base,
-      code: "TRX",
-      symbol: "TRX",
-      name: "TRON",
-      contractAddress: TRON_NATIVE_TOKEN_HEX,
-      decimals: 6,
-      icon: "https://static.tronscan.org/production/logo/trx.png",
-      isNative: true,
-      status: "active",
-      sort: 1,
-    },
-    {
-      ...base,
-      code: "USDT",
-      symbol: "USDT",
-      name: "Tether USD",
-      contractAddress: TRON_USDT_MAINNET_CONTRACT,
-      decimals: 6,
-      icon: "https://static.tronscan.org/production/upload/logo/usdtlogo.png",
-      isNative: false,
-      // 当前合约仅支持 TRX，默认先以 inactive 配置留档，后续启用即可。
-      status: "inactive",
-      sort: 2,
-    },
-  ];
+  return tokenConfig.defaultTokens.map((item) => ({ ...base, ...item }));
 }
 
 export async function ensureDefaultTokenOptions() {
+  const native = loadTokenOptionsConfig().nativeToken;
   const now = nowIso();
   for (const token of defaultTokens()) {
+    const setOnInsert = {
+      ...token,
+      createdAt: now,
+    };
+    const forceSet = { updatedAt: now };
+    if (String(token.code || "").toUpperCase() === native.code) {
+      delete setOnInsert.contractAddress;
+      delete setOnInsert.isNative;
+      forceSet.contractAddress = native.contractAddress;
+      forceSet.isNative = true;
+    }
     await TokenOptionModel.updateOne(
       { chain: token.chain, network: token.network, code: token.code },
       {
-        $setOnInsert: {
-          ...token,
-          createdAt: now,
-        },
-        $set: {
-          updatedAt: now,
-        },
+        $setOnInsert: setOnInsert,
+        $set: forceSet,
       },
       { upsert: true },
     ).exec();
@@ -69,11 +74,8 @@ export async function listTokenOptions({ includeInactive = false } = {}) {
   };
   if (!includeInactive) query.status = "active";
 
-  return TokenOptionModel.find(query).sort({ sort: 1, code: 1 }).lean().exec();
-}
-
-function normalizeTokenInput(value) {
-  return String(value || "").trim();
+  const items = await TokenOptionModel.find(query).sort({ sort: 1, code: 1 }).lean().exec();
+  return items.map(normalizeTokenDoc);
 }
 
 export async function resolveSupportedToken({ token, tokenAddress } = {}) {
@@ -85,9 +87,14 @@ export async function resolveSupportedToken({ token, tokenAddress } = {}) {
   const rawAddress = normalizeTokenInput(tokenAddress);
 
   if (!rawToken && !rawAddress) {
-    const trx = byCode.get("TRX");
+    const trx = byCode.get(loadTokenOptionsConfig().nativeToken.code);
     if (!trx) throw new Error("TRX token option is not configured");
     return trx;
+  }
+
+  if (isNativeTrxAlias(rawToken) || isNativeTrxAlias(rawAddress)) {
+    const trx = byCode.get(loadTokenOptionsConfig().nativeToken.code);
+    if (trx) return trx;
   }
 
   const tokenByCode = byCode.get(rawToken.toUpperCase());

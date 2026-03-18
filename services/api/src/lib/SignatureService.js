@@ -1,11 +1,11 @@
 import TronWeb from "tronweb";
 import { env } from "../config/env.js";
+import { getNativeTokenProfile } from "../config/tokenOptions.js";
 
 const TRON_CHAIN_ID = "3448148188";
 
 function nativeTokenAddress() {
-  // Tron address(0) 的 Base58 表达，按需动态转换，避免业务层维护固定常量。
-  return TronWeb.address.fromHex("410000000000000000000000000000000000000000");
+  return getNativeTokenProfile().contractAddress;
 }
 
 function asRequiredString(value, field) {
@@ -30,27 +30,59 @@ function asUnixSeconds(value, field) {
 }
 
 function normalizeTokenAddress(token) {
+  const native = getNativeTokenProfile();
   const input = String(token ?? "").trim();
-  if (!input || input === "TRX") {
+  const inputLower = input.toLowerCase();
+  if (!input || inputUpper(input) === native.code || inputUpper(input) === native.symbol) {
     return nativeTokenAddress();
   }
-  if (!TronWeb.isAddress(input)) {
+  if (native.aliases.map((item) => String(item || "").toLowerCase()).includes(inputLower)) {
+    return nativeTokenAddress();
+  }
+  if (!isValidTronAddress(input)) {
     throw new Error("token must be TRX or a valid Tron address");
   }
-  return input;
+  return normalizeTronAddress(input);
+}
+
+function inputUpper(value) {
+  return String(value || "").toUpperCase();
 }
 
 function assertAddress(value, field) {
-  if (!TronWeb.isAddress(value)) {
+  if (!isValidTronAddress(value)) {
     throw new Error(`${field} must be a valid Tron address`);
   }
+}
+
+function isValidTronAddress(value) {
+  const input = String(value || "").trim();
+  if (!input) return false;
+
+  if (typeof TronWeb?.utils?.address?.isAddress === "function") {
+    return TronWeb.utils.address.isAddress(input);
+  }
+
+  return false;
+}
+
+function normalizeTronAddress(value) {
+  const input = String(value || "").trim();
+  if (!input) return input;
+  if (!isValidTronAddress(input)) return input;
+
+  const lower = input.toLowerCase();
+  if (lower.startsWith("41") || lower.startsWith("0x")) {
+    return TronWeb.utils.address.fromHex(input);
+  }
+  return input;
 }
 
 // 统一构建 SharedPayment.pay 的 request 参数，保证下单输出与签名输入一致。
 export function normalizeSharedPaymentRequest(params = {}) {
   const request = {
     projectId: asRequiredString(params.projectId, "projectId"),
-    recipient: asRequiredString(params.recipient, "recipient"),
+    recipient: normalizeTronAddress(asRequiredString(params.recipient, "recipient")),
     token: normalizeTokenAddress(params.token),
     amount: asPositiveInteger(params.amount, "amount"),
     serialNo: asRequiredString(params.serialNo, "serialNo"),
@@ -59,7 +91,7 @@ export function normalizeSharedPaymentRequest(params = {}) {
 
   assertAddress(request.recipient, "recipient");
 
-  const contractAddress = asRequiredString(params.contractAddress, "contractAddress");
+  const contractAddress = normalizeTronAddress(asRequiredString(params.contractAddress, "contractAddress"));
   assertAddress(contractAddress, "contractAddress");
 
   return {

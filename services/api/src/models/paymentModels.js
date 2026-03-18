@@ -56,6 +56,8 @@ const paymentLinkSchema = new Schema(
     token: { type: String, default: "" },
     /** 代币合约地址。 */
     tokenAddress: { type: String, default: "" },
+    /** 支付模式（fixed）。 */
+    mode: { type: String, default: "fixed" },
     /** 支付后跳转地址。 */
     redirect: { type: String, default: "" },
     /** 品牌名。 */
@@ -70,6 +72,8 @@ const paymentLinkSchema = new Schema(
     status: { type: String, required: true },
     /** 最终支付 URL。 */
     paymentUrl: { type: String, required: true },
+    /** 固定金额收款入口 URL（可复用）。 */
+    checkoutUrl: { type: String, default: "" },
     /** 创建时间（ISO 字符串）。 */
     createdAt: { type: String, required: true },
   },

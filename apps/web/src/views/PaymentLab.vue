@@ -1,7 +1,7 @@
 <script setup>
 import axios from "axios";
 import QRCode from "qrcode";
-import { computed, nextTick, onBeforeUnmount, reactive, ref } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from "vue";
 
 const form = reactive({
   apiBase: "http://localhost:3000",
@@ -12,6 +12,8 @@ const form = reactive({
   webhookSecret: "step1_secret",
   merchantOrderNo: "",
   amount: "10",
+  token: "TRX",
+  fixedLinkName: "苹果 10 元/斤",
   orderId: "",
   txid: "",
 });
@@ -21,21 +23,25 @@ const logs = ref([]);
 const payParams = ref(null);
 const signature = ref("");
 const paymentUrl = ref("");
+const fixedCheckoutUrl = ref("");
+const fixedCheckoutQrDataUrl = ref("");
 const qrDataUrl = ref("");
+const currentPanel = ref("order");
 const pollIntervalMs = ref(5000);
 const polling = ref(false);
+const tokenOptions = ref([]);
+const tokenLoading = ref(false);
+const fixedLinkId = ref("");
+const fixedHint = ref("");
 let pollTimer = null;
 
-const quickActions = [
+const orderActions = [
   { key: "createProject", label: "1. 创建项目" },
   { key: "setWebhook", label: "2. 配置 Webhook" },
   { key: "createOrder", label: "3. 创建订单" },
-  { key: "pay", label: "4. 发起支付" },
-  { key: "queryTx", label: "5. 查交易回执" },
-  { key: "queryStatus", label: "6. 查订单状态" },
-  { key: "queryDelivery", label: "7. 查 Webhook 记录" },
-  { key: "startPolling", label: "8. 开始轮询" },
-  { key: "stopPolling", label: "9. 停止轮询" },
+  { key: "queryStatus", label: "4. 查订单状态" },
+  { key: "startPolling", label: "5. 开始轮询" },
+  { key: "stopPolling", label: "6. 停止轮询" },
 ];
 
 const paymentLinkDisplay = computed(() => {
@@ -71,6 +77,38 @@ function merchantHeaders() {
   };
 }
 
+async function loadTokenOptions() {
+  const client = requestClient();
+  tokenLoading.value = true;
+  try {
+    const { data } = await client.get("/api/system/tokens", {
+      params: { includeInactive: true },
+    });
+    if (data.code !== 0) throw new Error(data.message || "加载代币失败");
+    tokenOptions.value = Array.isArray(data?.data?.items) ? data.data.items : [];
+
+    const activeCodes = tokenOptions.value.filter((item) => item.status === "active").map((item) => item.code);
+    if (!activeCodes.includes(form.token)) {
+      form.token = activeCodes.includes("TRX") ? "TRX" : (activeCodes[0] || "");
+    }
+    pushLog("加载代币配置成功", { count: tokenOptions.value.length });
+  } finally {
+    tokenLoading.value = false;
+  }
+}
+
+const activeTokenOptions = computed(() => tokenOptions.value.filter((item) => item.status === "active"));
+const selectedTokenOption = computed(() => {
+  return tokenOptions.value.find((item) => String(item.code).toUpperCase() === String(form.token).toUpperCase()) || null;
+});
+
+const fixedCheckoutDisplay = computed(() => {
+  if (!fixedCheckoutUrl.value) return "";
+  const apiBase = encodeURIComponent(form.apiBase.trim() || "http://localhost:3000");
+  const join = fixedCheckoutUrl.value.includes("?") ? "&" : "?";
+  return `${window.location.origin}${fixedCheckoutUrl.value}${join}apiBase=${apiBase}`;
+});
+
 function ensureMerchantOrderNo() {
   if (!form.merchantOrderNo.trim()) {
     form.merchantOrderNo = `MO-${Date.now()}`;
@@ -89,6 +127,17 @@ async function refreshQrCode() {
     return;
   }
   qrDataUrl.value = await QRCode.toDataURL(paymentLinkDisplay.value, {
+    width: 240,
+    margin: 1,
+  });
+}
+
+async function refreshFixedQrCode() {
+  if (!fixedCheckoutDisplay.value) {
+    fixedCheckoutQrDataUrl.value = "";
+    return;
+  }
+  fixedCheckoutQrDataUrl.value = await QRCode.toDataURL(fixedCheckoutDisplay.value, {
     width: 240,
     margin: 1,
   });
@@ -134,6 +183,12 @@ async function setWebhook() {
 async function createOrder() {
   if (!form.projectId.trim()) throw new Error("请先填写 projectId");
   ensureMerchantOrderNo();
+  if (!form.token) throw new Error("请先选择代币");
+
+  const selected = selectedTokenOption.value;
+  if (!selected || selected.status !== "active") {
+    throw new Error("当前选择的代币未启用，请选择可用代币");
+  }
 
   const client = requestClient();
   const { data } = await client.post(
@@ -142,7 +197,8 @@ async function createOrder() {
       projectId: form.projectId.trim(),
       merchantOrderNo: form.merchantOrderNo.trim(),
       amount: String(form.amount || "10"),
-      token: "TRX",
+      token: selected.code,
+      tokenAddress: selected.contractAddress || "",
     },
     { headers: merchantHeaders() },
   );
@@ -154,6 +210,74 @@ async function createOrder() {
   signature.value = data.data.signature || parseSignatureFromPayUrl(paymentUrl.value);
   await refreshQrCode();
   pushLog("创建订单成功", data);
+}
+
+async function createFixedLink() {
+  if (!form.projectId.trim()) throw new Error("请先填写 projectId");
+  if (!form.token) throw new Error("请先选择代币");
+  const selected = selectedTokenOption.value;
+  if (!selected || selected.status !== "active") {
+    throw new Error("当前选择的代币未启用，请选择可用代币");
+  }
+
+  const client = requestClient();
+  const { data } = await client.post(
+    "/api/payment-links",
+    {
+      projectId: form.projectId.trim(),
+      name: form.fixedLinkName.trim() || `固定收款-${form.amount}`,
+      amount: String(form.amount || "10"),
+      token: selected.code,
+      tokenAddress: selected.contractAddress || "",
+      inWallet: true,
+      lang: "zh",
+    },
+    { headers: merchantHeaders() },
+  );
+  if (data.code !== 0) throw new Error(data.message || "创建固定收款码失败");
+
+  fixedLinkId.value = String(data?.data?.paymentLinkId || "");
+  const fallbackCheckout = fixedLinkId.value ? `/fixed-pay/${fixedLinkId.value}` : "";
+  fixedCheckoutUrl.value = String(data?.data?.checkoutUrl || fallbackCheckout);
+  await refreshFixedQrCode();
+  fixedHint.value = "固定收款码已更新";
+  pushLog("创建固定收款码成功", data);
+}
+
+async function copyText(value, label) {
+  const text = String(value || "").trim();
+  if (!text) throw new Error(`${label}为空`);
+  await navigator.clipboard.writeText(text);
+  pushLog("复制成功", { label, value: text });
+}
+
+async function copyFixedCheckout() {
+  try {
+    await copyText(fixedCheckoutDisplay.value, "固定收款链接");
+    fixedHint.value = "固定收款链接已复制";
+  } catch (error) {
+    fixedHint.value = error.message;
+    pushLog("复制失败", { message: error.message });
+  }
+}
+
+function openFixedCheckout() {
+  if (!fixedCheckoutDisplay.value) return;
+  window.open(fixedCheckoutDisplay.value, "_blank", "noopener,noreferrer");
+}
+
+async function createFixedLinkAndOpen() {
+  loading.value = true;
+  fixedHint.value = "";
+  try {
+    await createFixedLink();
+    openFixedCheckout();
+  } catch (error) {
+    fixedHint.value = error.message || "创建固定收款码失败";
+    pushLog("创建固定收款码失败", { message: error.message });
+  } finally {
+    loading.value = false;
+  }
 }
 
 async function pay() {
@@ -178,15 +302,6 @@ async function pay() {
   pushLog("链上支付已发起", data);
 }
 
-async function queryTx() {
-  if (!form.txid.trim()) throw new Error("请先发起支付或填入 txid");
-  const client = requestClient();
-  const { data } = await client.get(`/api/tron/tx/${form.txid.trim()}`);
-  if (data.code !== 0) throw new Error(data.message || "查询交易失败");
-  pushLog("交易回执查询", data);
-  return data;
-}
-
 async function queryStatus() {
   if (!form.orderId.trim()) throw new Error("请先创建订单");
   const client = requestClient();
@@ -196,16 +311,6 @@ async function queryStatus() {
   if (data.code !== 0) throw new Error(data.message || "查询订单状态失败");
   pushLog("订单状态查询", data);
   return data;
-}
-
-async function queryDelivery() {
-  if (!form.projectId.trim()) throw new Error("请先填写 projectId");
-  const client = requestClient();
-  const { data } = await client.get(`/api/projects/${form.projectId.trim()}/webhook/deliveries`, {
-    headers: merchantHeaders(),
-  });
-  if (data.code !== 0) throw new Error(data.message || "查询 Webhook 记录失败");
-  pushLog("Webhook 投递记录查询", data);
 }
 
 function stopPolling() {
@@ -218,8 +323,8 @@ function stopPolling() {
 }
 
 async function pollOnce() {
-  const [tx, status] = await Promise.all([queryTx(), queryStatus()]);
-  const txOk = tx?.data?.info?.receipt?.result === "SUCCESS";
+  const txOk = true;
+  const status = await queryStatus();
   const orderOk = status?.data?.status === "confirmed";
   if (txOk && orderOk) {
     pushLog("自动轮询", { message: "交易与订单均已成功，自动停止轮询" });
@@ -229,8 +334,8 @@ async function pollOnce() {
 
 async function startPolling() {
   if (polling.value) return;
-  if (!form.txid.trim() || !form.orderId.trim()) {
-    throw new Error("请先确保已有 txid 和 orderId");
+  if (!form.orderId.trim()) {
+    throw new Error("请先确保已有 orderId");
   }
   polling.value = true;
   pushLog("自动轮询", { message: `已启动，间隔 ${pollIntervalMs.value}ms` });
@@ -254,15 +359,12 @@ const handlers = {
   createProject,
   setWebhook,
   createOrder,
-  pay,
-  queryTx,
   queryStatus,
-  queryDelivery,
   startPolling,
   stopPolling,
 };
 
-async function runAction(key) {
+async function runOrderAction(key) {
   loading.value = true;
   try {
     await handlers[key]();
@@ -276,6 +378,12 @@ async function runAction(key) {
 
 onBeforeUnmount(() => {
   if (pollTimer) clearInterval(pollTimer);
+});
+
+onMounted(() => {
+  loadTokenOptions().catch((error) => {
+    pushLog("加载代币配置失败", { message: error.message });
+  });
 });
 </script>
 
@@ -297,14 +405,45 @@ onBeforeUnmount(() => {
         <div class="grid gap-3">
           <label class="field"><span>Webhook URL</span><input v-model="form.webhookUrl" /></label>
           <label class="field"><span>Webhook Secret</span><input v-model="form.webhookSecret" /></label>
-          <label class="field"><span>Merchant Order No</span><input v-model="form.merchantOrderNo" /></label>
-          <label class="field"><span>Amount(TRX)</span><input v-model="form.amount" type="number" step="0.000001" /></label>
+          <label v-if="currentPanel === 'order'" class="field"><span>Merchant Order No</span><input v-model="form.merchantOrderNo" /></label>
+          <label v-if="currentPanel === 'fixed'" class="field"><span>固定收款名称</span><input v-model="form.fixedLinkName" /></label>
+          <label class="field">
+            <span>代币</span>
+            <select v-model="form.token" :disabled="tokenLoading || activeTokenOptions.length === 0">
+              <option
+                v-for="item in tokenOptions"
+                :key="item.code"
+                :value="item.code"
+                :disabled="item.status !== 'active'"
+              >
+                {{ item.code }} · {{ item.name }}{{ item.status !== "active" ? "（未启用）" : "" }}
+              </option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Amount ({{ form.token || "-" }})</span>
+            <input v-model="form.amount" type="number" step="0.000001" />
+          </label>
+          <p class="text-xs text-slate-500">
+            <template v-if="selectedTokenOption">
+              合约地址：{{ selectedTokenOption.contractAddress }} · 精度：{{ selectedTokenOption.decimals }}
+            </template>
+            <template v-else>请先加载并选择代币配置</template>
+          </p>
         </div>
       </div>
     </div>
 
     <div class="card">
-      <h2 class="card-title">联调动作</h2>
+      <div class="mb-3 flex flex-wrap gap-2">
+        <button class="action-btn" :class="{ 'opacity-100': currentPanel === 'order', 'opacity-70': currentPanel !== 'order' }" @click="currentPanel = 'order'">
+          订单联调
+        </button>
+        <button class="action-btn" :class="{ 'opacity-100': currentPanel === 'fixed', 'opacity-70': currentPanel !== 'fixed' }" @click="currentPanel = 'fixed'">
+          固定收款
+        </button>
+      </div>
+      <h2 class="card-title">{{ currentPanel === "order" ? "按单支付动作" : "固定收款说明" }}</h2>
       <div class="mb-3 grid gap-3 md:grid-cols-3">
         <label class="field">
           <span>轮询间隔(ms)</span>
@@ -315,20 +454,26 @@ onBeforeUnmount(() => {
           <input :value="polling ? '运行中' : '未启动'" readonly />
         </label>
       </div>
-      <div class="flex flex-wrap gap-2">
+      <div v-if="currentPanel === 'order'" class="flex flex-wrap gap-2">
         <button
-          v-for="item in quickActions"
+          v-for="item in orderActions"
           :key="item.key"
           class="action-btn"
-          :disabled="loading || (item.key === 'startPolling' && polling) || (item.key === 'stopPolling' && !polling)"
-          @click="runAction(item.key)"
+          :disabled="
+            loading ||
+            (item.key === 'createOrder' && activeTokenOptions.length === 0) ||
+            (item.key === 'startPolling' && polling) ||
+            (item.key === 'stopPolling' && !polling)
+          "
+          @click="runOrderAction(item.key)"
         >
           {{ item.label }}
         </button>
       </div>
+      <p v-else class="text-sm text-slate-600">固定收款模式只需要创建固定收款码，买家每次进入会自动创建新订单并支付。</p>
     </div>
 
-    <div class="grid gap-4 lg:grid-cols-3">
+    <div v-if="currentPanel === 'order'" class="grid gap-4 lg:grid-cols-3">
       <div class="card lg:col-span-2">
         <h2 class="card-title">当前支付参数</h2>
         <div class="grid gap-3 md:grid-cols-2">
@@ -347,6 +492,7 @@ onBeforeUnmount(() => {
           <a v-if="paymentLinkDisplay" :href="paymentLinkDisplay" target="_blank" rel="noreferrer" class="action-btn">
             打开支付页
           </a>
+          <button v-if="paymentLinkDisplay" class="ml-2 action-btn" @click="pay">服务端发起支付</button>
         </div>
       </div>
 
@@ -355,6 +501,54 @@ onBeforeUnmount(() => {
         <div class="qr-wrap">
           <img v-if="qrDataUrl" :src="qrDataUrl" alt="pay qrcode" class="h-56 w-56 rounded-lg ring-1 ring-slate-200" />
           <p v-else class="text-sm text-slate-500">创建订单后自动生成二维码</p>
+        </div>
+      </div>
+    </div>
+
+    <div v-if="currentPanel === 'fixed'" class="grid gap-4 lg:grid-cols-3">
+      <div class="card lg:col-span-2">
+        <h2 class="card-title">固定金额收款码</h2>
+        <div class="mb-3 flex flex-wrap gap-2">
+          <button
+            class="action-btn"
+            :disabled="loading || activeTokenOptions.length === 0"
+            @click="createFixedLinkAndOpen"
+          >
+            创建并打开固定收款页
+          </button>
+          <a
+            v-if="fixedCheckoutDisplay"
+            class="action-btn"
+            :href="fixedCheckoutDisplay"
+            target="_blank"
+            rel="noreferrer"
+          >
+            打开固定收款页
+          </a>
+          <button v-if="fixedCheckoutDisplay" class="action-btn" @click="copyFixedCheckout">
+            复制固定收款链接
+          </button>
+        </div>
+        <label class="field">
+          <span>固定收款入口</span>
+          <textarea :value="fixedCheckoutDisplay" rows="3" readonly />
+        </label>
+        <p v-if="fixedLinkId" class="mt-2 text-xs text-slate-500">支付链接ID：{{ fixedLinkId }}</p>
+        <p v-if="fixedHint" class="mt-1 text-xs" :class="fixedHint.includes('失败') ? 'text-rose-600' : 'text-emerald-600'">
+          {{ fixedHint }}
+        </p>
+        <p class="mt-2 text-xs text-slate-500">这个链接可长期展示，每次买家打开都会创建新订单，金额固定为当前填写值。</p>
+      </div>
+      <div class="card">
+        <h2 class="card-title">固定收款二维码</h2>
+        <div class="qr-wrap">
+          <img
+            v-if="fixedCheckoutQrDataUrl"
+            :src="fixedCheckoutQrDataUrl"
+            alt="fixed pay qrcode"
+            class="h-56 w-56 rounded-lg ring-1 ring-slate-200"
+          />
+          <p v-else class="text-sm text-slate-500">点击“创建固定收款码”后生成</p>
         </div>
       </div>
     </div>

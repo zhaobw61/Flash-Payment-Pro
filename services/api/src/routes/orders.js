@@ -10,7 +10,7 @@ import { asyncHandler } from "../middlewares/asyncHandler.js";
 
 const router = Router();
 
-router.use(asyncHandler(attachMerchant));
+router.use("/api/orders", asyncHandler(attachMerchant));
 
 // 接口用途：创建支付订单并返回支付参数。
 // 传参说明：请求体：projectId(必填)、merchantOrderNo(必填)、amount(必填)、token/redirect/expiredAt(可选)。

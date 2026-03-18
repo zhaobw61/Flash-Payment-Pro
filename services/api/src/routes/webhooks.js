@@ -11,7 +11,7 @@ import { asyncHandler } from "../middlewares/asyncHandler.js";
 
 const router = Router();
 
-router.use(asyncHandler(attachMerchant));
+router.use("/api/projects", asyncHandler(attachMerchant));
 
 // 接口用途：创建项目 webhook 配置。
 // 传参说明：路径参数：projectId；请求体：url/secret/enabled。

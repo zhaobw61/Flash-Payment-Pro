@@ -1,13 +1,17 @@
 import { ok, fail } from "../utils/response.js";
 import {
+  buildPayParams,
   createFixedPriceLink,
   disablePaymentLink,
   getPaymentLink,
   listPaymentLinks,
 } from "../services/PaymentLinkService.js";
-import { ensureProjectOwnership } from "../services/ProjectService.js";
+import { ensureProjectOwnership, getProject } from "../services/ProjectService.js";
 import { parseDisplayAmount, toSun } from "../lib/AmountService.js";
 import { resolveSupportedToken } from "../services/TokenService.js";
+import { createOrder, validateSerialNo } from "../services/OrderService.js";
+import { signPaymentRequest } from "../lib/SignatureService.js";
+import { buildPayUrl } from "../lib/UrlBuilder.js";
 
 export async function postPaymentLink(req, res) {
   const payload = req.body || {};
@@ -65,5 +69,107 @@ export async function postDisablePaymentLink(req, res) {
   const link = await getPaymentLink(req.params.paymentLinkId);
   if (!link || link.merchantId !== req.merchant.merchantId) return fail(res, 3004, "payment link not found");
   return ok(res, await disablePaymentLink(req.params.paymentLinkId));
+}
+
+function newFixedSerialNo(paymentLinkId) {
+  const random = Math.floor(Math.random() * 100000);
+  return `FL-${paymentLinkId}-${Date.now()}-${random}`;
+}
+
+async function createUniqueFixedSerialNo(projectId, paymentLinkId) {
+  for (let i = 0; i < 5; i += 1) {
+    const serialNo = newFixedSerialNo(paymentLinkId);
+    if (await validateSerialNo(projectId, serialNo)) return serialNo;
+  }
+  throw new Error("failed to allocate serialNo for fixed payment link");
+}
+
+export async function getPublicPaymentLinkDetail(req, res) {
+  const link = await getPaymentLink(req.params.paymentLinkId);
+  if (!link || link.status !== "active") return fail(res, 3004, "payment link not found");
+
+  const project = await getProject(link.projectId);
+  if (!project || project.status !== "active") return fail(res, 2001, "project not found");
+
+  return ok(res, {
+    mode: "fixed",
+    paymentLinkId: link.paymentLinkId,
+    projectId: link.projectId,
+    name: link.name,
+    amount: link.amount,
+    amountSun: link.amountSun,
+    token: link.token,
+    tokenAddress: link.tokenAddress,
+    brand: link.brand,
+    lang: link.lang,
+    inWallet: link.inWallet,
+    recipient: link.recipient,
+    checkoutUrl: link.checkoutUrl || `/fixed-pay/${link.paymentLinkId}`,
+  });
+}
+
+export async function postPublicPaymentLinkOrder(req, res) {
+  const link = await getPaymentLink(req.params.paymentLinkId);
+  if (!link || link.status !== "active") return fail(res, 3004, "payment link not found");
+
+  const project = await getProject(link.projectId);
+  if (!project || project.status !== "active") return fail(res, 2001, "project not found");
+
+  const merchantOrderNo = await createUniqueFixedSerialNo(link.projectId, link.paymentLinkId);
+  const order = await createOrder(
+    {
+      projectId: link.projectId,
+      merchantOrderNo,
+      amount: link.amount,
+      amountSun: link.amountSun,
+      token: link.token || "TRX",
+      redirect: link.redirect || "",
+    },
+    link.merchantId,
+  );
+
+  const payParams = buildPayParams(project, {
+    amount: order.amount,
+    amountSun: order.amountSun,
+    merchantOrderNo: order.merchantOrderNo,
+    token: link.token,
+    tokenAddress: link.tokenAddress,
+    recipient: link.recipient || project.recipientAddress,
+    redirect: order.redirect,
+    brand: link.brand || project.brandName,
+    lang: link.lang || "zh",
+    inWallet: Boolean(link.inWallet),
+  });
+  const signature = signPaymentRequest(payParams);
+  const paymentRequest = {
+    projectId: payParams.projectId,
+    recipient: payParams.recipient,
+    token: payParams.token,
+    amount: payParams.amount,
+    serialNo: payParams.serialNo,
+    deadline: payParams.deadline,
+  };
+  const paymentUrl = buildPayUrl({
+    ...payParams,
+    signature,
+    fixedLinkId: link.paymentLinkId,
+    flow: "fixed",
+  });
+
+  return ok(res, {
+    mode: "fixed",
+    orderId: order.orderId,
+    merchantOrderNo: order.merchantOrderNo,
+    projectId: order.projectId,
+    token: order.token,
+    amount: order.amount,
+    amountSun: order.amountSun,
+    paymentRequest,
+    payParams,
+    signature,
+    paymentUrl,
+    fixedLinkId: link.paymentLinkId,
+    checkoutUrl: link.checkoutUrl || `/fixed-pay/${link.paymentLinkId}`,
+  });
 }
 

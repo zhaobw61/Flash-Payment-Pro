@@ -8,6 +8,7 @@
 - 原生代币 `TRX`
 - `shared` 公共合约模式
 - 资金托管 + 商户手动提款
+- 两种收款模式：`order`（按单支付）与 `fixed`（固定收款）
 
 手续费规则（默认）：
 
@@ -32,6 +33,11 @@
 x-merchant-wallet
 x-merchant-chain
 ```
+
+说明：
+
+- `/api/projects`、`/api/orders`、`/api/payment-links`、`/api/payments`、`/api/projects/*/webhook*` 需要商户请求头。
+- `/api/public/payment-links/*`、`/api/tron/*`、`/api/system/*` 不需要商户请求头。
 
 ## 4. 认证接口
 
@@ -74,7 +80,7 @@ x-merchant-chain
 
 ## 6. 订单与支付接口
 
-### 6.1 创建订单
+### 6.1 按单支付：创建订单
 - `POST /api/orders`
 
 请求示例：
@@ -90,6 +96,7 @@ x-merchant-chain
 
 返回重点字段：
 
+- `mode`（固定为 `order`）
 - `orderId`
 - `status`
 - `payParams`
@@ -104,7 +111,7 @@ x-merchant-chain
 ### 6.4 查询订单状态
 - `GET /api/orders/:orderId/status`
 
-### 6.5 发起链上支付（后端代发）
+### 6.5 发起链上支付（后端代发，调试用）
 - `POST /api/tron/contracts/shared/pay`
 
 ### 6.6 查询交易详情
@@ -113,7 +120,56 @@ x-merchant-chain
 ### 6.7 查询 serial 是否已使用
 - `GET /api/tron/contracts/shared/serial-used?contractAddress=...&serialNo=...`
 
-## 7. 监听器接口
+## 7. 固定收款接口（fixed）
+
+### 7.1 商户创建固定收款码
+- `POST /api/payment-links`
+
+请求示例：
+
+```json
+{
+  "projectId": "proj_xxx",
+  "name": "苹果 10 元/斤",
+  "amount": "10",
+  "token": "TRX"
+}
+```
+
+返回重点字段：
+
+- `mode`（固定为 `fixed`，存储在 paymentLink）
+- `paymentLinkId`
+- `checkoutUrl`（固定入口，可长期复用）
+- `paymentUrl`（当前等同于 `checkoutUrl`）
+
+### 7.2 商户查询固定收款码列表
+- `GET /api/payment-links?projectId=...`
+
+### 7.3 买家侧读取固定收款信息（公开）
+- `GET /api/public/payment-links/:paymentLinkId`
+
+返回重点字段：
+
+- `mode`（固定为 `fixed`）
+- `paymentLinkId`
+- `name`
+- `amount`
+- `token`
+- `checkoutUrl`
+
+### 7.4 买家侧基于固定收款码创建新订单（公开）
+- `POST /api/public/payment-links/:paymentLinkId/orders`
+
+返回重点字段：
+
+- `mode`（固定为 `fixed`）
+- `orderId`
+- `merchantOrderNo`（系统自动生成，固定前缀 `FL-...`）
+- `paymentUrl`（本次支付的一次性链接）
+- `fixedLinkId`
+
+## 8. 监听器接口
 
 ### 7.1 启动监听
 - `POST /api/tron/listener/start`
@@ -127,7 +183,7 @@ x-merchant-chain
 ### 7.4 读取 Tron 配置
 - `GET /api/tron/config`
 
-## 8. 支付记录接口
+## 9. 支付记录接口
 
 ### 8.1 查询支付记录列表
 - `GET /api/payments`
@@ -135,7 +191,7 @@ x-merchant-chain
 ### 8.2 查询支付记录详情
 - `GET /api/payments/:paymentId`
 
-## 9. Webhook 接口
+## 10. Webhook 接口
 
 ### 9.1 创建配置
 - `POST /api/projects/:projectId/webhook`
@@ -152,7 +208,7 @@ x-merchant-chain
 ### 9.5 重试投递
 - `POST /api/projects/:projectId/webhook/deliveries/:deliveryId/retry`
 
-## 10. 提款相关接口（本轮新增目标）
+## 11. 提款相关接口（本轮新增目标）
 
 > 说明：以下接口为“本轮代码改造目标”，用于匹配最新合约托管模型。
 
@@ -178,13 +234,18 @@ x-merchant-chain
 ### 10.4 owner 提款手续费余额
 - `POST /api/tron/contracts/shared/owner-withdraw-fees`
 
-## 11. 支付页参数规范
+## 12. 支付页参数规范
 
 支付页示例：
 
 ```text
 /pay?chainId=3448148188&contractAddress=TN...&projectId=proj_xxx&recipient=TN...&amount=10000000&serialNo=MO-10001&deadline=1773729945&signature=0x...
 ```
+
+固定收款进入支付页时，额外会带：
+
+- `flow=fixed`
+- `fixedLinkId=plink_xxx`
 
 参数说明：
 
@@ -198,7 +259,7 @@ x-merchant-chain
 - `token`：可选；空值或不传表示 `TRX`（原生币）
 - `signature`：后端签名
 
-## 12. 错误码建议
+## 13. 错误码建议
 
 - `0`：成功
 - `2000-2999`：商户/项目错误
@@ -215,9 +276,10 @@ x-merchant-chain
 - `3002`：重复商户订单号
 - `5001`：链上调用异常
 
-## 13. 验收要求
+## 14. 验收要求
 
 - 商户可独立完成：创建项目 -> 下单 -> 支付 -> 状态确认 -> Webhook 查询
+- 商户可独立完成：创建固定收款码 -> 买家打开 -> 自动创建新订单 -> 支付
 - 监听可稳定把订单从 `pending` 更新为 `confirmed`
 - 支付后资金进入合约托管余额
 - 支持商户提款与 owner 提手续费余额（新增目标）
