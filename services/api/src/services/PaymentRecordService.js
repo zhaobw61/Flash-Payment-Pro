@@ -25,49 +25,12 @@ export async function getPayment(paymentId) {
 }
 
 /**
- * 按交易哈希查询支付记录。
- * @param {string} txHash 交易哈希。
- * @returns {Promise<object|null>}
- */
-export async function getPaymentByTxHash(txHash) {
-  return PaymentModel.findOne({ txHash }).lean().exec();
-}
-
-/**
  * 查询订单最新支付记录。
  * @param {string} orderId 订单ID。
  * @returns {Promise<object|null>}
  */
 export async function getLatestPaymentByOrderId(orderId) {
   return PaymentModel.findOne({ orderId }).sort({ confirmedAt: -1, createdAt: -1 }).lean().exec();
-}
-
-/**
- * 创建模拟支付记录。
- * @param {object} order 订单对象。
- * @returns {Promise<object>}
- */
-export async function createMockPayment(order) {
-  const paymentId = newId("pay");
-  const payment = {
-    paymentId,
-    eventKey: `${newId("evt")}:0`,
-    merchantId: order.merchantId,
-    orderId: order.orderId,
-    projectId: order.projectId,
-    txHash: `0x${newId("tx").replace("tx_", "")}`,
-    blockNumber: 0,
-    confirmations: 12,
-    fee: "0",
-    amount: order.amount,
-    token: order.token,
-    status: "confirmed",
-    createdAt: new Date().toISOString(),
-    confirmedAt: new Date().toISOString(),
-    rawEvent: null,
-  };
-  await PaymentModel.create(payment);
-  return payment;
 }
 
 /**

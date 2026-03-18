@@ -1,7 +1,5 @@
 import { error, errorMeta } from "../utils/logger.js";
 
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
 export function errorHandler(err, req, res, next) {
   if (res.headersSent) {
     return next(err);
@@ -25,3 +23,4 @@ export function errorHandler(err, req, res, next) {
 
   return res.status(statusCode).json({ code, message, data: {} });
 }
+

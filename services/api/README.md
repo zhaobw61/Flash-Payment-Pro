@@ -10,11 +10,9 @@ Backend scaffold with TronWeb integration for contract interaction and event lis
 npm install
 ```
 
-2. Configure env
+2. Create `services/api/.env`
 
-```bash
-cp services/api/.env.example services/api/.env
-```
+Use `services/api/.env.example` as the template. This step is intentionally manual so it works the same on Windows, macOS, and Ubuntu.
 
 3. Start API
 
@@ -32,6 +30,12 @@ npm run dev:scanner
 
 ```bash
 npm run demo:api
+```
+
+6. Syntax check
+
+```bash
+npm run check -w @flash-payment/api
 ```
 
 ## Tron envs
@@ -67,6 +71,8 @@ Merchant-scoped APIs read headers:
 - `POST /api/tron/listener/start`
 - `POST /api/tron/listener/stop`
 - `GET /api/tron/listener/status`
+- `GET /api/system/config`
+- `GET /api/system/tokens?includeInactive=true`
 
 Example:
 
@@ -106,7 +112,7 @@ curl -X POST http://127.0.0.1:3000/api/tron/listener/start \
 
 ## Event handling behavior
 
-Listener polls `PaymentReceived` events from shared contract.
+Listener/scanner handle `PaymentReceived` events from shared contract.
 
 When `projectId + serialNo` matches a pending order:
 
@@ -117,11 +123,15 @@ When `projectId + serialNo` matches a pending order:
 Scanner fallback:
 
 - Runs on block ranges every `TRON_SCANNER_INTERVAL_MS` (default `3000` ms)
-- Persists `lastScannedBlock` cursor to local runtime file
-- Uses process lock file to avoid duplicate scanning in multi-process setups
+- Persists `lastScannedBlock` cursor to MongoDB
+- Uses scanner lock records in MongoDB to avoid duplicate scanning in multi-process setups
 
 ## Notes
 
-- Persistence is currently in-memory.
+- Business data is stored in MongoDB.
 - ABI is loaded from repository file: `contracts/tron/abis/SharedPayment.abi.json`.
-- Real webhook HTTP delivery, persistent DB, and production-grade retry queue remain follow-up work.
+- Current scope is `Tron Nile + TRX + shared`.
+- Token options are stored in MongoDB (`tokens` collection) and seeded on boot.
+- Default seeded tokens:
+  - `TRX` (`active`)
+  - `USDT` (`inactive`, reserved for future enablement)

@@ -69,8 +69,6 @@ export function normalizeSharedPaymentRequest(params = {}) {
   };
 }
 
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
 export function buildPaymentHash(params) {
   const normalized = normalizeSharedPaymentRequest(params);
   const { contractAddress, request } = normalized;
@@ -92,8 +90,6 @@ export function buildPaymentHash(params) {
   return TronWeb.utils.ethersUtils.keccak256(encoded);
 }
 
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
 export function signPaymentRequest(params) {
   const privateKey = env.tronSignerPrivateKey;
   if (!privateKey) {
@@ -103,3 +99,4 @@ export function signPaymentRequest(params) {
   const paymentHash = buildPaymentHash(params);
   return TronWeb.Trx.signString(paymentHash.replace(/^0x/, ""), privateKey, true);
 }
+

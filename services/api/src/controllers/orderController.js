@@ -12,9 +12,8 @@ import { signPaymentRequest } from "../lib/SignatureService.js";
 import { buildPayUrl } from "../lib/UrlBuilder.js";
 import { parseDisplayAmount, toSun } from "../lib/AmountService.js";
 import { error, errorMeta, info, warn } from "../utils/logger.js";
+import { resolveSupportedToken } from "../services/TokenService.js";
 
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
 export async function postOrder(req, res) {
   const payload = req.body || {};
   const traceId = req.traceId || "";
@@ -62,11 +61,20 @@ export async function postOrder(req, res) {
     return fail(res, 3006, "invalid amount");
   }
 
+  let selectedToken;
+  try {
+    selectedToken = await resolveSupportedToken({ token: payload.token, tokenAddress: payload.tokenAddress });
+  } catch (err) {
+    warn("order.create", "unsupported token", { traceId, token: payload.token, tokenAddress: payload.tokenAddress });
+    return fail(res, 3008, err.message || "unsupported token");
+  }
+
   const order = await createOrder(
     {
       ...payload,
       amount: normalizedAmount,
       amountSun,
+      token: selectedToken.code,
     },
     req.merchant.merchantId,
   );
@@ -77,6 +85,7 @@ export async function postOrder(req, res) {
       amountSun,
       merchantOrderNo: order.merchantOrderNo,
       token: order.token,
+      tokenAddress: selectedToken.contractAddress,
       recipient: project.recipientAddress,
       redirect: order.redirect,
       brand: project.brandName,
@@ -116,23 +125,17 @@ export async function postOrder(req, res) {
   }
 }
 
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
 export async function getOrderList(req, res) {
   const { projectId } = req.query;
   return ok(res, { items: await listOrders(projectId, req.merchant.merchantId) });
 }
 
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
 export async function getOrderDetail(req, res) {
   const order = await getOrder(req.params.orderId);
   if (!order || order.merchantId !== req.merchant.merchantId) return fail(res, 3001, "order not found");
   return ok(res, order);
 }
 
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
 export async function getOrderByMerchantNo(req, res) {
   const { projectId } = req.query;
   if (!projectId) return fail(res, 3003, "projectId query is required");
@@ -140,3 +143,4 @@ export async function getOrderByMerchantNo(req, res) {
   if (!order) return fail(res, 3001, "order not found");
   return ok(res, order);
 }
+

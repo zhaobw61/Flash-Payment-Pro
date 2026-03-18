@@ -4,8 +4,6 @@ import { findOrCreateByWallet } from "../services/MerchantService.js";
 import { issueAccessToken } from "../lib/SessionService.js";
 import { getOptions } from "../lib/WalletOptionService.js";
 
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
 export async function postChallenge(req, res) {
   const { walletAddress, chain = "tron" } = req.body || {};
   if (!walletAddress) return fail(res, 1001, "walletAddress is required");
@@ -14,8 +12,6 @@ export async function postChallenge(req, res) {
   return ok(res, { challenge: await createChallenge(walletAddress, chain) });
 }
 
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
 export async function postLogin(req, res) {
   const { walletAddress, chain = "tron", message, signature } = req.body || {};
   if (!walletAddress || !message || !signature) {
@@ -32,9 +28,8 @@ export async function postLogin(req, res) {
   return ok(res, { merchant, accessToken });
 }
 
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
 export function getWalletOptions(req, res) {
   const { chain = "tron" } = req.query;
   return ok(res, getOptions(chain));
 }
+

@@ -9,9 +9,12 @@ import {
   ProjectModel,
   ScannerCursorModel,
   ScannerLockModel,
+  TokenOptionModel,
   WebhookDeliveryModel,
   WebhookModel,
 } from "../models/index.js";
+import { info } from "../utils/logger.js";
+import { ensureDefaultTokenOptions } from "../services/TokenService.js";
 
 let db = null;
 let connectingPromise = null;
@@ -35,8 +38,6 @@ function resolveDbName(uri) {
   }
 }
 
-// 步骤1：基于 Mongoose Model 定义创建索引。
-// 步骤2：确保索引由 schema 统一维护，避免双轨配置漂移。
 async function ensureIndexes() {
   await Promise.all([
     MerchantModel.createIndexes(),
@@ -45,6 +46,7 @@ async function ensureIndexes() {
     OrderModel.createIndexes(),
     PaymentLinkModel.createIndexes(),
     CredentialModel.createIndexes(),
+    TokenOptionModel.createIndexes(),
     PaymentModel.createIndexes(),
     WebhookModel.createIndexes(),
     WebhookDeliveryModel.createIndexes(),
@@ -53,12 +55,12 @@ async function ensureIndexes() {
   ]);
 }
 
-// 步骤1：建立数据库连接（含并发保护与连接状态判断）。
-// 步骤2：初始化模型索引并返回连接信息。
 export async function connectDatabase(uri) {
   if (mongoose.connection.readyState === 1 && db) {
-    // eslint-disable-next-line no-console
-    console.log(`[db] reuse connection db=${db.databaseName} readyState=${mongoose.connection.readyState}`);
+    info("database", "reuse connection", {
+      dbName: db.databaseName,
+      readyState: mongoose.connection.readyState,
+    });
     return { connected: true, dbName: db.databaseName };
   }
   if (connectingPromise) return connectingPromise;
@@ -79,10 +81,12 @@ export async function connectDatabase(uri) {
     }
 
     await ensureIndexes();
-    // eslint-disable-next-line no-console
-    console.log(
-      `[db] connected uri=${maskMongoUri(mongoUri)} db=${db.databaseName} readyState=${mongoose.connection.readyState}`,
-    );
+    await ensureDefaultTokenOptions();
+    info("database", "connected", {
+      uri: maskMongoUri(mongoUri),
+      dbName: db.databaseName,
+      readyState: mongoose.connection.readyState,
+    });
     return { connected: true, dbName: db.databaseName };
   })();
 
@@ -92,3 +96,4 @@ export async function connectDatabase(uri) {
     connectingPromise = null;
   }
 }
+

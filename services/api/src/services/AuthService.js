@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import { ChallengeModel } from "../models/index.js";
+import { getTronWeb } from "../integrations/tron/tronClient.js";
 
 /** 挑战消息有效期（秒）。 */
 const CHALLENGE_TTL_SECONDS = 30 * 60;
@@ -52,5 +53,23 @@ export async function verifyTronSignature(message, signature, walletAddress) {
   if (!cache) return false;
   if (cache.challenge !== message) return false;
   if (Number(cache.createdAt || 0) + CHALLENGE_TTL_SECONDS < nowSec()) return false;
-  return Boolean(signature && signature.length >= 10);
+  if (!signature) return false;
+
+  const tronWeb = getTronWeb();
+  const expected = String(walletAddress || "").trim();
+
+  try {
+    const recovered = await tronWeb.trx.verifyMessageV2(message, signature);
+    if (String(recovered || "").trim().toLowerCase() === expected.toLowerCase()) {
+      return true;
+    }
+  } catch {
+    // ignore and fallback to legacy verification
+  }
+
+  try {
+    return await tronWeb.trx.verifyMessage(message, signature, expected, true);
+  } catch {
+    return false;
+  }
 }

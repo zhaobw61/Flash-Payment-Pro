@@ -1,9 +1,10 @@
 import { ok } from "../utils/response.js";
 import { tronConfig } from "../config/tron.js";
+import { listTokenOptions } from "../services/TokenService.js";
 
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
-export function getSystemConfig(req, res) {
+export async function getSystemConfig(req, res) {
+  const tokenOptions = await listTokenOptions({ includeInactive: true });
+
   return ok(res, {
     chain: tronConfig.chain,
     network: tronConfig.network,
@@ -12,5 +13,14 @@ export function getSystemConfig(req, res) {
     wallets: ["TronLink", "TokenPocket"],
     contracts: tronConfig.contracts,
     listener: tronConfig.listener,
+    tokenOptions,
   });
 }
+
+export async function getSystemTokenOptions(req, res) {
+  const includeInactive = String(req.query.includeInactive || "").toLowerCase() === "true";
+  return ok(res, {
+    items: await listTokenOptions({ includeInactive }),
+  });
+}
+

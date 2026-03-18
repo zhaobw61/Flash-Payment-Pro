@@ -7,9 +7,8 @@ import {
 } from "../services/PaymentLinkService.js";
 import { ensureProjectOwnership } from "../services/ProjectService.js";
 import { parseDisplayAmount, toSun } from "../lib/AmountService.js";
+import { resolveSupportedToken } from "../services/TokenService.js";
 
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
 export async function postPaymentLink(req, res) {
   const payload = req.body || {};
   if (!payload.projectId || !payload.name || !payload.amount) {
@@ -25,31 +24,46 @@ export async function postPaymentLink(req, res) {
   const amountSun = toSun(payload.amount);
   if (!amountSun) return fail(res, 3006, "invalid amount");
 
+  let selectedToken;
   try {
-    return ok(res, await createFixedPriceLink({ ...payload, amount, amountSun }, project, req.merchant.merchantId));
+    selectedToken = await resolveSupportedToken({ token: payload.token, tokenAddress: payload.tokenAddress });
+  } catch (error) {
+    return fail(res, 3008, error.message || "unsupported token");
+  }
+
+  try {
+    return ok(
+      res,
+      await createFixedPriceLink(
+        {
+          ...payload,
+          amount,
+          amountSun,
+          token: selectedToken.code,
+          tokenAddress: selectedToken.contractAddress,
+        },
+        project,
+        req.merchant.merchantId,
+      ),
+    );
   } catch (error) {
     return fail(res, 3007, error.message || "failed to build signed pay params");
   }
 }
 
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
 export async function getPaymentLinkList(req, res) {
   return ok(res, { items: await listPaymentLinks(req.query.projectId, req.merchant.merchantId) });
 }
 
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
 export async function getPaymentLinkDetail(req, res) {
   const link = await getPaymentLink(req.params.paymentLinkId);
   if (!link || link.merchantId !== req.merchant.merchantId) return fail(res, 3004, "payment link not found");
   return ok(res, link);
 }
 
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
 export async function postDisablePaymentLink(req, res) {
   const link = await getPaymentLink(req.params.paymentLinkId);
   if (!link || link.merchantId !== req.merchant.merchantId) return fail(res, 3004, "payment link not found");
   return ok(res, await disablePaymentLink(req.params.paymentLinkId));
 }
+

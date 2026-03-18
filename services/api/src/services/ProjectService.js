@@ -2,15 +2,36 @@ import { ProjectModel } from "../models/index.js";
 import { newId } from "../utils/id.js";
 import { env } from "../config/env.js";
 
+const SHARED_PROJECT_MODE = "shared";
+const PROJECT_UPDATE_FIELDS = [
+  "name",
+  "webhookUrl",
+  "feeRate",
+  "brandName",
+  "signerAddress",
+  "recipientAddress",
+  "contractAddress",
+];
+
 /**
- * 校验商户等级是否允许创建指定项目模式。
- * @param {string} merchantTier 商户等级。
+ * 当前服务端仅支持 shared 项目模式。
  * @param {string} mode 项目模式。
  * @returns {boolean}
  */
-export function validateProjectMode(merchantTier, mode) {
-  void merchantTier;
-  return (mode || "shared") === "shared";
+export function isSupportedProjectMode(mode) {
+  return !mode || mode === SHARED_PROJECT_MODE;
+}
+
+/**
+ * 过滤允许更新的项目字段，避免接口直接覆盖关键归属字段。
+ * @param {object} payload 原始更新参数。
+ * @returns {object}
+ */
+function pickProjectUpdates(payload = {}) {
+  return PROJECT_UPDATE_FIELDS.reduce((result, key) => {
+    if (payload[key] !== undefined) result[key] = payload[key];
+    return result;
+  }, {});
 }
 
 /**
@@ -28,7 +49,7 @@ export async function createProject(payload, merchant) {
     name: payload.name,
     chain: payload.chain || "tron",
     network: payload.network || "nile",
-    mode: "shared",
+    mode: SHARED_PROJECT_MODE,
     status: "active",
     webhookUrl: payload.webhookUrl || "",
     feeRate: payload.feeRate ?? "0.01",
@@ -83,7 +104,8 @@ export async function ensureProjectOwnership(projectId, merchantId) {
  */
 export async function updateProject(projectId, payload) {
   const updatedAt = new Date().toISOString();
-  await ProjectModel.updateOne({ projectId }, { $set: { ...payload, updatedAt } }).exec();
+  const updates = pickProjectUpdates(payload);
+  await ProjectModel.updateOne({ projectId }, { $set: { ...updates, updatedAt } }).exec();
   return getProject(projectId);
 }
 

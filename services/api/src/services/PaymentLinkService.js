@@ -11,7 +11,9 @@ import { buildPayUrl } from "../lib/UrlBuilder.js";
  */
 export function buildPayParams(project, source) {
   const now = Math.floor(Date.now() / 1000);
-  const rawToken = source.tokenAddress || source.token || "";
+  const tokenCode = String(source.token || "").trim().toUpperCase();
+  const tokenAddress = String(source.tokenAddress || "").trim();
+  const tokenForSign = tokenCode === "TRX" ? "TRX" : (tokenAddress || source.token || "");
 
   const normalized = normalizeSharedPaymentRequest({
     contractAddress: project.contractAddress,
@@ -20,7 +22,7 @@ export function buildPayParams(project, source) {
     amount: source.amountSun || source.amount,
     serialNo: source.merchantOrderNo || source.paymentLinkId,
     deadline: now + 1800,
-    token: rawToken,
+    token: tokenForSign,
   });
 
   return {
@@ -31,7 +33,7 @@ export function buildPayParams(project, source) {
     amount: normalized.request.amount,
     serialNo: normalized.request.serialNo,
     deadline: normalized.request.deadline,
-    token: rawToken === "TRX" ? "" : rawToken,
+    token: tokenCode || "TRX",
     redirect: source.redirect || "",
     brand: source.brand || project.brandName || "flash-payment",
     lang: source.lang || "zh",

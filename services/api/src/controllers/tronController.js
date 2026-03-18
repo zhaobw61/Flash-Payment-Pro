@@ -7,8 +7,6 @@ import {
 } from "../services/TronContractService.js";
 import { getListenerStatus, startListener, stopListener } from "../services/TronListenerService.js";
 
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
 export function getTronConfig(req, res) {
   return ok(res, {
     chain: tronConfig.chain,
@@ -20,47 +18,37 @@ export function getTronConfig(req, res) {
   });
 }
 
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
 export async function postStartListener(req, res) {
   try {
     const data = await startListener(req.body?.contractAddress);
     return ok(res, data);
   } catch (error) {
-    return fail(res, 5001, error.message);
+    return fail(res, 5001, error.message, {}, 500);
   }
 }
 
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
 export async function postStopListener(req, res) {
   try {
     const data = await stopListener();
     return ok(res, data);
   } catch (error) {
-    return fail(res, 5001, error.message);
+    return fail(res, 5001, error.message, {}, 500);
   }
 }
 
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
 export function getListener(req, res) {
   return ok(res, getListenerStatus());
 }
 
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
 export async function postSharedPay(req, res) {
   try {
     const data = await sendSharedPay(req.body || {});
     return ok(res, data);
   } catch (error) {
-    return fail(res, 5001, error.message);
+    return fail(res, 5001, error.message, {}, 500);
   }
 }
 
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
 export async function getSharedSerialUsed(req, res) {
   try {
     const { contractAddress, serialNo } = req.query;
@@ -70,17 +58,16 @@ export async function getSharedSerialUsed(req, res) {
     const used = await callSharedRead(contractAddress, "isPaymentSerialNoUsed", [serialNo]);
     return ok(res, { serialNo, used: Boolean(used) });
   } catch (error) {
-    return fail(res, 5001, error.message);
+    return fail(res, 5001, error.message, {}, 500);
   }
 }
 
-// 步骤1：接收并校验函数输入参数。
-// 步骤2：执行核心逻辑并返回处理结果。
 export async function getTxInfo(req, res) {
   try {
     const data = await getTransactionInfo(req.params.txHash);
     return ok(res, data);
   } catch (error) {
-    return fail(res, 5001, error.message);
+    return fail(res, 5001, error.message, {}, 500);
   }
 }
+
