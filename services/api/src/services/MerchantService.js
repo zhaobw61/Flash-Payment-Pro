@@ -1,5 +1,6 @@
 import { MerchantModel } from "../models/index.js";
 import { newId } from "../utils/id.js";
+import { env } from "../config/env.js";
 
 /**
  * 按钱包查找商户，不存在则自动创建。
@@ -21,6 +22,9 @@ export async function findOrCreateByWallet(walletAddress, chain) {
         walletKey,
         tier: "normal",
         status: "active",
+        projectLimit: Math.max(1, Number(env.merchantDefaultProjectLimit || 2)),
+        projectCreateRateWindowStartedAt: 0,
+        projectCreateRateCount: 0,
         createdAt: now,
       },
       $set: {

@@ -1,4 +1,4 @@
-import { ProjectModel } from "../models/index.js";
+import { MerchantModel, ProjectModel } from "../models/index.js";
 import { newId } from "../utils/id.js";
 import { env } from "../config/env.js";
 
@@ -12,6 +12,83 @@ const PROJECT_UPDATE_FIELDS = [
   "recipientAddress",
   "contractAddress",
 ];
+const PROJECT_CREATE_RATE_LIMIT_CODE = 2010;
+const PROJECT_QUOTA_EXCEEDED_CODE = 2008;
+
+function createServiceError(message, code, statusCode = 400) {
+  const err = new Error(message);
+  err.code = code;
+  err.statusCode = statusCode;
+  return err;
+}
+
+function resolveMerchantProjectLimit(merchant = {}) {
+  const configured = Number(merchant.projectLimit);
+  if (Number.isFinite(configured) && configured > 0) return Math.floor(configured);
+  return Math.max(1, Number(env.merchantDefaultProjectLimit || 2));
+}
+
+async function checkProjectCreateRateLimit(merchantId) {
+  const windowSec = Math.max(1, Number(env.merchantProjectCreateRateWindowSec || 60));
+  const maxInWindow = Math.max(1, Number(env.merchantProjectCreateRateMax || 5));
+  const windowMs = windowSec * 1000;
+  const nowMs = Date.now();
+  const nowIso = new Date(nowMs).toISOString();
+
+  const merchant = await MerchantModel.findOneAndUpdate(
+    { merchantId },
+    [
+      {
+        $set: {
+          __elapsedMs: {
+            $subtract: [nowMs, { $ifNull: ["$projectCreateRateWindowStartedAt", 0] }],
+          },
+        },
+      },
+      {
+        $set: {
+          projectCreateRateWindowStartedAt: {
+            $cond: [
+              { $gte: ["$__elapsedMs", windowMs] },
+              nowMs,
+              { $ifNull: ["$projectCreateRateWindowStartedAt", nowMs] },
+            ],
+          },
+          projectCreateRateCount: {
+            $cond: [
+              { $gte: ["$__elapsedMs", windowMs] },
+              1,
+              { $add: [{ $ifNull: ["$projectCreateRateCount", 0] }, 1] },
+            ],
+          },
+          updatedAt: nowIso,
+        },
+      },
+      { $unset: "__elapsedMs" },
+    ],
+    { new: true, lean: true },
+  ).exec();
+
+  if (!merchant) return;
+  if (Number(merchant.projectCreateRateCount || 0) > maxInWindow) {
+    throw createServiceError(
+      `create project rate limited: max ${maxInWindow} requests in ${windowSec}s`,
+      PROJECT_CREATE_RATE_LIMIT_CODE,
+      429,
+    );
+  }
+}
+
+async function checkProjectQuota(merchant) {
+  const limit = resolveMerchantProjectLimit(merchant);
+  const current = await ProjectModel.countDocuments({
+    merchantId: merchant.merchantId,
+    status: { $ne: "disabled" },
+  }).exec();
+  if (current >= limit) {
+    throw createServiceError(`project quota exceeded: limit=${limit}`, PROJECT_QUOTA_EXCEEDED_CODE, 400);
+  }
+}
 
 /**
  * 当前服务端仅支持 shared 项目模式。
@@ -41,6 +118,9 @@ function pickProjectUpdates(payload = {}) {
  * @returns {Promise<object>}
  */
 export async function createProject(payload, merchant) {
+  await checkProjectCreateRateLimit(merchant.merchantId);
+  await checkProjectQuota(merchant);
+
   const projectId = payload.projectId || newId("proj");
   const now = new Date().toISOString();
   const project = {

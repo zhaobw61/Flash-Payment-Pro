@@ -31,7 +31,17 @@ export async function postProject(req, res) {
     return fail(res, 2002, "only shared mode is supported");
   }
 
-  return ok(res, await createProject(payload, merchant));
+  try {
+    return ok(res, await createProject(payload, merchant));
+  } catch (error) {
+    if (Number(error?.code) === 2008) {
+      return fail(res, 2008, "project quota exceeded for current merchant");
+    }
+    if (Number(error?.code) === 2010) {
+      return fail(res, 2010, "create project requests are too frequent, please retry later");
+    }
+    throw error;
+  }
 }
 
 export async function getProjectList(req, res) {

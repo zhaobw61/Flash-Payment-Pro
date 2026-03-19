@@ -51,4 +51,11 @@ export const env = {
   tronScannerLockFile: process.env.TRON_SCANNER_LOCK_FILE || "",
   // 扫描锁过期时间（毫秒）
   tronScannerLockStaleMs: Number(process.env.TRON_SCANNER_LOCK_STALE_MS || 15000),
+
+  // 商户默认可创建项目上限（可在 merchants 表按商户覆盖）
+  merchantDefaultProjectLimit: Number(process.env.MERCHANT_DEFAULT_PROJECT_LIMIT || 2),
+  // 创建项目频控窗口（秒）
+  merchantProjectCreateRateWindowSec: Number(process.env.MERCHANT_PROJECT_CREATE_RATE_WINDOW_SEC || 60),
+  // 频控窗口内最多允许创建次数（按 merchantId）
+  merchantProjectCreateRateMax: Number(process.env.MERCHANT_PROJECT_CREATE_RATE_MAX || 5),
 };

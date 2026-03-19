@@ -16,6 +16,12 @@ const merchantSchema = new Schema(
     tier: { type: String, required: true },
     /** 商户状态（active/disabled）。 */
     status: { type: String, required: true },
+    /** 商户可创建项目上限（按商户单独配置）。 */
+    projectLimit: { type: Number, required: true, default: 2 },
+    /** 项目创建频控窗口起始毫秒时间戳。 */
+    projectCreateRateWindowStartedAt: { type: Number, default: 0 },
+    /** 当前频控窗口内项目创建次数。 */
+    projectCreateRateCount: { type: Number, default: 0 },
     /** 记录创建时间（ISO 字符串）。 */
     createdAt: { type: String, required: true },
     /** 最近更新时间（ISO 字符串）。 */
@@ -24,6 +30,7 @@ const merchantSchema = new Schema(
   BASE_SCHEMA_OPTIONS,
 );
 merchantSchema.index({ walletKey: 1 }, { unique: true });
+merchantSchema.index({ merchantId: 1 }, { unique: true });
 
 // 字段定义：登录挑战文档结构。
 const challengeSchema = new Schema(
