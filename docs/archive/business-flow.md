@@ -1,7 +1,7 @@
 # 核心业务流程
 
 > 当前执行口径：仅 `shared` 公共合约流程生效；文中涉及独立部署合约的段落均为冻结参考。
-> 若与执行清单冲突，以 `docs/12-shared-v1-execution.md` 为准。
+> 若与执行清单冲突，以 `docs/step2-3/shared-v1-execution.md` 为准。
 
 ## 1. 总体链路
 

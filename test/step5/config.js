@@ -1,0 +1,15 @@
+module.exports = {
+  baseUrl: "http://127.0.0.1:3000",
+  merchantWallet: "T填写你的商户钱包地址",
+  chain: "tron",
+  projectId: "",
+  projectNamePrefix: "Step5-E2E",
+  webhookSecret: "step5-secret-001",
+  webhookUrl: "http://127.0.0.1:8788/hook",
+  receiverPort: 8788,
+  receiverPath: "/hook",
+  orderAmount: "0.01",
+  orderToken: "TRX",
+  pollIntervalMs: 3000,
+  maxPollCount: 20,
+};

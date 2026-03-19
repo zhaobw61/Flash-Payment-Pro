@@ -1,6 +1,6 @@
 # SharedPayment.sol 方法讲解（含参数/返回/示例）
 
-对应合约文件：[SharedPayment.sol](D:/suda/Flash-Payment/contracts/tron/contracts/SharedPayment.sol)  
+对应合约文件：`contracts/tron/contracts/SharedPayment.sol`  
 适用网络：`Tron Nile`
 
 ## 1. 基础约定

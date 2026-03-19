@@ -2,10 +2,10 @@
 
 ## 执行切换说明（当前生效）
 
-- 自即日起，开发执行口径切换为 `docs/12-shared-v1-execution.md`。
+- 自即日起，开发执行口径切换为 `docs/step2-3/shared-v1-execution.md`。
 - 本文档保留为历史全量路线图（含已冻结范围），用于后续阶段参考。
-- 若与 `docs/12-shared-v1-execution.md` 冲突，以 `docs/12-shared-v1-execution.md` 为准。
-- 文档导航见 `docs/00-docs-index.md`。
+- 若与 `docs/step2-3/shared-v1-execution.md` 冲突，以 `docs/step2-3/shared-v1-execution.md` 为准。
+- 文档导航见 `docs/index.md`。
 
 ## 1. 规划原则
 

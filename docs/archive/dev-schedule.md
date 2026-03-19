@@ -3,9 +3,9 @@
 ## 执行切换说明（当前生效）
 
 - 本文档为历史全量排期（8 周全范围）。
-- 当前实际开发按 `docs/12-shared-v1-execution.md` 执行（Shared + TRX + Tron Nile 最小闭环）。
+- 当前实际开发按 `docs/step2-3/shared-v1-execution.md` 执行（Shared + TRX + Tron Nile 最小闭环）。
 - 独立部署合约、后台复杂运营、多链扩展暂不进入当前迭代。
-- 文档导航见 `docs/00-docs-index.md`。
+- 文档导航见 `docs/index.md`。
 
 ## 1. 目标与周期
 

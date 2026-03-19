@@ -64,14 +64,34 @@ export async function sendSharedPay({
     serialNo: normalized.request.serialNo,
     deadline: normalized.request.deadline,
   };
+  const requestArray = [
+    request.projectId,
+    request.recipient,
+    request.token,
+    String(request.amount),
+    request.serialNo,
+    request.deadline,
+  ];
+  const sendOptions = {
+    callValue: Number(callValue || amount || 0),
+    feeLimit: Number(feeLimit || 100_000_000),
+    shouldPollResponse: false,
+  };
 
-  const txid = await contract
-    .pay(request, signature)
-    .send({
-      callValue: Number(callValue || amount || 0),
-      feeLimit: Number(feeLimit || 100_000_000),
-      shouldPollResponse: false,
-    });
+  let txid = "";
+  if (typeof contract.pay === "function") {
+    try {
+      txid = await contract.pay(request, signature).send(sendOptions);
+    } catch {
+      txid = await contract.pay(requestArray, signature).send(sendOptions);
+    }
+  } else {
+    const payBySignature = contract["pay((string,address,address,uint256,string,uint256),bytes)"];
+    if (typeof payBySignature !== "function") {
+      throw new Error("shared pay method not found in contract instance");
+    }
+    txid = await payBySignature(requestArray, signature).send(sendOptions);
+  }
 
   return { txid };
 }

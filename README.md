@@ -33,21 +33,25 @@ npm run demo:api
 
 ## 当前实现阶段
 
-- 当前执行版：`docs/12-shared-v1-execution.md`
+- 当前执行版：`docs/step2-3/shared-v1-execution.md`
 - 执行策略：先跑通 `Tron Nile + TRX + shared` 最小闭环，再扩展到 dedicated / 多链 / 复杂运营能力
-- 历史全量排期：`docs/10-roadmap.md`、`docs/11-dev-schedule.md`（保留参考）
+- 历史全量排期：`docs/archive/roadmap.md`、`docs/archive/dev-schedule.md`（保留参考）
 
 ## 文档导航
 
-- `docs/01-product-overview.md`：产品概览与商业模式
-- `docs/02-business-flow.md`：核心业务流程
-- `docs/03-system-architecture.md`：系统架构与目录规划
-- `docs/04-contract-design.md`：Tron / BSC 合约设计
-- `docs/05-backend-design.md`：后端服务设计
-- `docs/06-api-spec.md`：开放 API 规范
-- `docs/07-webhook-spec.md`：Webhook 规范
-- `docs/08-frontend-planning.md`：官网、商户端、后台规划
-- `docs/09-admin-operations.md`：后台运营与运维管理
-- `docs/10-roadmap.md`：项目排期与里程碑
-- `docs/11-dev-schedule.md`：细化到接口、函数、页面操作项的开发周期表
-- `docs/12-shared-v1-execution.md`：当前生效的 shared-v1 分步执行清单
+- `docs/common/product-overview.md`：产品概览与商业模式
+- `docs/common/system-architecture.md`：系统架构与目录规划
+- `docs/step1/contract-design.md`：SharedPayment 合约设计
+- `docs/step1/sharedpayment-method-guide.md`：合约方法参数与示例
+- `docs/step2-3/api-spec.md`：开放 API 规范
+- `docs/step2-3/shared-v1-execution.md`：当前生效的 shared-v1 分步执行清单
+- `docs/step2-3/acceptance-manual.md`：基础验收流程
+- `docs/step2-3/step2-step3-acceptance.md`：Step2/Step3 验收细节
+- `docs/step4/webhook-spec.md`：Webhook 规范
+- `docs/step4/step4-webhook-acceptance.md`：Step4 Webhook 验收
+- `docs/archive/business-flow.md`：核心业务流程（归档）
+- `docs/archive/backend-design.md`：后端服务设计（归档）
+- `docs/archive/frontend-planning.md`：官网、商户端、后台规划（归档）
+- `docs/archive/admin-operations.md`：后台运营与运维管理（归档）
+- `docs/archive/roadmap.md`：项目排期与里程碑（归档）
+- `docs/archive/dev-schedule.md`：开发周期表（归档）

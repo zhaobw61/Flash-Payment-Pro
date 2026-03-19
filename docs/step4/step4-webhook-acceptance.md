@@ -121,7 +121,7 @@ console.log(saveWebhookData);
 ## 5. 触发一笔已确认支付
 
 按 Step2/Step3 再创建一笔新订单并完成链上支付，等订单到 `confirmed`。  
-（这里不重复写完整下单/支付参数，直接复用 `docs/14-step2-step3-流程验收手册.md`）
+（这里不重复写完整下单/支付参数，直接复用 `docs/step2-3/step2-step3-acceptance.md`）
 
 通过标准：
 1. 本地回调服务收到 `payment.confirmed`。
@@ -268,4 +268,3 @@ console.log(wrongMerchantRetryData);
 7. 验签结果：
 8. 权限校验结果：
 9. 结论：通过/不通过
-

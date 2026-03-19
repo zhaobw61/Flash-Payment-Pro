@@ -245,9 +245,10 @@ x-merchant-chain
 - `x-flash-payment-signature`：签名（HMAC-SHA256，对 `${timestamp}.${body}` 计算）。
 - `x-flash-payment-timestamp`：毫秒时间戳（配合 `signature` 防重放）。
 
-## 11. 提款相关接口（本轮新增目标）
+## 11. 提款相关接口（当前状态说明）
 
-> 说明：以下接口为“本轮代码改造目标”，用于匹配最新合约托管模型。
+> 说明：当前资金与提款主链路已通过 `SharedPayment` 合约与 `test/step6` 下的 `TronWeb` 脚本完成验收。
+> 以下后端接口仍属于预留接口说明，尚未作为当前最终验收主入口。
 
 ### 11.1 查询商户合约余额
 - `GET /api/tron/contracts/shared/merchant-balance?contractAddress=...&merchant=...&token=...`

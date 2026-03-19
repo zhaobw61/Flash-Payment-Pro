@@ -104,5 +104,5 @@
 
 ## 8. 配套文档
 
-- 方法参数/返回/示例：`docs/15-sharedpayment-method-guide.md`
-- 当前执行清单：`docs/12-shared-v1-execution.md`
+- 方法参数/返回/示例：`docs/step1/sharedpayment-method-guide.md`
+- 当前执行清单：`docs/step2-3/shared-v1-execution.md`
