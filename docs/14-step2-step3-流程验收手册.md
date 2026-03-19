@@ -1,5 +1,15 @@
 # Step 2 + Step 3 流程验收手册（Shared V1）
 
+## 0. 术语说明（本手册统一）
+
+- `order`：按单支付模式，`POST /api/orders` 创建订单并返回一次性 `paymentUrl`。
+- `fixed`：固定收款模式，商户维护长期 `checkoutUrl`，买家每次支付自动创建新订单。
+- 监听器（Listener）：`/api/tron/listener/start|stop|status` 控制与状态接口。
+- 扫块器（Scanner）：实际处理区块范围、写入支付记录与订单确认的后台进程。
+- 扫块批次（ScannerBatch）：`/api/tron/listener/batches` 返回的区间扫描记录。
+- `Webhook` 与“回调”：同一概念。
+- TRX 原生币：`token` 传空字符串（`""`）。
+
 适用范围：
 - 网络：`Tron Nile`
 - 模式：`shared`
@@ -48,15 +58,21 @@ npm run dev:scanner
 
 ## 3. 通用变量（先替换再执行）
 
-```bash
-BASE=http://localhost:3000
-WALLET=T你的商户钱包地址
-CHAIN=tron
+```js
+const BASE = "http://localhost:3000";
+const WALLET = "T你的商户钱包地址";
+const CHAIN = "tron";
+
+const merchantHeaders = {
+  "Content-Type": "application/json",
+  "x-merchant-wallet": WALLET,
+  "x-merchant-chain": CHAIN
+};
 ```
 
 以下接口都需要商户请求头：
-- `x-merchant-wallet: $WALLET`
-- `x-merchant-chain: $CHAIN`
+- `x-merchant-wallet`
+- `x-merchant-chain`
 
 ---
 
@@ -64,12 +80,19 @@ CHAIN=tron
 
 ### 4.1 创建项目
 
-```bash
-curl -s -X POST "$BASE/api/projects" \
-  -H "Content-Type: application/json" \
-  -H "x-merchant-wallet: $WALLET" \
-  -H "x-merchant-chain: $CHAIN" \
-  -d '{"name":"step2-check","mode":"shared","chain":"tron","network":"nile"}'
+```js
+const createProjectRes = await fetch(`${BASE}/api/projects`, {
+  method: "POST",
+  headers: merchantHeaders,
+  body: JSON.stringify({
+    name: "step2-check",
+    mode: "shared",
+    chain: "tron",
+    network: "nile"
+  })
+});
+const createProjectData = await createProjectRes.json();
+console.log(createProjectData);
 ```
 
 检查返回：
@@ -81,19 +104,20 @@ curl -s -X POST "$BASE/api/projects" \
 
 ### 4.2 创建订单并检查签名参数
 
-```bash
-MERCHANT_ORDER_NO=step2-001
-
-curl -s -X POST "$BASE/api/orders" \
-  -H "Content-Type: application/json" \
-  -H "x-merchant-wallet: $WALLET" \
-  -H "x-merchant-chain: $CHAIN" \
-  -d "{
-    \"projectId\":\"$PROJECT_ID\",
-    \"merchantOrderNo\":\"$MERCHANT_ORDER_NO\",
-    \"amount\":\"0.1\",
-    \"token\":\"\"
-  }"
+```js
+const MERCHANT_ORDER_NO = "step2-001";
+const createOrderRes = await fetch(`${BASE}/api/orders`, {
+  method: "POST",
+  headers: merchantHeaders,
+  body: JSON.stringify({
+    projectId: PROJECT_ID,
+    merchantOrderNo: MERCHANT_ORDER_NO,
+    amount: "0.1",
+    token: ""
+  })
+});
+const createOrderData = await createOrderRes.json();
+console.log(createOrderData);
 ```
 
 检查返回：
@@ -110,20 +134,24 @@ curl -s -X POST "$BASE/api/orders" \
 
 ### 4.3 用后端参数直接上链支付
 
-```bash
-curl -s -X POST "$BASE/api/tron/contracts/shared/pay" \
-  -H "Content-Type: application/json" \
-  -d "{
-    \"contractAddress\":\"共享合约地址\",
-    \"projectId\":\"$PROJECT_ID\",
-    \"recipient\":\"收款地址\",
-    \"token\":\"\",
-    \"amount\":\"支付最小单位金额\",
-    \"serialNo\":\"$MERCHANT_ORDER_NO\",
-    \"deadline\":到期时间戳,
-    \"signature\":\"签名字符串\",
-    \"callValue\":\"支付最小单位金额\"
-  }"
+```js
+const payRes = await fetch(`${BASE}/api/tron/contracts/shared/pay`, {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({
+    contractAddress: "共享合约地址",
+    projectId: PROJECT_ID,
+    recipient: "收款地址",
+    token: "",
+    amount: "支付最小单位金额",
+    serialNo: MERCHANT_ORDER_NO,
+    deadline: 1774000000,
+    signature: "签名字符串",
+    callValue: "支付最小单位金额"
+  })
+});
+const payData = await payRes.json();
+console.log(payData);
 ```
 
 检查返回：
@@ -132,8 +160,12 @@ curl -s -X POST "$BASE/api/tron/contracts/shared/pay" \
 
 ### 4.4 校验 serialNo 已使用
 
-```bash
-curl -s "$BASE/api/tron/contracts/shared/serial-used?contractAddress=共享合约地址&serialNo=$MERCHANT_ORDER_NO"
+```js
+const serialUsedRes = await fetch(
+  `${BASE}/api/tron/contracts/shared/serial-used?contractAddress=共享合约地址&serialNo=${MERCHANT_ORDER_NO}`
+);
+const serialUsedData = await serialUsedRes.json();
+console.log(serialUsedData);
 ```
 
 检查返回：`data.used=true`
@@ -150,8 +182,10 @@ curl -s "$BASE/api/tron/contracts/shared/serial-used?contractAddress=共享合�
 
 ### 5.1 监听器状态检查
 
-```bash
-curl -s "$BASE/api/tron/listener/status"
+```js
+const statusRes = await fetch(`${BASE}/api/tron/listener/status`);
+const statusData = await statusRes.json();
+console.log(statusData);
 ```
 
 检查返回：
@@ -163,10 +197,15 @@ curl -s "$BASE/api/tron/listener/status"
 
 重复 Step 2 再创建一笔新订单并支付，随后查询：
 
-```bash
-curl -s "$BASE/api/orders/$ORDER_ID/status" \
-  -H "x-merchant-wallet: $WALLET" \
-  -H "x-merchant-chain: $CHAIN"
+```js
+const orderStatusRes = await fetch(`${BASE}/api/orders/${ORDER_ID}/status`, {
+  headers: {
+    "x-merchant-wallet": WALLET,
+    "x-merchant-chain": CHAIN
+  }
+});
+const orderStatusData = await orderStatusRes.json();
+console.log(orderStatusData);
 ```
 
 检查返回：
@@ -180,10 +219,15 @@ curl -s "$BASE/api/orders/$ORDER_ID/status" \
 1. 重启扫块进程一次；
 2. 再次查询支付列表：
 
-```bash
-curl -s "$BASE/api/payments?projectId=$PROJECT_ID" \
-  -H "x-merchant-wallet: $WALLET" \
-  -H "x-merchant-chain: $CHAIN"
+```js
+const paymentListRes = await fetch(`${BASE}/api/payments?projectId=${PROJECT_ID}`, {
+  headers: {
+    "x-merchant-wallet": WALLET,
+    "x-merchant-chain": CHAIN
+  }
+});
+const paymentListData = await paymentListRes.json();
+console.log(paymentListData);
 ```
 
 检查点：
@@ -203,7 +247,24 @@ curl -s "$BASE/api/payments?projectId=$PROJECT_ID" \
 2. 订单最终变更为 `confirmed`。
 3. `latestError` 为空或可恢复。
 
-### 5.5 多进程锁校验（PM2 场景）
+### 5.5 扫块批次审计校验（新增，必须执行）
+
+```js
+const batchesRes = await fetch(
+  `${BASE}/api/tron/listener/batches?contractAddress=共享合约地址&limit=50`
+);
+const batchesData = await batchesRes.json();
+console.log(batchesData);
+```
+
+检查点（必须满足）：
+1. 返回中同时存在 `recordType=batch` 与 `recordType=lifecycle` 的记录。
+2. `lifecycle` 记录中可看到 `lifecycleAction=start/stop`（至少有 `start`）。
+3. `batch` 记录的区块范围连续推进：后一条 `fromBlock` 不应小于前一条的 `toBlock + 1`（允许少量重扫，但不允许长期跳空）。
+4. `batch` 记录包含业务字段：`businessMatched/paymentsInserted/ordersConfirmed/idempotentSkipped/hasBusinessData`。
+5. 存在支付时，至少一条 `batch` 记录应出现 `hasBusinessData=true`，且 `serialNos/txHashes` 有审计样本。
+
+### 5.6 多进程锁校验（PM2 场景）
 
 1. 启动多个 scanner 实例（或 PM2 cluster）。
 2. 观察状态/日志：
@@ -223,7 +284,8 @@ curl -s "$BASE/api/payments?projectId=$PROJECT_ID" \
 1. `orders` 中目标订单 `status=confirmed`
 2. `payments` 中事件幂等键唯一（同交易仅一条）
 3. `scanner_cursors` 有对应 `key` 且区块高度推进
-4. `scanner_locks` 锁记录符合预期（过期会自动清理）
+4. `scanner_batches` 可看到每轮扫块记录（含 lifecycle 与 batch）
+5. `scanner_locks` 锁记录符合预期（过期会自动清理）
 
 ---
 

@@ -4,7 +4,7 @@ import { CredentialModel, ProjectModel } from "./projectModels.js";
 import { TokenOptionModel } from "./tokenModels.js";
 import { OrderModel, PaymentLinkModel, PaymentModel } from "./paymentModels.js";
 import { WebhookDeliveryModel, WebhookModel } from "./webhookModels.js";
-import { ScannerCursorModel, ScannerLockModel } from "./scannerModels.js";
+import { ScannerBatchModel, ScannerCursorModel, ScannerLockModel } from "./scannerModels.js";
 
 export { COLLECTIONS };
 export { MerchantModel, ChallengeModel };
@@ -12,4 +12,4 @@ export { ProjectModel, CredentialModel };
 export { TokenOptionModel };
 export { OrderModel, PaymentLinkModel, PaymentModel };
 export { WebhookModel, WebhookDeliveryModel };
-export { ScannerCursorModel, ScannerLockModel };
+export { ScannerCursorModel, ScannerLockModel, ScannerBatchModel };

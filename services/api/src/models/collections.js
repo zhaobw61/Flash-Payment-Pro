@@ -12,7 +12,8 @@
  *   webhooks: string,
  *   webhookDeliveries: string,
  *   scannerCursors: string,
- *   scannerLocks: string
+ *   scannerLocks: string,
+ *   scannerBatches: string
  * }}
  */
 export const COLLECTIONS = {
@@ -28,4 +29,5 @@ export const COLLECTIONS = {
   webhookDeliveries: "webhook_deliveries",
   scannerCursors: "scanner_cursors",
   scannerLocks: "scanner_locks",
+  scannerBatches: "scanner_batches",
 };

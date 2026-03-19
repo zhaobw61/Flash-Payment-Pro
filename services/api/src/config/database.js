@@ -7,6 +7,7 @@ import {
   PaymentLinkModel,
   PaymentModel,
   ProjectModel,
+  ScannerBatchModel,
   ScannerCursorModel,
   ScannerLockModel,
   TokenOptionModel,
@@ -52,6 +53,7 @@ async function ensureIndexes() {
     WebhookDeliveryModel.createIndexes(),
     ScannerCursorModel.createIndexes(),
     ScannerLockModel.createIndexes(),
+    ScannerBatchModel.createIndexes(),
   ]);
 }
 

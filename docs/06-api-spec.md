@@ -10,6 +10,15 @@
 - 资金托管 + 商户手动提款
 - 两种收款模式：`order`（按单支付）与 `fixed`（固定收款）
 
+### 1.1 术语口径（与产品概览一致）
+
+- `shared`：共享合约模式。
+- `order`：按单支付，一次下单对应一次性 `paymentUrl`。
+- `fixed`：固定收款，长期入口为 `checkoutUrl`，每次支付由后端新建订单并返回新的 `paymentUrl`。
+- 监听器（Listener）与扫块器（Scanner）：监听器负责控制与状态，扫块器负责区块扫描与事件入账。
+- `Webhook` 与“回调”：同一概念。
+- TRX 原生币：`token=""` 表示原生 TRX。
+
 手续费规则（默认）：
 
 - 支付手续费：`15 bps`（千五）
@@ -171,51 +180,67 @@ x-merchant-chain
 
 ## 8. 监听器接口
 
-### 7.1 启动监听
+### 8.1 启动监听
 - `POST /api/tron/listener/start`
 
-### 7.2 停止监听
+### 8.2 停止监听
 - `POST /api/tron/listener/stop`
 
-### 7.3 查询监听状态
+### 8.3 查询监听状态
 - `GET /api/tron/listener/status`
 
-### 7.4 读取 Tron 配置
+### 8.4 查询扫块批次审计记录
+- `GET /api/tron/listener/batches?contractAddress=...&limit=100`
+
+返回重点字段（每条批次记录）：
+
+- `recordType`：`batch` 或 `lifecycle`
+- `lifecycleAction`：`start/stop`（仅 lifecycle 记录）
+- `fromBlock/toBlock/latestConfirmedBlock`
+- `status`：`success/failed/info`
+- `eventsFetched/eventsParsed/businessMatched`
+- `paymentsInserted/ordersConfirmed/idempotentSkipped`
+- `hasBusinessData`
+- `serialNos/txHashes`（审计样本）
+- `startedAt/endedAt/durationMs`
+- `errorMessage`
+
+### 8.5 读取 Tron 配置
 - `GET /api/tron/config`
 
 ## 9. 支付记录接口
 
-### 8.1 查询支付记录列表
+### 9.1 查询支付记录列表
 - `GET /api/payments`
 
-### 8.2 查询支付记录详情
+### 9.2 查询支付记录详情
 - `GET /api/payments/:paymentId`
 
 ## 10. Webhook 接口
 
-### 9.1 创建配置
+### 10.1 创建配置
 - `POST /api/projects/:projectId/webhook`
 
-### 9.2 更新配置
+### 10.2 更新配置
 - `PATCH /api/projects/:projectId/webhook`
 
-### 9.3 查询配置
+### 10.3 查询配置
 - `GET /api/projects/:projectId/webhook`
 
-### 9.4 查询投递记录
+### 10.4 查询投递记录
 - `GET /api/projects/:projectId/webhook/deliveries`
 
-### 9.5 重试投递
+### 10.5 重试投递
 - `POST /api/projects/:projectId/webhook/deliveries/:deliveryId/retry`
 
 ## 11. 提款相关接口（本轮新增目标）
 
 > 说明：以下接口为“本轮代码改造目标”，用于匹配最新合约托管模型。
 
-### 10.1 查询商户合约余额
+### 11.1 查询商户合约余额
 - `GET /api/tron/contracts/shared/merchant-balance?contractAddress=...&merchant=...&token=...`
 
-### 10.2 商户提款（后端代发）
+### 11.2 商户提款（后端代发）
 - `POST /api/tron/contracts/shared/withdraw`
 
 请求示例：
@@ -228,10 +253,10 @@ x-merchant-chain
 }
 ```
 
-### 10.3 查询 owner 手续费余额
+### 11.3 查询 owner 手续费余额
 - `GET /api/tron/contracts/shared/owner-fee-balance?contractAddress=...&token=...`
 
-### 10.4 owner 提款手续费余额
+### 11.4 owner 提款手续费余额
 - `POST /api/tron/contracts/shared/owner-withdraw-fees`
 
 ## 12. 支付页参数规范

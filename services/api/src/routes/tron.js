@@ -1,6 +1,7 @@
 import { Router } from "express";
 import {
   getListener,
+  getListenerBatches,
   getSharedSerialUsed,
   getTronConfig,
   getTxInfo,
@@ -25,6 +26,9 @@ router.post("/api/tron/listener/stop", asyncHandler(postStopListener));
 // 接口用途：查询 Tron 监听器运行状态。
 // 传参说明：无。
 router.get("/api/tron/listener/status", asyncHandler(getListener));
+// 接口用途：查询扫块批次审计记录。
+// 传参说明：query: contractAddress(可选)、limit(可选，默认100，最大500)。
+router.get("/api/tron/listener/batches", asyncHandler(getListenerBatches));
 
 // 接口用途：调用共享合约 pay 方法发起链上支付。
 // 传参说明：请求体：contractAddress/projectId/recipient/token/amount/serialNo/deadline/signature(必填)、callValue/feeLimit(可选)。

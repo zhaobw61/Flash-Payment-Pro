@@ -5,7 +5,7 @@ import {
   getTransactionInfo,
   sendSharedPay,
 } from "../services/TronContractService.js";
-import { getListenerStatus, startListener, stopListener } from "../services/TronListenerService.js";
+import { getListenerStatus, listScannerBatches, startListener, stopListener } from "../services/TronListenerService.js";
 
 export function getTronConfig(req, res) {
   return ok(res, {
@@ -38,6 +38,18 @@ export async function postStopListener(req, res) {
 
 export function getListener(req, res) {
   return ok(res, getListenerStatus());
+}
+
+export async function getListenerBatches(req, res) {
+  try {
+    const items = await listScannerBatches({
+      contractAddress: req.query.contractAddress,
+      limit: req.query.limit,
+    });
+    return ok(res, { items });
+  } catch (error) {
+    return fail(res, 5001, error.message, {}, 500);
+  }
 }
 
 export async function postSharedPay(req, res) {

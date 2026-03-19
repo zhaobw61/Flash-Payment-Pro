@@ -1,5 +1,18 @@
 # 产品概览（Shared V1 当前执行版）
 
+## 0. 术语与命名（统一口径）
+
+- `shared`：共享合约模式（当前唯一启用模式）。
+- `order`：按单支付模式，每次下单生成一次性 `paymentUrl`。
+- `fixed`：固定收款模式，长期入口为 `checkoutUrl`，每次支付生成新订单与一次性 `paymentUrl`。
+- 监听器（Listener）：对外暴露 `start/stop/status` 的监听控制能力。
+- 扫块器（Scanner）：执行区块扫描与事件处理的后台进程（可独立部署）。
+- 扫块批次（ScannerBatch）：`scanner_batches` 中 `recordType=batch` 的区块扫描记录。
+- 生命周期记录（Lifecycle）：`scanner_batches` 中 `recordType=lifecycle` 的启动/停止记录。
+- 支付记录（PaymentRecord）：链上事件入库后的业务支付明细，幂等键为 `txHash + eventIndex`。
+- `Webhook`：商户回调通知；文档中的“回调”与 `Webhook` 为同一概念。
+- TRX 原生币约定：`token` 传空字符串（`""`）表示原生 TRX。
+
 ## 1. 产品目标
 
 Flash Payment 是一个面向商户的链上支付基础设施，当前阶段目标是跑通一条最小可交付主链路：
@@ -167,12 +180,14 @@ owner 调用 `ownerWithdrawTRXFees(amount, to)` 或 `ownerWithdrawTokenFees(toke
 - Webhook 真实 HTTP 投递
 - 支付链接与支付二维码页面
 - 固定金额收款码（买家每次打开自动创建新订单）
+- 扫块批次审计能力（可追踪“扫了哪些区块、是否命中业务、是否连续”）
 
 操作细节：
 
 1. 范围内需求必须可在测试网闭环复现并有日志证据。
 2. 所有新增功能优先落到 `shared` 主链路，不做并行新模式。
 3. 发布前至少完成一次端到端验收记录。
+4. 扫块能力必须同时满足“游标推进 + 批次审计可查 + 业务字段可对照”。
 
 ## 6. 当前不做（冻结）
 
@@ -240,29 +255,41 @@ owner 调用 `ownerWithdrawTRXFees(amount, to)` 或 `ownerWithdrawTokenFees(toke
 
 ## 9. 最小业务单元
 
-### 8.1 商户（Merchant）
+### 9.1 商户（Merchant）
 
 以钱包地址为主身份，对应权限与项目集合。
 
 操作细节：商户身份由请求头或登录态注入，接口层必须做商户隔离校验。
 
-### 8.2 项目（Project）
+### 9.2 项目（Project）
 
 业务隔离单元，绑定合约地址、回调配置、订单与支付记录。
 
 操作细节：项目创建后应立即完成凭证、Webhook、合约地址三项初始化。
 
-### 8.3 订单（Order）
+### 9.3 订单（Order）
 
 一次支付意图，状态从 `pending` 到 `confirmed`。
 
 操作细节：订单创建时必须保证 `projectId + merchantOrderNo` 唯一。
 
-### 8.4 支付记录（PaymentRecord）
+### 9.4 支付记录（PaymentRecord）
 
 链上交易与平台订单桥接对象，记录 `txHash / amount / fee / blockNumber / rawEvent`。
 
 操作细节：支付记录按 `txHash + eventIndex` 幂等写入，避免重复入账。
+
+### 9.5 扫块批次（ScannerBatch）
+
+用于审计监听器每轮扫块与启停行为，确保“完整扫过、可回溯、可核账”。
+
+操作细节：
+
+1. 每轮扫块写入一条 `recordType=batch` 记录，至少包含 `fromBlock/toBlock/status/startedAt/endedAt`。
+2. 监听器启动/停止写入 `recordType=lifecycle`，`lifecycleAction=start/stop`。
+3. 每轮同时记录业务关联统计：`businessMatched/paymentsInserted/ordersConfirmed/idempotentSkipped/hasBusinessData`。
+4. 保留 `serialNos/txHashes` 样本，便于按订单号或交易哈希回查扫块批次。
+5. 服务重启后通过游标续扫，历史批次记录不覆盖，连续追加。
 
 ## 10. 当前成功标准
 
@@ -276,11 +303,13 @@ Shared V1 视为可交付，需同时满足：
 6. 商户可手动提款成功
 7. owner 可提取手续费余额
 8. 固定收款二维码可重复收款（连续两笔成功，且 `serialNo` 不同）
+9. 扫块审计可验证连续性：可查到区块范围、启停记录、业务命中统计
 
 操作细节：
 
 1. 每条标准都要有可复现命令与输出截图（或日志）。
 2. 验收报告必须记录交易哈希、订单号、回调结果。
+3. 验收报告必须附 `listener/batches` 输出，证明扫块完整性与业务关联。
 
 ## 11. 当前项目情况总结（2026-03）
 
@@ -291,6 +320,7 @@ Shared V1 视为可交付，需同时满足：
 3. 固定收款码支持长期复用，买家每次进入会自动创建新订单。
 4. 支付页支持钱包发起支付、状态轮询、固定模式下一键继续下一笔。
 5. 代币配置已落库，系统可下发代币选项，TRX 默认启用。
+6. 扫块批次审计已接入：支持查询每轮扫块范围、生命周期、业务命中与样本。
 
 进行中：
 
@@ -302,3 +332,4 @@ Shared V1 视为可交付，需同时满足：
 1. 完成固定收款连续支付的完整验收记录（至少两笔连续成功）。
 2. 增加“测试数据一键清理脚本”，方便开发环境重置。
 3. 补充 `mainnet` 配置集与发布前核对清单。
+4. 在运维看板增加扫块完整性指标（批次数、命中率、失败批次、最近连续区块范围）。

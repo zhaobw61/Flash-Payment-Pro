@@ -9,6 +9,14 @@
 - 模式：`shared`（公共合约）
 - 范围：合约 + `services/api` + 监听 + Webhook
 
+术语口径（执行阶段统一）：
+
+- `order`：按单支付，一次性 `paymentUrl`。
+- `fixed`：固定收款，长期 `checkoutUrl` + 每次新建订单。
+- 监听器（Listener）：`/api/tron/listener/*` 控制面。
+- 扫块器（Scanner）：实际执行扫块与入账的后台进程。
+- `Webhook` 与“回调”同义。
+
 本阶段明确不做：
 
 - 独立部署合约（工厂/代理/专属合约）
@@ -74,6 +82,9 @@ Step 3 实施约束（强制）：
 - 监听器与扫块器解耦：扫块器作为**独立进程/独立服务**运行，不与主 API 进程绑定。
 - 扫块游标持久化：数据库记录 `last_scanned_block`（按 `chain + network + contractAddress` 维度）。
 - 连续扫块：每轮从 `last_scanned_block + 1` 扫到 `latest_confirmed_block`，中间不跳块。
+- 扫块批次审计落库：每一轮扫块必须写入 `scanner_batches`，记录 `fromBlock/toBlock/status` 与时间信息。
+- 生命周期审计落库：监听器启动/停止必须写入 `scanner_batches`（`recordType=lifecycle`，`lifecycleAction=start/stop`）。
+- 业务关联可追踪：每一轮扫块必须记录业务统计（`businessMatched/paymentsInserted/ordersConfirmed/idempotentSkipped/hasBusinessData`），并保留 `serialNos/txHashes` 审计样本。
 - 事件幂等键：统一使用 `chain + contractAddress + txHash + eventIndex`。
 - 数据库唯一约束：支付记录表必须对幂等键建唯一索引，接口层仅做补充防抖，不能替代 DB 约束。
 - 订单状态更新必须基于幂等写入成功后再执行（先写支付记录，再改订单）。

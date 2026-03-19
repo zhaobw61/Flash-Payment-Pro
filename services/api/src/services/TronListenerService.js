@@ -1,5 +1,5 @@
 import { tronConfig } from "../config/tron.js";
-import { ScannerCursorModel, ScannerLockModel } from "../models/index.js";
+import { ScannerBatchModel, ScannerCursorModel, ScannerLockModel } from "../models/index.js";
 import { getTronWeb } from "../integrations/tron/tronClient.js";
 import { findOrderByProjectAndSerialNo, markOrderConfirmed } from "./OrderService.js";
 import { upsertPaymentFromTronEvent } from "./PaymentRecordService.js";
@@ -20,6 +20,8 @@ const state = {
   hasLock: false,
 };
 
+const BATCH_EXAMPLE_LIMIT = 20;
+
 /**
  * 生成扫描器唯一键。
  * @param {string} contractAddress 合约地址。
@@ -27,6 +29,64 @@ const state = {
  */
 function scannerKey(contractAddress) {
   return `${tronConfig.chain}:${tronConfig.network}:${String(contractAddress || "").toLowerCase()}`;
+}
+
+function nowIso() {
+  return new Date().toISOString();
+}
+
+function pushUnique(arr, value, limit = BATCH_EXAMPLE_LIMIT) {
+  if (!value) return;
+  if (arr.length >= limit) return;
+  if (!arr.includes(value)) arr.push(value);
+}
+
+function createBatchMetrics(fromBlock, toBlock, latestConfirmedBlock) {
+  return {
+    fromBlock,
+    toBlock,
+    latestConfirmedBlock,
+    eventsFetched: 0,
+    eventsParsed: 0,
+    businessMatched: 0,
+    paymentsInserted: 0,
+    ordersConfirmed: 0,
+    idempotentSkipped: 0,
+    serialNos: [],
+    txHashes: [],
+  };
+}
+
+async function saveScannerBatchRecord(payload = {}) {
+  const startedAt = payload.startedAt || nowIso();
+  const endedAt = payload.endedAt || nowIso();
+  const durationMs = Math.max(0, Number(payload.durationMs || (Date.parse(endedAt) - Date.parse(startedAt)) || 0));
+  await ScannerBatchModel.create({
+    key: scannerKey(payload.contractAddress || state.contractAddress),
+    chain: tronConfig.chain,
+    network: tronConfig.network,
+    contractAddress: payload.contractAddress || state.contractAddress,
+    recordType: payload.recordType || "batch",
+    lifecycleAction: payload.lifecycleAction || "",
+    fromBlock: Number(payload.fromBlock || 0),
+    toBlock: Number(payload.toBlock || 0),
+    latestConfirmedBlock: Number(payload.latestConfirmedBlock || 0),
+    status: payload.status || "info",
+    eventsFetched: Number(payload.eventsFetched || 0),
+    eventsParsed: Number(payload.eventsParsed || 0),
+    businessMatched: Number(payload.businessMatched || 0),
+    paymentsInserted: Number(payload.paymentsInserted || 0),
+    ordersConfirmed: Number(payload.ordersConfirmed || 0),
+    idempotentSkipped: Number(payload.idempotentSkipped || 0),
+    hasBusinessData: Boolean(payload.hasBusinessData),
+    serialNos: Array.isArray(payload.serialNos) ? payload.serialNos.slice(0, BATCH_EXAMPLE_LIMIT) : [],
+    txHashes: Array.isArray(payload.txHashes) ? payload.txHashes.slice(0, BATCH_EXAMPLE_LIMIT) : [],
+    errorMessage: payload.errorMessage || "",
+    startedAt,
+    endedAt,
+    durationMs,
+    createdAt: nowIso(),
+  });
 }
 
 /**
@@ -302,14 +362,27 @@ async function fetchEventsByBlockRange(contractAddress, fromBlock, toBlock) {
 /**
  * 处理单条链上事件并落库。
  * @param {object} event 原始事件。
- * @returns {Promise<void>}
+ * @returns {Promise<object>}
  */
 async function processEvent(event) {
   const parsed = parseEventResult(event);
-  if (!parsed || !parsed.projectId || !parsed.serialNo || !parsed.txHash) return;
+  if (!parsed || !parsed.projectId || !parsed.serialNo || !parsed.txHash) {
+    return { parsed: false, matchedOrder: false, paymentInserted: false, orderConfirmed: false, idempotentSkipped: false };
+  }
+
+  const stats = {
+    parsed: true,
+    matchedOrder: false,
+    paymentInserted: false,
+    orderConfirmed: false,
+    idempotentSkipped: false,
+    serialNo: parsed.serialNo,
+    txHash: parsed.txHash,
+  };
 
   const order = await findOrderByProjectAndSerialNo(parsed.projectId, parsed.serialNo);
-  if (!order) return;
+  if (!order) return stats;
+  stats.matchedOrder = true;
 
   const payment = await upsertPaymentFromTronEvent({
     merchantId: order.merchantId,
@@ -327,10 +400,15 @@ async function processEvent(event) {
     rawEvent: parsed.rawEvent,
   });
 
-  if (!payment) return;
+  if (!payment) {
+    stats.idempotentSkipped = true;
+    return stats;
+  }
+  stats.paymentInserted = true;
 
   const confirmed = await markOrderConfirmed(order.orderId);
-  if (!confirmed) return;
+  if (!confirmed) return stats;
+  stats.orderConfirmed = true;
   info("tron.listener", "order confirmed from chain event", {
     orderId: order.orderId,
     projectId: order.projectId,
@@ -352,6 +430,8 @@ async function processEvent(event) {
     });
     await deliverEvent(delivery.deliveryId);
   }
+
+  return stats;
 }
 
 /**
@@ -392,17 +472,72 @@ async function tick() {
       const toBlock = await resolveScanToBlock(fromBlock, targetToBlock);
       if (toBlock < fromBlock) break;
 
-      const events = await fetchEventsByBlockRange(state.contractAddress, fromBlock, toBlock);
+      const metrics = createBatchMetrics(fromBlock, toBlock, latestConfirmed);
+      const batchStartedAt = nowIso();
+      try {
+        const events = await fetchEventsByBlockRange(state.contractAddress, fromBlock, toBlock);
+        metrics.eventsFetched = events.length;
 
-      for (const event of events) {
-        await processEvent(event);
-        state.scannedEvents += 1;
-        state.lastTimestamp = Math.max(state.lastTimestamp, toTimestampMs(event?.block_timestamp || event?.timestamp));
+        for (const event of events) {
+          const eventStats = await processEvent(event);
+          if (eventStats.parsed) metrics.eventsParsed += 1;
+          if (eventStats.matchedOrder) metrics.businessMatched += 1;
+          if (eventStats.paymentInserted) metrics.paymentsInserted += 1;
+          if (eventStats.orderConfirmed) metrics.ordersConfirmed += 1;
+          if (eventStats.idempotentSkipped) metrics.idempotentSkipped += 1;
+          pushUnique(metrics.serialNos, eventStats.serialNo);
+          pushUnique(metrics.txHashes, eventStats.txHash);
+
+          state.scannedEvents += 1;
+          state.lastTimestamp = Math.max(state.lastTimestamp, toTimestampMs(event?.block_timestamp || event?.timestamp));
+        }
+
+        state.lastScannedBlock = toBlock;
+        await saveLastScannedBlock(state.contractAddress, toBlock);
+        await refreshScanLock();
+
+        await saveScannerBatchRecord({
+          contractAddress: state.contractAddress,
+          recordType: "batch",
+          status: "success",
+          fromBlock,
+          toBlock,
+          latestConfirmedBlock: latestConfirmed,
+          eventsFetched: metrics.eventsFetched,
+          eventsParsed: metrics.eventsParsed,
+          businessMatched: metrics.businessMatched,
+          paymentsInserted: metrics.paymentsInserted,
+          ordersConfirmed: metrics.ordersConfirmed,
+          idempotentSkipped: metrics.idempotentSkipped,
+          hasBusinessData: metrics.businessMatched > 0,
+          serialNos: metrics.serialNos,
+          txHashes: metrics.txHashes,
+          startedAt: batchStartedAt,
+          endedAt: nowIso(),
+        });
+      } catch (batchError) {
+        await saveScannerBatchRecord({
+          contractAddress: state.contractAddress,
+          recordType: "batch",
+          status: "failed",
+          fromBlock,
+          toBlock,
+          latestConfirmedBlock: latestConfirmed,
+          eventsFetched: metrics.eventsFetched,
+          eventsParsed: metrics.eventsParsed,
+          businessMatched: metrics.businessMatched,
+          paymentsInserted: metrics.paymentsInserted,
+          ordersConfirmed: metrics.ordersConfirmed,
+          idempotentSkipped: metrics.idempotentSkipped,
+          hasBusinessData: metrics.businessMatched > 0,
+          serialNos: metrics.serialNos,
+          txHashes: metrics.txHashes,
+          errorMessage: batchError.message || "scan batch failed",
+          startedAt: batchStartedAt,
+          endedAt: nowIso(),
+        });
+        throw batchError;
       }
-
-      state.lastScannedBlock = toBlock;
-      await saveLastScannedBlock(state.contractAddress, toBlock);
-      await refreshScanLock();
 
       fromBlock = toBlock + 1;
       processedBatches += 1;
@@ -445,6 +580,23 @@ export function getListenerStatus() {
 }
 
 /**
+ * 查询扫块批次审计记录。
+ * @param {object} query 查询参数。
+ * @returns {Promise<object[]>}
+ */
+export async function listScannerBatches(query = {}) {
+  const contractAddress = String(query.contractAddress || state.contractAddress || "").trim();
+  const limitRaw = Number(query.limit || 100);
+  const limit = Number.isFinite(limitRaw) ? Math.min(Math.max(limitRaw, 1), 500) : 100;
+  const dbQuery = {
+    chain: tronConfig.chain,
+    network: tronConfig.network,
+  };
+  if (contractAddress) dbQuery.contractAddress = contractAddress;
+  return ScannerBatchModel.find(dbQuery).sort({ createdAt: -1 }).limit(limit).lean().exec();
+}
+
+/**
  * 启动监听器。
  * @param {string} contractAddress 合约地址。
  * @returns {Promise<object>}
@@ -460,6 +612,18 @@ export async function startListener(contractAddress) {
   state.lastScannedBlock = await loadLastScannedBlock(state.contractAddress);
   state.running = true;
   state.latestError = null;
+  await saveScannerBatchRecord({
+    contractAddress: state.contractAddress,
+    recordType: "lifecycle",
+    lifecycleAction: "start",
+    status: "info",
+    fromBlock: state.lastScannedBlock > 0 ? state.lastScannedBlock + 1 : 0,
+    toBlock: state.lastScannedBlock,
+    latestConfirmedBlock: state.lastScannedBlock,
+    hasBusinessData: false,
+    startedAt: nowIso(),
+    endedAt: nowIso(),
+  });
 
   state.timer = setInterval(async () => {
     try {
@@ -488,6 +652,18 @@ export async function stopListener() {
   if (state.timer) clearInterval(state.timer);
   state.timer = null;
   state.running = false;
+  await saveScannerBatchRecord({
+    contractAddress: state.contractAddress,
+    recordType: "lifecycle",
+    lifecycleAction: "stop",
+    status: "info",
+    fromBlock: state.lastScannedBlock,
+    toBlock: state.lastScannedBlock,
+    latestConfirmedBlock: state.lastScannedBlock,
+    hasBusinessData: false,
+    startedAt: nowIso(),
+    endedAt: nowIso(),
+  });
   await releaseScanLock();
   info("tron.listener", "listener stopped", { contractAddress: state.contractAddress });
   return getListenerStatus();
