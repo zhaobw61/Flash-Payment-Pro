@@ -4,6 +4,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "echo \"Run with your preferred Vite setup\""
+    "dev": "vite --port 5174",
+    "build": "vite build",
+    "preview": "vite preview --port 4174"
+  },
+  "devDependencies": {
+    "vite": "^6.4.1"
   }
 }

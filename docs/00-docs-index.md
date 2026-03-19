@@ -9,6 +9,7 @@
 5. `docs/13-流程验收手册.md`：基础验收流程（含 order/fixed 双模式）
 6. `docs/14-step2-step3-流程验收手册.md`：Step2/Step3 验收细节
 7. `docs/15-sharedpayment-method-guide.md`：SharedPayment 方法参数/返回/示例
+8. `docs/16-vercel-github-auto-deploy.md`：apps/* 的 Vercel + GitHub 自动部署说明
 
 ## B. 参考与规划文档（非当前执行基线）
 
