@@ -41,6 +41,15 @@ export async function listDeliveries(projectId) {
 }
 
 /**
+ * 按投递ID查询投递记录。
+ * @param {string} deliveryId 投递ID。
+ * @returns {Promise<object|null>}
+ */
+export async function getDeliveryById(deliveryId) {
+  return WebhookDeliveryModel.findOne({ deliveryId }).lean().exec();
+}
+
+/**
  * 创建待投递 Webhook 任务。
  * @param {string} projectId 项目ID。
  * @param {string} eventType 事件类型。
@@ -170,7 +179,11 @@ export async function deliverEvent(deliveryId) {
   };
 
   if (config.secret) {
-    headers["x-flash-payment-signature"] = signPayload(body, config.secret);
+    const timestamp = String(Date.now());
+    const canonical = `${timestamp}.${body}`;
+    // 使用 timestamp + body 验签，减少重放风险。
+    headers["x-flash-payment-signature"] = signPayload(canonical, config.secret);
+    headers["x-flash-payment-timestamp"] = timestamp;
   }
 
   try {

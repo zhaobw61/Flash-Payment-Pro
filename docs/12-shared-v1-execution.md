@@ -104,6 +104,15 @@ Step 3 实施约束（强制）：
 - 商户回调接口可验签
 - 非 2xx 可记录失败并支持重试
 
+Step 4 实施约束（强制）：
+
+- 配置隔离：Webhook 配置按 `projectId` 存储，且仅项目所属商户可读写。
+- 触发时机：仅在订单确认后触发 `payment.confirmed` 事件投递。
+- 记录完整：每次投递必须落库 `deliveryId/projectId/eventType/attempt/status/responseCode/errorMessage`。
+- 重试鉴权：`POST /api/projects/:projectId/webhook/deliveries/:deliveryId/retry` 必须校验“商户归属 + delivery 属于 project”。
+- 签名头：统一使用 `x-flash-payment-signature + x-flash-payment-timestamp`。
+- 失败可追踪：非 2xx 与网络异常必须记录为 `failed`，并保留失败信息。
+
 ---
 
 ### Step 5：端到端联调脚本

@@ -1,6 +1,13 @@
 import { ok, fail } from "../utils/response.js";
 import { ensureProjectOwnership } from "../services/ProjectService.js";
-import { deliverEvent, getConfig, listDeliveries, retryDelivery, saveConfig } from "../services/WebhookService.js";
+import {
+  deliverEvent,
+  getConfig,
+  getDeliveryById,
+  listDeliveries,
+  retryDelivery,
+  saveConfig,
+} from "../services/WebhookService.js";
 
 async function checkOwnedProject(projectId, merchantId, res) {
   const project = await ensureProjectOwnership(projectId, merchantId);
@@ -43,6 +50,14 @@ export async function getWebhookDeliveries(req, res) {
 }
 
 export async function postRetryWebhookDelivery(req, res) {
+  const project = await checkOwnedProject(req.params.projectId, req.merchant.merchantId, res);
+  if (!project) return;
+
+  const delivery = await getDeliveryById(req.params.deliveryId);
+  if (!delivery || delivery.projectId !== project.projectId) {
+    return fail(res, 4002, "delivery not found");
+  }
+
   const updated = await retryDelivery(req.params.deliveryId);
   if (!updated) return fail(res, 4002, "delivery not found");
   return ok(res, await deliverEvent(updated.deliveryId));

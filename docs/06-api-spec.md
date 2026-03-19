@@ -238,6 +238,13 @@ x-merchant-chain
 ### 10.5 重试投递
 - `POST /api/projects/:projectId/webhook/deliveries/:deliveryId/retry`
 
+回调请求头说明（服务端投递到商户）：
+
+- `x-flash-payment-event`：事件类型（如 `payment.confirmed`）。
+- `x-flash-payment-delivery-id`：投递ID，用于幂等与追踪。
+- `x-flash-payment-signature`：签名（HMAC-SHA256，对 `${timestamp}.${body}` 计算）。
+- `x-flash-payment-timestamp`：毫秒时间戳（配合 `signature` 防重放）。
+
 ## 11. 提款相关接口（本轮新增目标）
 
 > 说明：以下接口为“本轮代码改造目标”，用于匹配最新合约托管模型。
