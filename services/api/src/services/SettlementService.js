@@ -330,47 +330,118 @@ export async function getDailyReconciliation({ merchantId, projectId, dateFrom, 
       .lean()
       .exec(),
     PaymentModel.find(paymentQuery)
-      .select({ createdAt: 1, confirmedAt: 1, amount: 1, fee: 1, status: 1 })
+      .select({ createdAt: 1, confirmedAt: 1, amount: 1, fee: 1, status: 1, token: 1 })
       .lean()
       .exec(),
   ]);
 
-  const dayMap = new Map();
-  const ensureDay = (day) => {
-    if (!dayMap.has(day)) {
-      dayMap.set(day, {
-        date: day,
+  const tokenOptions = await listTokenOptions({ includeInactive: true });
+  const native = loadTokenOptionsConfig().nativeToken;
+  const tokenByCode = new Map(tokenOptions.map((item) => [String(item.code || "").toUpperCase(), item]));
+  const tokenByAddress = new Map(
+    tokenOptions
+      .map((item) => [String(item.contractAddress || "").trim().toLowerCase(), item])
+      .filter(([address]) => Boolean(address)),
+  );
+
+  function resolveTokenMeta(rawToken) {
+    const tokenRaw = String(rawToken || "").trim();
+    const tokenUpper = tokenRaw.toUpperCase();
+    const tokenLower = tokenRaw.toLowerCase();
+    if (
+      !tokenRaw
+      || tokenUpper === native.code
+      || tokenLower === "0x0000000000000000000000000000000000000000"
+      || tokenLower === "410000000000000000000000000000000000000000"
+      || tokenLower === String(native.contractAddress || "").toLowerCase()
+    ) {
+      return {
+        code: native.code,
+        decimals: Number(native.decimals || 6),
+      };
+    }
+    const byCode = tokenByCode.get(tokenUpper);
+    if (byCode) return { code: String(byCode.code || tokenUpper), decimals: Number(byCode.decimals || 6) };
+    const byAddress = tokenByAddress.get(tokenLower);
+    if (byAddress) return { code: String(byAddress.code || tokenUpper), decimals: Number(byAddress.decimals || 6) };
+    return { code: tokenRaw, decimals: 6 };
+  }
+
+  function toBigIntSafe(value) {
+    const text = String(value || "0").trim();
+    if (!/^\d+$/.test(text)) return 0n;
+    return BigInt(text);
+  }
+
+  const dayOrderMap = new Map();
+  const dayTokenMap = new Map();
+  const ensureDayOrder = (day) => {
+    if (!dayOrderMap.has(day)) {
+      dayOrderMap.set(day, {
         orderCount: 0,
         pendingOrderCount: 0,
-        confirmedPaymentCount: 0,
-        grossAmount: "0",
-        feeAmount: "0",
       });
     }
-    return dayMap.get(day);
+    return dayOrderMap.get(day);
   };
 
   for (const order of orders) {
     const day = String(order.createdAt || "").slice(0, 10);
     if (!day) continue;
-    const row = ensureDay(day);
+    const row = ensureDayOrder(day);
     row.orderCount += 1;
     if (order.status === "pending") row.pendingOrderCount += 1;
   }
 
+  const ensureDayToken = (day, tokenCode, decimals) => {
+    const key = `${day}::${tokenCode}`;
+    if (!dayTokenMap.has(key)) {
+      dayTokenMap.set(key, {
+        date: day,
+        token: tokenCode,
+        decimals,
+        confirmedPaymentCount: 0,
+        grossAmountSun: "0",
+        feeAmountSun: "0",
+        grossAmount: "0",
+        feeAmount: "0",
+      });
+    }
+    return dayTokenMap.get(key);
+  };
+
   for (const payment of payments) {
     const day = String(payment.confirmedAt || payment.createdAt || "").slice(0, 10);
     if (!day) continue;
-    const row = ensureDay(day);
+    const tokenMeta = resolveTokenMeta(payment.token);
+    const row = ensureDayToken(day, tokenMeta.code, tokenMeta.decimals);
     if (payment.status === "confirmed") row.confirmedPaymentCount += 1;
 
-    const gross = Number(row.grossAmount || "0") + Number(payment.amount || 0);
-    const fee = Number(row.feeAmount || "0") + Number(payment.fee || 0);
-    row.grossAmount = String(Number.isFinite(gross) ? gross : row.grossAmount);
-    row.feeAmount = String(Number.isFinite(fee) ? fee : row.feeAmount);
+    const gross = toBigIntSafe(row.grossAmountSun) + toBigIntSafe(payment.amount);
+    const fee = toBigIntSafe(row.feeAmountSun) + toBigIntSafe(payment.fee);
+    row.grossAmountSun = gross.toString();
+    row.feeAmountSun = fee.toString();
+    row.grossAmount = sunToDisplay(row.grossAmountSun, tokenMeta.decimals);
+    row.feeAmount = sunToDisplay(row.feeAmountSun, tokenMeta.decimals);
   }
 
-  const items = [...dayMap.values()].sort((a, b) => (a.date > b.date ? -1 : 1));
+  for (const [day, orderStats] of dayOrderMap.entries()) {
+    const hasTokenRow = [...dayTokenMap.values()].some((item) => item.date === day);
+    if (hasTokenRow) continue;
+    ensureDayToken(day, native.code, Number(native.decimals || 6));
+  }
+
+  const items = [...dayTokenMap.values()]
+    .map((item) => ({
+      ...item,
+      token: item.token || native.code,
+      orderCount: dayOrderMap.get(item.date)?.orderCount || 0,
+      pendingOrderCount: dayOrderMap.get(item.date)?.pendingOrderCount || 0,
+    }))
+    .sort((a, b) => {
+      if (a.date !== b.date) return a.date > b.date ? -1 : 1;
+      return String(a.token || "").localeCompare(String(b.token || ""));
+    });
   return {
     items,
     totalDays: items.length,

@@ -210,6 +210,22 @@ function toTimestampMs(input) {
   return n > 1_000_000_000_000 ? n : n * 1000;
 }
 
+function normalizeEventTokenAddress(value) {
+  const input = String(value || "").trim();
+  if (!input) return "";
+  const lower = input.toLowerCase();
+  if (lower === "0x0000000000000000000000000000000000000000") return "";
+  if (lower === "410000000000000000000000000000000000000000") return "";
+  try {
+    if (input.startsWith("41") || input.startsWith("0x")) {
+      return String(getTronWeb().address.fromHex(input));
+    }
+  } catch {
+    // keep raw value when conversion failed
+  }
+  return input;
+}
+
 /**
  * 解析并标准化链上事件。
  * @param {object} raw 原始事件。
@@ -239,7 +255,7 @@ function parseEventResult(raw) {
       serialNo: result.serialNo,
       amount: result.amount,
       fee: result.fee,
-      token: result.token,
+      token: normalizeEventTokenAddress(result.token),
       recipient: result.recipient,
       payer: result.payer,
     };
@@ -247,7 +263,7 @@ function parseEventResult(raw) {
   return {
     ...parsed,
     merchant: result.merchant,
-    token: result.token,
+    token: normalizeEventTokenAddress(result.token),
     grossAmount: result.grossAmount,
     fee: result.fee,
     netAmount: result.netAmount,

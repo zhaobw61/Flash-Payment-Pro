@@ -9,11 +9,12 @@
 - 扫块批次（ScannerBatch）：`/api/tron/listener/batches` 返回的区间扫描记录。
 - `Webhook` 与“回调”：同一概念。
 - TRX 原生币：`token` 传空字符串（`""`）。
+- TRC20：`token` 传代币符号（如 `USDT`），并配合 `tokenAddress`（Base58）由后端转换入签名参数。
 
 适用范围：
 - 网络：`Tron Nile`
 - 模式：`shared`
-- 代币：`TRX`（`token` 为空字符串表示原生币）
+- 代币：`TRX + TRC20`
 - 后端：`services/api`
 
 ---
@@ -316,4 +317,3 @@ console.log(batchesData);
 7. Step 2 结果：通过/不通过
 8. Step 3 结果：通过/不通过
 9. 问题清单与修复单号：
-

@@ -20,7 +20,8 @@
     "dev:merchant": "cd apps/merchant && corepack pnpm dev",
     "dev:admin": "cd apps/admin && corepack pnpm dev",
     "sync:tron-artifacts": "node scripts/sync-tron-artifacts.mjs",
-    "sync:tron-artifacts:watch": "node scripts/sync-tron-artifacts.mjs --watch",
+    "deploy:shared-contract": "node contracts/tron/scripts/deploySharedContract.js",
+    "migrate:shared-contract": "node services/api/scripts/replaceSharedContractAddress.mjs",
     "demo:api": "node services/api/scripts/demo-flow.mjs",
     "check:api": "find services/api/src -name '*.js' -print0 | xargs -0 -n1 node --check"
   }

@@ -4,6 +4,7 @@ import QRCode from "qrcode";
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { SHARED_PAYMENT_ABI } from "../constants/sharedPaymentAbi";
+import { TRC20_ABI } from "../constants/trc20Abi";
 import { useToast } from "../composables/toast";
 
 const route = useRoute();
@@ -39,6 +40,17 @@ const tokenName = computed(() => {
   return token;
 });
 
+function formatUnits(raw, decimals) {
+  const text = String(raw || "").trim();
+  if (!/^\d+$/.test(text)) return text;
+  const unit = Math.max(0, Number(decimals || 0));
+  if (unit === 0) return text;
+  const digits = text.padStart(unit + 1, "0");
+  const intPart = digits.slice(0, -unit).replace(/^0+(?=\d)/, "");
+  const fracPart = digits.slice(-unit).replace(/0+$/, "");
+  return fracPart ? `${intPart}.${fracPart}` : intPart;
+}
+
 const productTitle = computed(() => {
   const fromBrand = String(query.value.brand || "").trim();
   const fromTitle = String(query.value.title || "").trim();
@@ -48,12 +60,16 @@ const productTitle = computed(() => {
 const productOrderNo = computed(() => String(query.value.serialNo || "-"));
 
 const amountDisplay = computed(() => {
+  const explicitDisplay = String(query.value.displayAmount || "").trim();
+  if (explicitDisplay) return `${explicitDisplay} ${tokenName.value}`;
+
   const amountRaw = String(query.value.amount || "0");
   const token = tokenName.value;
   const n = Number(amountRaw);
   if (!Number.isFinite(n)) return `${amountRaw} ${token}`;
   if (token === "TRX") return `${(n / 1e6).toString()} ${token}`;
-  return `${amountRaw} ${token}`;
+  const tokenDecimals = Number(query.value.tokenDecimals ?? 6);
+  return `${formatUnits(amountRaw, tokenDecimals)} ${token}`;
 });
 
 async function updateQrCode() {
@@ -73,6 +89,50 @@ function isTronAddress(tronWeb, value) {
     } catch (_error) {
       return false;
     }
+  }
+  return false;
+}
+
+function toBigIntSafe(value) {
+  const raw = value?.toString?.() ?? String(value ?? "0");
+  if (!/^\d+$/.test(raw)) throw new Error(`invalid integer value: ${raw}`);
+  return BigInt(raw);
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function waitTxSuccess(tronWeb, txid, { retries = 20, intervalMs = 1500 } = {}) {
+  for (let i = 0; i < retries; i += 1) {
+    try {
+      const info = await tronWeb.trx.getTransactionInfo(txid);
+      const result = String(info?.receipt?.result || "");
+      if (result === "SUCCESS") return;
+      if (result && result !== "SUCCESS") {
+        throw new Error(`交易执行失败: ${result}`);
+      }
+    } catch (_error) {}
+    await sleep(intervalMs);
+  }
+  throw new Error("授权交易确认超时，请稍后重试");
+}
+
+async function waitAllowanceSufficient(
+  tokenContract,
+  ownerAddress,
+  spenderAddress,
+  requiredAmount,
+  { intervalMs = 2000, timeoutMs = 30000 } = {},
+) {
+  const startedAt = Date.now();
+  while (Date.now() - startedAt <= timeoutMs) {
+    try {
+      const allowanceRaw = await tokenContract.allowance(ownerAddress, spenderAddress).call();
+      const allowance = toBigIntSafe(allowanceRaw);
+      if (allowance >= requiredAmount) return true;
+    } catch (_error) {}
+    await sleep(intervalMs);
   }
   return false;
 }
@@ -157,7 +217,7 @@ async function startPolling() {
 async function payNow() {
   if (paying.value) return;
   const tronLink = window.tronLink;
-  const tronWeb = window.tronWeb;
+  let tronWeb = window.tronWeb;
   if (!tronLink || !tronWeb) {
     toast.error("未检测到 TronLink，请先安装并解锁钱包");
     return;
@@ -171,7 +231,8 @@ async function payNow() {
 
     const contractAddress = String(query.value.contractAddress || "");
     const signature = String(query.value.signature || "");
-    const amount = Number(query.value.amount || 0);
+    const amountRaw = String(query.value.amount || "0");
+    const amount = Number(amountRaw || 0);
     const deadline = Number(query.value.deadline || 0);
     const recipient = String(query.value.recipient || "");
 
@@ -182,19 +243,83 @@ async function payNow() {
       throw new Error("地址参数不合法");
     }
 
-    const token = String(query.value.token || "").toUpperCase() || "410000000000000000000000000000000000000000";
-    const contract = await tronWeb.contract(SHARED_PAYMENT_ABI, contractAddress);
+    const rawToken = String(query.value.token || "").trim();
+    const tokenAddress = String(query.value.tokenAddress || "").trim();
+    const tokenUpper = rawToken.toUpperCase();
+    let contractToken = "410000000000000000000000000000000000000000";
+    if (rawToken && tokenUpper !== "TRX") {
+      if (isTronAddress(tronWeb, rawToken)) {
+        contractToken = rawToken;
+      } else if (isTronAddress(tronWeb, tokenAddress)) {
+        contractToken = tokenAddress;
+      } else {
+        throw new Error("token 参数不合法");
+      }
+    }
     const requestArray = [
       String(query.value.projectId),
       recipient,
-      token === "TRX" ? "410000000000000000000000000000000000000000" : token,
-      String(amount),
+      contractToken,
+      amountRaw,
       String(query.value.serialNo),
       deadline,
     ];
 
+    const isNativePayment = tokenUpper === "TRX" || contractToken === "410000000000000000000000000000000000000000";
+    let approvedJustNow = false;
+    if (!isNativePayment) {
+      const ownerAddress =
+        String(tronWeb?.defaultAddress?.base58 || "") ||
+        String(tronWeb?.defaultAddress?.hex ? tronWeb.address.fromHex(tronWeb.defaultAddress.hex) : "");
+      if (!ownerAddress || !isTronAddress(tronWeb, ownerAddress)) {
+        throw new Error("无法读取钱包地址，请先在 TronLink 中连接账户");
+      }
+
+      const tokenContract = await tronWeb.contract(TRC20_ABI, contractToken);
+      const required = toBigIntSafe(amountRaw);
+      const allowanceRaw = await tokenContract.allowance(ownerAddress, contractAddress).call();
+      const allowance = toBigIntSafe(allowanceRaw);
+      if (allowance < required) {
+        toast.info("检测到额度不足，正在发起授权并等待额度生效");
+        let approveError = "";
+        try {
+          await tokenContract.approve(contractAddress, amountRaw).send({
+            feeLimit: 100_000_000,
+            shouldPollResponse: false,
+          });
+        } catch (error) {
+          approveError = error?.message || "授权发起失败";
+        }
+
+        const allowanceReady = await waitAllowanceSufficient(
+          tokenContract,
+          ownerAddress,
+          contractAddress,
+          required,
+          { intervalMs: 2000, timeoutMs: 30000 },
+        );
+        if (!allowanceReady) {
+          throw new Error(approveError || "30 秒内未检测到授权额度生效，请在钱包确认授权后重试");
+        }
+        approvedJustNow = true;
+      }
+      if (approvedJustNow) {
+        toast.info("授权成功，正在重新拉起钱包并发起支付");
+        if (typeof tronLink.request === "function") {
+          await tronLink.request({ method: "tron_requestAccounts" });
+        }
+        await sleep(300);
+        const refreshed = window.tronWeb;
+        if (!refreshed) {
+          throw new Error("授权后未检测到钱包连接，请重试");
+        }
+        tronWeb = refreshed;
+      }
+    }
+
+    const contract = await tronWeb.contract(SHARED_PAYMENT_ABI, contractAddress);
     const sendOptions = {
-      callValue: amount,
+      callValue: isNativePayment ? amount : 0,
       feeLimit: 100_000_000,
       shouldPollResponse: false,
     };
@@ -207,8 +332,8 @@ async function payNow() {
         txid = await contract.pay({
           projectId: String(query.value.projectId),
           recipient,
-          token: token === "TRX" ? "410000000000000000000000000000000000000000" : token,
-          amount: String(amount),
+          token: contractToken,
+          amount: amountRaw,
           serialNo: String(query.value.serialNo),
           deadline,
         }, signature).send(sendOptions);

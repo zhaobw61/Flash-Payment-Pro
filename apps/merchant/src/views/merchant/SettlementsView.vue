@@ -78,6 +78,24 @@ function toUnits(value, decimals) {
   return units || "0";
 }
 
+function toDisplayAddress(value) {
+  const raw = String(value || "").trim();
+  if (!raw) return "";
+  const hex = /^41[0-9a-fA-F]{40}$/.test(raw)
+    ? raw
+    : /^0x[0-9a-fA-F]{40}$/.test(raw)
+      ? `41${raw.slice(2)}`
+      : "";
+  if (!hex) return raw;
+  try {
+    const tronWeb = window?.tronWeb || window?.tronLink?.tronWeb;
+    const base58 = String(tronWeb?.address?.fromHex?.(hex) || "").trim();
+    return base58 || raw;
+  } catch {
+    return raw;
+  }
+}
+
 async function getInjectedTronWeb() {
   if (window?.tronLink && !window.tronLink.ready && typeof window.tronLink.request === "function") {
     await window.tronLink.request({ method: "tron_requestAccounts" });
@@ -314,7 +332,7 @@ onMounted(async () => {
               <a-tag :color="record.isNative ? 'blue' : 'green'">{{ record.code }}</a-tag>
             </template>
             <template v-else-if="column.key === 'contractAddress'">
-              <span class="mono">{{ record.contractAddress }}</span>
+              <span class="mono">{{ toDisplayAddress(record.contractAddress) }}</span>
             </template>
             <template v-else-if="column.key === 'actions'">
               <a-button

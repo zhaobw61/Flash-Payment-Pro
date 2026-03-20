@@ -169,6 +169,12 @@ export async function postPublicPaymentLinkOrder(req, res) {
   if (!project || project.status !== "active") return fail(res, 2001, "project not found");
 
   const merchantOrderNo = await createUniqueFixedSerialNo(link.projectId, link.paymentLinkId);
+  let selectedToken;
+  try {
+    selectedToken = await resolveSupportedToken({ token: link.token, tokenAddress: link.tokenAddress });
+  } catch (error) {
+    return fail(res, 3008, error.message || "unsupported token");
+  }
   const order = await createOrder(
     {
       projectId: link.projectId,
@@ -184,9 +190,11 @@ export async function postPublicPaymentLinkOrder(req, res) {
   const payParams = buildPayParams(project, {
     amount: order.amount,
     amountSun: order.amountSun,
+    displayAmount: order.amount,
     merchantOrderNo: order.merchantOrderNo,
     token: link.token,
     tokenAddress: link.tokenAddress,
+    tokenDecimals: selectedToken.decimals,
     recipient: link.recipient || project.recipientAddress,
     redirect: order.redirect,
     brand: link.brand || project.brandName,
@@ -225,4 +233,3 @@ export async function postPublicPaymentLinkOrder(req, res) {
     checkoutUrl: link.checkoutUrl || `/fixed-pay/${link.paymentLinkId}`,
   });
 }
-

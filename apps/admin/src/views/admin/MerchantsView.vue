@@ -9,6 +9,7 @@ import {
   getSharedContract,
   hydrateTronWalletState,
   refreshOwnerStatus,
+  toDisplayAddress,
   toText,
   tronWalletState,
 } from '#/utils/tron-wallet';
@@ -331,7 +332,7 @@ onMounted(async () => {
       </template>
       <template #queryActions>
         <a-space>
-          <a-tag color="blue">合约: {{ tronWalletState.contractAddress || '-' }}</a-tag>
+          <a-tag color="blue">合约: {{ toDisplayAddress(tronWalletState.contractAddress) || '-' }}</a-tag>
           <a-tag :color="tronWalletState.isOwner ? 'green' : 'orange'">
             {{ tronWalletState.isOwner ? '当前钱包是 owner' : '当前钱包不是 owner' }}
           </a-tag>

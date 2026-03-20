@@ -50,6 +50,24 @@ function bpsToPercentText(value) {
   return `${(num / 100).toFixed(2)}%`;
 }
 
+function toDisplayAddress(value) {
+  const raw = String(value || "").trim();
+  if (!raw) return "";
+  const hex = /^41[0-9a-fA-F]{40}$/.test(raw)
+    ? raw
+    : /^0x[0-9a-fA-F]{40}$/.test(raw)
+      ? `41${raw.slice(2)}`
+      : "";
+  if (!hex) return raw;
+  try {
+    const tronWeb = window?.tronWeb || window?.tronLink?.tronWeb;
+    const base58 = String(tronWeb?.address?.fromHex?.(hex) || "").trim();
+    return base58 || raw;
+  } catch {
+    return raw;
+  }
+}
+
 async function getReadTronWeb() {
   const tronWeb = window?.tronWeb || window?.tronLink?.tronWeb;
   if (!tronWeb) throw new Error("未检测到 Tron 钱包环境（TronLink）");
@@ -237,7 +255,7 @@ const contractColumns = [
             {{ listener?.network || "nile" }}
           </a-descriptions-item>
           <a-descriptions-item label="合约地址">
-            <span class="mono">{{ listener?.contractAddress || "-" }}</span>
+            <span class="mono">{{ toDisplayAddress(listener?.contractAddress) || "-" }}</span>
           </a-descriptions-item>
           <a-descriptions-item label="最近区块">
             {{ listener?.lastScannedBlock || "-" }}
@@ -269,10 +287,10 @@ const contractColumns = [
             <span class="mono">{{ contractInsight.projectId || "-" }}</span>
           </a-descriptions-item>
           <a-descriptions-item label="合约地址">
-            <span class="mono">{{ contractInsight.contractAddress || "-" }}</span>
+            <span class="mono">{{ toDisplayAddress(contractInsight.contractAddress) || "-" }}</span>
           </a-descriptions-item>
           <a-descriptions-item label="商户钱包">
-            <span class="mono">{{ contractInsight.merchantWallet || "-" }}</span>
+            <span class="mono">{{ toDisplayAddress(contractInsight.merchantWallet) || "-" }}</span>
           </a-descriptions-item>
         </a-descriptions>
 

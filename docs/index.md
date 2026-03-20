@@ -54,6 +54,6 @@ Step 4（Webhook）：
 ## 3. 统一规则（必须）
 
 1. 文档冲突时，优先级：`shared-v1-execution` > `api-spec/webhook-spec` > 其他文档 > archive。
-2. 当前仅做：`Tron Nile + shared + 托管收款 + 商户钱包链上提现`。
+2. 当前仅做：`Tron Nile + shared + 托管收款 + TRX/TRC20 + 商户钱包链上提现`。
 3. 工厂合约、代理合约、独立部署路线均不在当前执行范围。
 4. 归档文档只能用于历史追溯，不能作为“现在该怎么做”的依据。

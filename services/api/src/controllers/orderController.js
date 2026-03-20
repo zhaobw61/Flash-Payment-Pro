@@ -83,9 +83,11 @@ export async function postOrder(req, res) {
     const payParams = buildPayParams(project, {
       amount: order.amount,
       amountSun,
+      displayAmount: order.amount,
       merchantOrderNo: order.merchantOrderNo,
       token: order.token,
       tokenAddress: selectedToken.contractAddress,
+      tokenDecimals: selectedToken.decimals,
       recipient: project.recipientAddress,
       redirect: order.redirect,
       brand: project.brandName,
@@ -143,4 +145,3 @@ export async function getOrderByMerchantNo(req, res) {
   if (!order) return fail(res, 3001, "order not found");
   return ok(res, order);
 }
-

@@ -12,6 +12,7 @@ import {
   getAdminTokenOptions,
   getAdminWebhookDeliveries,
   getAdminWithdrawals,
+  postAdminWithdrawalRecord,
   postAdminMerchantDisable,
   postAdminMerchantEnable,
   postAdminWebhookDeliveryRetry,
@@ -48,6 +49,7 @@ router.post("/api/admin/payment-links/:paymentLinkId/disable", asyncHandler(post
 router.get("/api/admin/orders", asyncHandler(getAdminOrders));
 router.get("/api/admin/payments", asyncHandler(getAdminPayments));
 router.get("/api/admin/settlements/withdrawals", asyncHandler(getAdminWithdrawals));
+router.post("/api/admin/settlements/withdrawals", asyncHandler(postAdminWithdrawalRecord));
 router.get("/api/admin/webhook-deliveries", asyncHandler(getAdminWebhookDeliveries));
 router.post("/api/admin/webhook-deliveries/:deliveryId/retry", asyncHandler(postAdminWebhookDeliveryRetry));
 router.get("/api/admin/scanner/batches", asyncHandler(getAdminScannerBatches));

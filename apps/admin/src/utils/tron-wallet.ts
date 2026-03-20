@@ -38,9 +38,42 @@ function loadSavedWalletAddress() {
 
 export function toText(value: any) {
   if (value === null || value === undefined) return '';
-  if (typeof value === 'bigint') return value.toString();
-  if (typeof value === 'object' && typeof value.toString === 'function') return value.toString();
-  return String(value);
+  const raw =
+    typeof value === 'bigint'
+      ? value.toString()
+      : typeof value === 'object' && typeof value.toString === 'function'
+        ? value.toString()
+        : String(value);
+  return toDisplayAddress(raw);
+}
+
+export function toDisplayAddress(value: string) {
+  const raw = String(value || '').trim();
+  if (!raw) return '';
+  const hex = /^41[0-9a-fA-F]{40}$/.test(raw)
+    ? raw
+    : /^0x[0-9a-fA-F]{40}$/.test(raw)
+      ? `41${raw.slice(2)}`
+      : '';
+  if (!hex) return raw;
+
+  const tronWeb = getTronWeb();
+  try {
+    const base58 = String(tronWeb?.address?.fromHex?.(hex) || '').trim();
+    if (base58) return base58;
+  } catch {
+    // ignore conversion errors
+  }
+
+  try {
+    const injectedTronWeb = (window as any)?.TronWeb;
+    const base58 = String(injectedTronWeb?.address?.fromHex?.(hex) || '').trim();
+    if (base58) return base58;
+  } catch {
+    // ignore conversion errors
+  }
+
+  return raw;
 }
 
 export function getTronWeb() {
@@ -177,4 +210,3 @@ export async function refreshOwnerStatus(abi: any, contractAddress?: string) {
     !!tronWalletState.walletAddress && sameAddress(tronWalletState.walletAddress, tronWalletState.ownerAddress);
   return tronWalletState.isOwner;
 }
-

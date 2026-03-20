@@ -22,6 +22,21 @@ npm run dev:api
 npm run demo:api
 ```
 
+## 常用运维命令
+
+```bash
+# 部署 SharedPayment 合约（读取 services/api/.env）
+npm run deploy:shared-contract
+
+# 合约重部署后执行迁移清理（新地址自动读取 services/api/.env）
+npm run migrate:shared-contract -- --dry-run
+npm run migrate:shared-contract
+
+# 只迁移指定旧地址（可逗号分隔多个）
+npm run migrate:shared-contract -- --from <旧地址1,旧地址2> --dry-run
+npm run migrate:shared-contract -- --from <旧地址1,旧地址2>
+```
+
 ## 仓库结构
 
 - `docs/`：产品、架构、接口、排期文档

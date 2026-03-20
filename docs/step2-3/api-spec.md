@@ -5,7 +5,7 @@
 当前仅支持：
 
 - `Tron Nile`
-- 原生代币 `TRX`
+- 原生代币 `TRX` 与 `TRC20`（如 USDT）
 - `shared` 公共合约模式
 - 资金托管 + 商户手动提款
 - 两种收款模式：`order`（按单支付）与 `fixed`（固定收款）
@@ -18,6 +18,7 @@
 - 监听器（Listener）与扫块器（Scanner）：监听器负责控制与状态，扫块器负责区块扫描与事件入账。
 - `Webhook` 与“回调”：同一概念。
 - TRX 原生币：`token=""` 表示原生 TRX。
+- TRC20：`tokenAddress` 为 Tron Base58 地址（后端会转换为链上签名需要的地址格式）。
 
 手续费规则（默认）：
 

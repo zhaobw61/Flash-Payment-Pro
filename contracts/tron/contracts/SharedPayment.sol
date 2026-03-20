@@ -6,6 +6,17 @@ interface IERC20 {
     function balanceOf(address account) external view returns (uint256);
     // 向目标地址转账。
     function transfer(address to, uint256 amount) external returns (bool);
+    // 授权额度。
+    function allowance(
+        address owner,
+        address spender
+    ) external view returns (uint256);
+    // 通过授权额度转账。
+    function transferFrom(
+        address from,
+        address to,
+        uint256 amount
+    ) external returns (bool);
 }
 
 contract SharedPayment {
@@ -15,7 +26,7 @@ contract SharedPayment {
         string projectId;
         // 商户收款地址（链上记账主体）。
         address recipient;
-        // 支付代币地址，当前仅支持 NATIVE_TOKEN（TRX）。
+        // 支付代币地址：NATIVE_TOKEN 表示 TRX，其他地址表示 TRC20。
         address token;
         // 支付金额（最小单位）。
         uint256 amount;
@@ -438,15 +449,24 @@ contract SharedPayment {
         PaymentRequest calldata request,
         bytes calldata signature
     ) external payable whenNotPaused {
-        if (request.token != NATIVE_TOKEN)
-            revert TokenNotSupported(request.token);
         if (request.amount == 0) revert InvalidAmount(request.amount);
-        if (msg.value != request.amount)
-            revert MsgValueMismatch(msg.value, request.amount);
         if (request.recipient == address(0))
             revert InvalidRecipient(request.recipient);
         if (block.timestamp > request.deadline)
             revert ExpiredDeadline(request.deadline, block.timestamp);
+
+        if (request.token == NATIVE_TOKEN) {
+            if (msg.value != request.amount)
+                revert MsgValueMismatch(msg.value, request.amount);
+        } else {
+            if (msg.value != 0) revert MsgValueMismatch(msg.value, 0);
+            _safeTransferFrom(
+                request.token,
+                msg.sender,
+                address(this),
+                request.amount
+            );
+        }
 
         bytes32 serialKey = _serialKey(request.serialNo);
         if (serialKey == bytes32(0)) revert SerialNoEmpty();
@@ -647,8 +667,50 @@ contract SharedPayment {
             return;
         }
 
-        bool ok = IERC20(token).transfer(to, amount);
-        if (!ok) revert TransferFailed(token, to, amount);
+        _safeTransfer(token, to, amount);
+    }
+
+    // 安全代币转出：兼容“无返回值”与“返回 bool”的 TRC20 合约实现。
+    function _safeTransfer(address token, address to, uint256 amount) internal {
+        uint256 contractBalanceBefore = IERC20(token).balanceOf(address(this));
+        (bool success, bytes memory returndata) = token.call(
+            abi.encodeWithSelector(IERC20.transfer.selector, to, amount)
+        );
+        if (!success) revert TransferFailed(token, to, amount);
+        if (returndata.length > 0 && !abi.decode(returndata, (bool))) {
+            uint256 contractBalanceAfter = IERC20(token).balanceOf(address(this));
+            // 某些 TRC20（如部分 USDT 实现）可能返回 false，但实际已完成转账。
+            // 兜底校验：仅当合约余额确实减少了 amount 才视为成功。
+            bool debited = contractBalanceBefore >= contractBalanceAfter &&
+                (contractBalanceBefore - contractBalanceAfter == amount);
+            if (!debited) revert TransferFailed(token, to, amount);
+        }
+    }
+
+    // 安全代币转入：兼容“无返回值”与“返回 bool”的 TRC20 合约实现。
+    function _safeTransferFrom(
+        address token,
+        address from,
+        address to,
+        uint256 amount
+    ) internal {
+        uint256 toBalanceBefore = IERC20(token).balanceOf(to);
+        (bool success, bytes memory returndata) = token.call(
+            abi.encodeWithSelector(
+                IERC20.transferFrom.selector,
+                from,
+                to,
+                amount
+            )
+        );
+        if (!success) revert TransferFailed(token, to, amount);
+        if (returndata.length > 0 && !abi.decode(returndata, (bool))) {
+            uint256 toBalanceAfter = IERC20(token).balanceOf(to);
+            // 兜底校验：仅当接收方余额确实增加了 amount 才视为成功。
+            bool credited = toBalanceAfter >= toBalanceBefore &&
+                (toBalanceAfter - toBalanceBefore == amount);
+            if (!credited) revert TransferFailed(token, to, amount);
+        }
     }
 
     // 允许直接接收 TRX。

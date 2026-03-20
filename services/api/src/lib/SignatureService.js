@@ -1,6 +1,6 @@
 import TronWeb from "tronweb";
 import { env } from "../config/env.js";
-import { getNativeTokenProfile } from "../config/tokenOptions.js";
+import { getNativeTokenProfile, loadTokenOptionsConfig } from "../config/tokenOptions.js";
 
 const TRON_CHAIN_ID = "3448148188";
 
@@ -29,18 +29,42 @@ function asUnixSeconds(value, field) {
   return seconds;
 }
 
-function normalizeTokenAddress(token) {
+function resolveTokenAddressByCode(value) {
+  const input = inputUpper(String(value || "").trim());
+  if (!input) return "";
+  const config = loadTokenOptionsConfig();
+  const hit = (config.defaultTokens || []).find((item) => {
+    const code = inputUpper(item?.code);
+    const symbol = inputUpper(item?.symbol);
+    return input === code || input === symbol;
+  });
+  return String(hit?.contractAddress || "").trim();
+}
+
+function normalizeTokenAddress(token, tokenAddress) {
   const native = getNativeTokenProfile();
   const input = String(token ?? "").trim();
+  const inputAddress = String(tokenAddress ?? "").trim();
   const inputLower = input.toLowerCase();
+  const inputAddressLower = inputAddress.toLowerCase();
   if (!input || inputUpper(input) === native.code || inputUpper(input) === native.symbol) {
     return nativeTokenAddress();
   }
   if (native.aliases.map((item) => String(item || "").toLowerCase()).includes(inputLower)) {
     return nativeTokenAddress();
   }
+  if (native.aliases.map((item) => String(item || "").toLowerCase()).includes(inputAddressLower)) {
+    return nativeTokenAddress();
+  }
+  const configuredByCode = resolveTokenAddressByCode(input) || resolveTokenAddressByCode(inputAddress);
+  if (configuredByCode && isValidTronAddress(configuredByCode)) {
+    return normalizeTronAddress(configuredByCode);
+  }
   if (!isValidTronAddress(input)) {
-    throw new Error("token must be TRX or a valid Tron address");
+    if (isValidTronAddress(inputAddress)) {
+      return normalizeTronAddress(inputAddress);
+    }
+    throw new Error("token must be TRX/token code or a valid Tron address");
   }
   return normalizeTronAddress(input);
 }
@@ -83,7 +107,7 @@ export function normalizeSharedPaymentRequest(params = {}) {
   const request = {
     projectId: asRequiredString(params.projectId, "projectId"),
     recipient: normalizeTronAddress(asRequiredString(params.recipient, "recipient")),
-    token: normalizeTokenAddress(params.token),
+    token: normalizeTokenAddress(params.token, params.tokenAddress),
     amount: asPositiveInteger(params.amount, "amount"),
     serialNo: asRequiredString(params.serialNo, "serialNo"),
     deadline: asUnixSeconds(params.deadline, "deadline"),
@@ -131,4 +155,3 @@ export function signPaymentRequest(params) {
   const paymentHash = buildPaymentHash(params);
   return TronWeb.Trx.signString(paymentHash.replace(/^0x/, ""), privateKey, true);
 }
-

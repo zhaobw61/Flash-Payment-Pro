@@ -413,11 +413,13 @@ export async function getAdminWithdrawals(req, res) {
   const projectId = String(req.query?.projectId || "").trim();
   const merchantId = String(req.query?.merchantId || "").trim();
   const token = String(req.query?.token || "").trim();
+  const source = String(req.query?.source || "").trim();
   const dateRange = buildDateQuery(req.query || {});
   if (status) query.status = status;
   if (projectId) query.projectId = projectId;
   if (merchantId) query.merchantId = merchantId;
   if (token) query.token = token;
+  if (source) query.source = source;
   if (dateRange) query.createdAt = dateRange;
 
   const [items, total] = await Promise.all([
@@ -425,6 +427,57 @@ export async function getAdminWithdrawals(req, res) {
     SettlementWithdrawalModel.countDocuments(query),
   ]);
   return ok(res, packPage(await enrichWithMerchant(items), total, page, pageSize));
+}
+
+export async function postAdminWithdrawalRecord(req, res) {
+  const txid = String(req.body?.txid || "").trim();
+  const token = String(req.body?.token || "TRX").trim().toUpperCase();
+  const tokenAddress = String(req.body?.tokenAddress || "").trim();
+  const amount = String(req.body?.amount || "").trim();
+  const amountSun = String(req.body?.amountSun || "").trim();
+  const toAddress = String(req.body?.toAddress || "").trim();
+  const walletAddress = String(req.body?.walletAddress || "").trim();
+  const contractAddress = String(req.body?.contractAddress || "").trim();
+  const status = String(req.body?.status || "submitted").trim();
+
+  if (!txid) return fail(res, 1102, "txid is required");
+  if (!amount) return fail(res, 1102, "amount is required");
+  if (!amountSun || !/^\d+$/.test(amountSun)) return fail(res, 1102, "amountSun must be a positive integer string");
+  if (!toAddress) return fail(res, 1102, "toAddress is required");
+  if (!walletAddress) return fail(res, 1102, "walletAddress is required");
+  if (!contractAddress) return fail(res, 1102, "contractAddress is required");
+
+  const existed = await SettlementWithdrawalModel.findOne({ merchantId: "__admin__", txid }).lean().exec();
+  if (existed) return ok(res, existed);
+
+  const now = new Date().toISOString();
+  const record = {
+    withdrawalId: newId("wd"),
+    merchantId: "__admin__",
+    projectId: "",
+    walletAddress,
+    contractAddress,
+    token,
+    tokenAddress,
+    amount,
+    amountSun,
+    toAddress,
+    status,
+    txid,
+    source: "admin_console",
+    createdAt: now,
+    updatedAt: now,
+    finishedAt: now,
+  };
+  await SettlementWithdrawalModel.create(record);
+  await logAdminAction(req, "admin.withdraw.record", "settlement_withdrawal", record.withdrawalId, "success", {
+    txid,
+    token,
+    amount,
+    amountSun,
+    toAddress,
+  });
+  return ok(res, record);
 }
 
 export async function getAdminWebhookDeliveries(req, res) {

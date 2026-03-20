@@ -24,6 +24,8 @@ export function buildPayParams(project, source) {
   const tokenCode = String(source.token || "").trim().toUpperCase();
   const tokenAddress = String(source.tokenAddress || "").trim();
   const tokenForSign = tokenCode === "TRX" ? "TRX" : (tokenAddress || source.token || "");
+  const tokenDecimals = Number(source.tokenDecimals ?? 6);
+  const displayAmount = String(source.displayAmount ?? source.amount ?? "");
 
   const normalized = normalizeSharedPaymentRequest({
     contractAddress: project.contractAddress,
@@ -44,6 +46,9 @@ export function buildPayParams(project, source) {
     serialNo: normalized.request.serialNo,
     deadline: normalized.request.deadline,
     token: tokenCode || "TRX",
+    tokenAddress: normalized.request.token,
+    tokenDecimals: Number.isFinite(tokenDecimals) && tokenDecimals >= 0 ? tokenDecimals : 6,
+    displayAmount,
     redirect: source.redirect || "",
     brand: source.brand || project.brandName || "flash-payment",
     lang: source.lang || "zh",

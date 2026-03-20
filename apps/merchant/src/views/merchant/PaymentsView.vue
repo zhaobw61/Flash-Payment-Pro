@@ -1,6 +1,6 @@
 <script setup>
 import { message } from "ant-design-vue";
-import { onMounted, reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref } from "vue";
 import { merchantApi } from "#/api/core/merchant";
 import { fmtDate } from "#/utils/format";
 import JsonDetailModal from "#/views/merchant/components/JsonDetailModal.vue";
@@ -9,6 +9,7 @@ import QueryTableSection from "#/views/merchant/components/QueryTableSection.vue
 const loading = ref(false);
 const projects = ref([]);
 const payments = ref([]);
+const tokenOptions = ref([]);
 const selected = ref(null);
 const detailOpen = ref(false);
 const paymentPagination = reactive({
@@ -28,6 +29,11 @@ const filter = reactive({
 async function loadProjects() {
   const resp = await merchantApi.listProjects({ page: 1, pageSize: 200 });
   projects.value = resp?.items || [];
+}
+
+async function loadTokenOptions() {
+  const resp = await merchantApi.getSystemTokens();
+  tokenOptions.value = resp?.items || [];
 }
 
 function dateStr(input) {
@@ -81,20 +87,85 @@ function handleTableChange(pagination) {
   });
 }
 
+function formatUnits(raw, decimals) {
+  const text = String(raw ?? "").trim();
+  if (!/^\d+$/.test(text)) return text || "-";
+  const unit = Math.max(0, Number(decimals ?? 6));
+  if (unit === 0) return text;
+  const digits = text.padStart(unit + 1, "0");
+  const intPart = digits.slice(0, -unit).replace(/^0+(?=\d)/, "");
+  const fracPart = digits.slice(-unit).replace(/0+$/, "");
+  return fracPart ? `${intPart}.${fracPart}` : intPart;
+}
+
+const nativeToken = computed(() => tokenOptions.value.find((item) => item.isNative) || null);
+const tokenByCode = computed(() => {
+  const map = new Map();
+  tokenOptions.value.forEach((item) => {
+    map.set(String(item.code || "").toUpperCase(), item);
+  });
+  return map;
+});
+const tokenByAddress = computed(() => {
+  const map = new Map();
+  tokenOptions.value.forEach((item) => {
+    const address = String(item.contractAddress || "").trim().toLowerCase();
+    if (address) map.set(address, item);
+  });
+  return map;
+});
+
+function normalizeTokenValue(value) {
+  return String(value || "").trim();
+}
+
+function inferToken(record = {}) {
+  const tokenRaw = normalizeTokenValue(record.token);
+  const tokenUpper = tokenRaw.toUpperCase();
+  const tokenLower = tokenRaw.toLowerCase();
+  if (
+    !tokenRaw
+    || tokenUpper === "TRX"
+    || tokenLower === "0x0000000000000000000000000000000000000000"
+    || tokenLower === "410000000000000000000000000000000000000000"
+  ) {
+    return tokenByCode.value.get("TRX") || nativeToken.value || { code: "TRX", decimals: 6 };
+  }
+
+  const codeHit = tokenByCode.value.get(tokenUpper);
+  if (codeHit) return codeHit;
+
+  const addrHit = tokenByAddress.value.get(tokenRaw.toLowerCase());
+  if (addrHit) return addrHit;
+
+  return {
+    code: tokenRaw.length > 16 ? `${tokenRaw.slice(0, 6)}...${tokenRaw.slice(-4)}` : tokenRaw,
+    decimals: 6,
+  };
+}
+
+function formatTokenAmount(record, field) {
+  const token = inferToken(record);
+  const value = String(record?.[field] ?? "").trim();
+  if (!value) return "-";
+  return `${formatUnits(value, token.decimals)} ${token.code}`;
+}
+
 const columns = [
   { title: "支付ID", dataIndex: "paymentId", key: "paymentId", width: 220 },
   { title: "订单ID", dataIndex: "orderId", key: "orderId", width: 220 },
   { title: "项目ID", dataIndex: "projectId", key: "projectId", width: 180 },
   { title: "交易Hash", dataIndex: "txHash", key: "txHash", width: 320 },
-  { title: "金额", dataIndex: "amount", key: "amount", width: 100 },
-  { title: "手续费", dataIndex: "fee", key: "fee", width: 100 },
+  { title: "币种", dataIndex: "token", key: "token", width: 120 },
+  { title: "金额", dataIndex: "amount", key: "amount", width: 160 },
+  { title: "手续费", dataIndex: "fee", key: "fee", width: 160 },
   { title: "状态", dataIndex: "status", key: "status", width: 100 },
   { title: "确认时间", dataIndex: "confirmedAt", key: "confirmedAt", width: 180 },
   { title: "操作", key: "actions", width: 120 },
 ];
 
 onMounted(async () => {
-  await loadProjects();
+  await Promise.all([loadProjects(), loadTokenOptions()]);
   await loadPayments();
 });
 </script>
@@ -159,6 +230,15 @@ onMounted(async () => {
           <template #bodyCell="{ column, record }">
             <template v-if="['paymentId', 'orderId', 'projectId', 'txHash'].includes(column.key)">
               <span class="mono">{{ record[column.key] || "-" }}</span>
+            </template>
+            <template v-else-if="column.key === 'token'">
+              {{ inferToken(record).code }}
+            </template>
+            <template v-else-if="column.key === 'amount'">
+              {{ formatTokenAmount(record, "amount") }}
+            </template>
+            <template v-else-if="column.key === 'fee'">
+              {{ formatTokenAmount(record, "fee") }}
             </template>
             <template v-else-if="column.key === 'status'">
               <a-tag :color="record.status === 'confirmed' ? 'green' : 'orange'">{{ record.status }}</a-tag>

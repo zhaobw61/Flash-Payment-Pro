@@ -285,16 +285,20 @@ async function pay() {
   if (!signature.value) throw new Error("缺少 signature");
 
   const client = requestClient();
+  const tokenCode = String(payParams.value.token || "").toUpperCase();
+  const tokenForPay = tokenCode === "TRX" ? "TRX" : (payParams.value.tokenAddress || payParams.value.token);
+  const callValue = tokenCode === "TRX" ? Number(payParams.value.amount) : 0;
   const { data } = await client.post("/api/tron/contracts/shared/pay", {
     contractAddress: payParams.value.contractAddress,
     projectId: payParams.value.projectId,
     recipient: payParams.value.recipient,
-    token: payParams.value.token,
+    token: tokenForPay,
+    tokenAddress: payParams.value.tokenAddress || "",
     amount: Number(payParams.value.amount),
     serialNo: payParams.value.serialNo,
     deadline: Number(payParams.value.deadline),
     signature: signature.value,
-    callValue: Number(payParams.value.amount),
+    callValue,
   });
 
   if (data.code !== 0) throw new Error(data.message || "发起支付失败");

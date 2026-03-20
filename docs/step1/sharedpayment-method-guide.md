@@ -36,7 +36,7 @@
 |---|---|---|
 | `projectId` | `string` | 项目 ID |
 | `recipient` | `address` | 商户地址 |
-| `token` | `address` | 当前只支持 `NATIVE_TOKEN`（TRX） |
+| `token` | `address` | `NATIVE_TOKEN` 表示 TRX；非零地址表示 TRC20 代币合约地址 |
 | `amount` | `uint256` | 支付金额（sun） |
 | `serialNo` | `string` | 业务唯一流水号 |
 | `deadline` | `uint256` | 订单过期时间（秒） |
@@ -92,7 +92,7 @@ const payRate = await contract.getMerchantPaymentFeeRate(merchantAddress).call()
 console.log(payRate);
 ```
 
-### 5.3 支付（用户）
+### 5.3 支付（用户，TRX）
 
 ```js
 const req = {
@@ -109,7 +109,24 @@ await contract.pay(req, signature).send({
 });
 ```
 
-### 5.4 商户提现 TRX 前预估 + 提现
+### 5.4 支付（用户，TRC20）
+
+```js
+const USDT = "41eca9bc828a3005b9a3b909f2cc5c2a54794de05f"; // Tron hex 地址
+const req = {
+  projectId: "proj_123",
+  recipient: merchantAddress,
+  token: USDT,
+  amount: "1500000", // 1.5 USDT（6 位精度）
+  serialNo: "MO-10002",
+  deadline: 1773729945
+};
+
+// 先确保用户对 SharedPayment 合约有足够 allowance，再调用 pay
+await contract.pay(req, signature).send({ callValue: 0 });
+```
+
+### 5.5 商户提现 TRX 前预估 + 提现
 
 ```js
 const NATIVE_TOKEN = "410000000000000000000000000000000000000000";
@@ -119,10 +136,21 @@ console.log(preview);
 await contract.withdrawTRX("5000000").send();
 ```
 
+### 5.6 商户提现 Token 前预估 + 提现
+
+```js
+const USDT = "41eca9bc828a3005b9a3b909f2cc5c2a54794de05f";
+const preview = await contract.previewWithdraw(merchantAddress, USDT, "1500000").call();
+console.log(preview);
+
+await contract.withdrawToken(USDT, "1500000").send();
+```
+
 ## 6. 常见错误
 
-- `TokenNotSupported`：在 `pay` 中传了非 TRX token，或错误调用 TRX/Token 提现方法。
+- `TokenNotSupported`：错误把 `address(0)` 传给 `withdrawToken/ownerWithdrawTokenFees/emergencyTokenRecover`。
 - `SerialNoUsed`：同一 `serialNo` 重复支付。
 - `ExpiredDeadline`：订单已过期。
 - `InsufficientBalance`：商户余额或手续费余额不足。
 - `ProjectPausedError`：合约被 `pause()`，支付/商户提现不可执行。
+- `TransferFailed`：TRX/TRC20 转账失败（常见于余额不足、allowance 不足、或代币合约返回异常）。

@@ -5,7 +5,7 @@
 当前开发只做一条最小可交付主链路：
 
 - 网络：`Tron Nile`
-- 代币：`TRX`
+- 代币：`TRX + TRC20`
 - 模式：`shared`（公共合约）
 - 范围：合约 + `services/api` + 监听 + Webhook
 
@@ -21,7 +21,7 @@
 
 - 独立部署合约（工厂/代理/专属合约）
 - 后台复杂运营能力（人工补单、审核流扩展）
-- 多链（`BSC`、`Tron Mainnet`）与 `TRC20`
+- 多链（`BSC`、`Tron Mainnet`）
 
 ---
 
@@ -142,7 +142,7 @@ Step 4 实施约束（强制）：
 
 目标：
 
-- 对 `shared + TRX + Nile` 做最小发布验收
+- 对 `shared + TRX/TRC20 + Nile` 做最小发布验收
 
 完成标准：
 

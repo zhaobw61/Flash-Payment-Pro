@@ -1,6 +1,7 @@
 import { getPayTheFlyProAbi } from "../integrations/tron/abiLoader.js";
 import { getTronWeb, hasSigner } from "../integrations/tron/tronClient.js";
 import { normalizeSharedPaymentRequest } from "../lib/SignatureService.js";
+import { getNativeTokenProfile } from "../config/tokenOptions.js";
 
 /**
  * 创建合约实例。
@@ -73,7 +74,10 @@ export async function sendSharedPay({
     request.deadline,
   ];
   const sendOptions = {
-    callValue: Number(callValue || amount || 0),
+    callValue:
+      normalized.request.token === getNativeTokenProfile().contractAddress
+        ? Number(callValue || amount || 0)
+        : 0,
     feeLimit: Number(feeLimit || 100_000_000),
     shouldPollResponse: false,
   };

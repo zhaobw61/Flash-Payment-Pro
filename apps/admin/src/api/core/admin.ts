@@ -61,6 +61,9 @@ export const adminApi = {
   listWithdrawals(params?: Record<string, any>) {
     return requestClient.get('/admin/settlements/withdrawals', { params });
   },
+  createAdminSettlementWithdrawal(data: Record<string, any>) {
+    return requestClient.post('/admin/settlements/withdrawals', data);
+  },
   listWebhookDeliveries(params?: Record<string, any>) {
     return requestClient.get('/admin/webhook-deliveries', { params });
   },

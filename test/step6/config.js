@@ -5,7 +5,7 @@ module.exports = {
   ownerPrivateKey: "",
   chain: "tron",
   projectId: "proj_c226e32503e1",
-  contractAddress: "TWevN1wBCDS3no1A5QMA8jt8GDkP51EPfC",
+  contractAddress: "TMjpj4zGYe5cm5PY53mQaTk5Qw2bhsWAzM",
   projectNamePrefix: "Step6-Final",
   webhookSecret: "step6-secret-001",
   webhookUrl: "http://127.0.0.1:8789/hook",

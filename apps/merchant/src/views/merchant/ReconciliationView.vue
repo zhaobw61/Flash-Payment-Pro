@@ -50,6 +50,7 @@ function resetFilters() {
 
 const columns = [
   { title: "日期", dataIndex: "date", key: "date", width: 140 },
+  { title: "币种", dataIndex: "token", key: "token", width: 100 },
   { title: "订单数", dataIndex: "orderCount", key: "orderCount", width: 120 },
   { title: "待确认订单", dataIndex: "pendingOrderCount", key: "pendingOrderCount", width: 140 },
   { title: "已确认支付", dataIndex: "confirmedPaymentCount", key: "confirmedPaymentCount", width: 140 },
