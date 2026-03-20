@@ -3,6 +3,7 @@ import {
   buildPayParams,
   createFixedPriceLink,
   disablePaymentLink,
+  enablePaymentLink,
   getPaymentLink,
   listPaymentLinks,
 } from "../services/PaymentLinkService.js";
@@ -56,7 +57,7 @@ export async function postPaymentLink(req, res) {
 }
 
 export async function getPaymentLinkList(req, res) {
-  return ok(res, { items: await listPaymentLinks(req.query.projectId, req.merchant.merchantId) });
+  return ok(res, await listPaymentLinks(req.query || {}, req.merchant.merchantId));
 }
 
 export async function getPaymentLinkDetail(req, res) {
@@ -69,6 +70,12 @@ export async function postDisablePaymentLink(req, res) {
   const link = await getPaymentLink(req.params.paymentLinkId);
   if (!link || link.merchantId !== req.merchant.merchantId) return fail(res, 3004, "payment link not found");
   return ok(res, await disablePaymentLink(req.params.paymentLinkId));
+}
+
+export async function postEnablePaymentLink(req, res) {
+  const link = await getPaymentLink(req.params.paymentLinkId);
+  if (!link || link.merchantId !== req.merchant.merchantId) return fail(res, 3004, "payment link not found");
+  return ok(res, await enablePaymentLink(req.params.paymentLinkId));
 }
 
 function newFixedSerialNo(paymentLinkId) {

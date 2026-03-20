@@ -9,6 +9,7 @@ const rootDir = path.resolve(__dirname, "..");
 const sourceArtifactPath = path.resolve(rootDir, "bin/contracts/tron/contracts/SharedPayment.json");
 const targetApiAbiPath = path.resolve(rootDir, "contracts/tron/abis/SharedPayment.abi.json");
 const targetWebAbiModulePath = path.resolve(rootDir, "apps/web/src/constants/sharedPaymentAbi.js");
+const targetMerchantAbiModulePath = path.resolve(rootDir, "apps/merchant/src/constants/sharedPaymentAbi.js");
 
 function ensureDir(filePath) {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
@@ -44,9 +45,11 @@ function syncArtifacts() {
 
   const apiAbiContent = `${JSON.stringify(abi, null, 2)}\n`;
   const webAbiModuleContent = buildWebAbiModule(abi);
+  const merchantAbiModuleContent = buildWebAbiModule(abi);
 
   const apiUpdated = writeFileIfChanged(targetApiAbiPath, apiAbiContent);
   const webUpdated = writeFileIfChanged(targetWebAbiModulePath, webAbiModuleContent);
+  const merchantUpdated = writeFileIfChanged(targetMerchantAbiModulePath, merchantAbiModuleContent);
 
   console.log(
     JSON.stringify(
@@ -55,6 +58,7 @@ function syncArtifacts() {
         targets: {
           apiAbi: { path: targetApiAbiPath, updated: apiUpdated },
           webAbiModule: { path: targetWebAbiModulePath, updated: webUpdated },
+          merchantAbiModule: { path: targetMerchantAbiModulePath, updated: merchantUpdated },
         },
       },
       null,

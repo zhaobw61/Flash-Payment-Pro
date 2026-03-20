@@ -1,6 +1,7 @@
 import { MerchantModel, ProjectModel } from "../models/index.js";
 import { newId } from "../utils/id.js";
 import { env } from "../config/env.js";
+import { packPage, parsePagination } from "../utils/pagination.js";
 
 const SHARED_PROJECT_MODE = "shared";
 const PROJECT_UPDATE_FIELDS = [
@@ -150,8 +151,24 @@ export async function createProject(payload, merchant) {
  * @param {string} merchantId 商户ID。
  * @returns {Promise<object[]>}
  */
-export async function listProjects(merchantId) {
-  return ProjectModel.find({ merchantId }).sort({ createdAt: -1 }).lean().exec();
+export async function listProjects(merchantId, filters = {}) {
+  const query = { merchantId };
+  const keyword = String(filters.keyword || "").trim();
+  if (filters.status) query.status = filters.status;
+  if (keyword) {
+    query.$or = [
+      { projectId: { $regex: keyword, $options: "i" } },
+      { name: { $regex: keyword, $options: "i" } },
+      { contractAddress: { $regex: keyword, $options: "i" } },
+    ];
+  }
+
+  const { page, pageSize, skip } = parsePagination(filters, { page: 1, pageSize: 20, maxPageSize: 200 });
+  const [items, total] = await Promise.all([
+    ProjectModel.find(query).sort({ createdAt: -1 }).skip(skip).limit(pageSize).lean().exec(),
+    ProjectModel.countDocuments(query).exec(),
+  ]);
+  return packPage(items, total, page, pageSize);
 }
 
 /**
@@ -196,4 +213,13 @@ export async function updateProject(projectId, payload) {
  */
 export async function disableProject(projectId) {
   return updateProject(projectId, { status: "disabled" });
+}
+
+/**
+ * 启用项目。
+ * @param {string} projectId 项目ID。
+ * @returns {Promise<object|null>}
+ */
+export async function enableProject(projectId) {
+  return updateProject(projectId, { status: "active" });
 }

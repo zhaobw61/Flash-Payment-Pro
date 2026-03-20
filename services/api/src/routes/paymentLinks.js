@@ -3,6 +3,7 @@ import {
   getPaymentLinkDetail,
   getPaymentLinkList,
   getPublicPaymentLinkDetail,
+  postEnablePaymentLink,
   postPublicPaymentLinkOrder,
   postDisablePaymentLink,
   postPaymentLink,
@@ -25,7 +26,7 @@ router.use("/api/payment-links", asyncHandler(attachMerchant));
 // 传参说明：请求体：projectId/name/amount(必填)、token/redirect/brand/lang/inWallet(可选)。
 router.post("/api/payment-links", asyncHandler(postPaymentLink));
 // 接口用途：查询支付链接列表。
-// 传参说明：查询参数：projectId(可选，按项目筛选)。
+// 传参说明：查询参数：projectId/status/keyword/dateFrom/dateTo/page/pageSize(均可选)。
 router.get("/api/payment-links", asyncHandler(getPaymentLinkList));
 // 接口用途：查询支付链接详情。
 // 传参说明：路径参数：paymentLinkId。
@@ -33,5 +34,9 @@ router.get("/api/payment-links/:paymentLinkId", asyncHandler(getPaymentLinkDetai
 // 接口用途：禁用支付链接。
 // 传参说明：路径参数：paymentLinkId；请求体：无。
 router.post("/api/payment-links/:paymentLinkId/disable", asyncHandler(postDisablePaymentLink));
+// 接口用途：启用支付链接。
+// 传参说明：路径参数：paymentLinkId；请求体：无。
+router.post("/api/payment-links/:paymentLinkId/enable", asyncHandler(postEnablePaymentLink));
+router.patch("/api/payment-links/:paymentLinkId/enable", asyncHandler(postEnablePaymentLink));
 
 export default router;

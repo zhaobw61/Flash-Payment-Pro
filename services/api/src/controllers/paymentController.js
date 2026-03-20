@@ -4,7 +4,7 @@ import { getLatestPaymentByOrderId, getPayment, listPayments } from "../services
 import { listDeliveries } from "../services/WebhookService.js";
 
 export async function getPaymentList(req, res) {
-  return ok(res, { items: await listPayments(req.query || {}, req.merchant.merchantId) });
+  return ok(res, await listPayments(req.query || {}, req.merchant.merchantId));
 }
 
 export async function getPaymentDetail(req, res) {
@@ -18,8 +18,8 @@ export async function getOrderStatus(req, res) {
   if (!order || order.merchantId !== req.merchant.merchantId) return fail(res, 3001, "order not found");
 
   const payment = await getLatestPaymentByOrderId(order.orderId);
-  const deliveries = await listDeliveries(order.projectId);
-  const delivery = deliveries.find((item) => item.payload?.orderId === order.orderId) || null;
+  const deliveryPage = await listDeliveries(order.projectId, { page: 1, pageSize: 100 });
+  const delivery = (deliveryPage.items || []).find((item) => item.payload?.orderId === order.orderId) || null;
 
   return ok(res, {
     orderId: order.orderId,

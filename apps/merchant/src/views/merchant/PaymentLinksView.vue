@@ -1,16 +1,33 @@
 <script setup>
 import { message, Modal } from "ant-design-vue";
-import { onMounted, reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref } from "vue";
 import { merchantApi } from "#/api/core/merchant";
-import { fmtDate, fmtJson } from "#/utils/format";
+import { fmtDate } from "#/utils/format";
+import FormActionModal from "#/views/merchant/components/FormActionModal.vue";
+import JsonDetailModal from "#/views/merchant/components/JsonDetailModal.vue";
+import QueryTableSection from "#/views/merchant/components/QueryTableSection.vue";
 
 const loading = ref(false);
 const submitting = ref(false);
 const projects = ref([]);
+const tokenOptions = ref([]);
 const links = ref([]);
-const createResult = ref(null);
+const createdLink = ref(null);
+const createOpen = ref(false);
+const detailOpen = ref(false);
+const selectedLink = ref(null);
+const linkPagination = reactive({
+  current: 1,
+  pageSize: 10,
+  total: 0,
+  showSizeChanger: true,
+  showTotal: (total) => `共 ${total} 条`,
+});
 const filter = reactive({
   projectId: "",
+  status: "",
+  keyword: "",
+  dateRange: [],
 });
 const form = reactive({
   projectId: "",
@@ -19,19 +36,46 @@ const form = reactive({
   token: "TRX",
 });
 
+function dateStr(input) {
+  if (!input) return "";
+  if (typeof input === "string") return input;
+  if (typeof input?.format === "function") return input.format("YYYY-MM-DD");
+  return "";
+}
+
 async function loadProjects() {
-  const resp = await merchantApi.listProjects();
+  const resp = await merchantApi.listProjects({ page: 1, pageSize: 200 });
   projects.value = (resp?.items || []).filter((x) => x.status === "active");
   if (!form.projectId && projects.value[0]?.projectId) form.projectId = projects.value[0].projectId;
 }
 
-async function loadLinks() {
+async function loadTokenOptions() {
+  try {
+    const resp = await merchantApi.getSystemTokens();
+    tokenOptions.value = resp?.items || [];
+    if (!form.token && tokenOptions.value[0]?.code) form.token = tokenOptions.value[0].code;
+  } catch (error) {
+    message.error(error?.message || "加载代币选项失败");
+  }
+}
+
+async function loadLinks(params = {}) {
   loading.value = true;
   try {
+    const [dateFromRaw, dateToRaw] = filter.dateRange || [];
     const resp = await merchantApi.listPaymentLinks({
       projectId: filter.projectId || undefined,
+      status: filter.status || undefined,
+      keyword: filter.keyword || undefined,
+      dateFrom: dateStr(dateFromRaw) || undefined,
+      dateTo: dateStr(dateToRaw) || undefined,
+      page: params.page ?? linkPagination.current,
+      pageSize: params.pageSize ?? linkPagination.pageSize,
     });
     links.value = resp?.items || [];
+    linkPagination.current = Number(resp?.page || 1);
+    linkPagination.pageSize = Number(resp?.pageSize || linkPagination.pageSize);
+    linkPagination.total = Number(resp?.total || 0);
   } finally {
     loading.value = false;
   }
@@ -49,11 +93,12 @@ async function createLink() {
       name: form.name.trim(),
       amount: form.amount,
       token: form.token,
+      tokenAddress: selectedTokenOption.value?.contractAddress || undefined,
     });
-    createResult.value = resp;
+    createdLink.value = resp;
     message.success("固定收款码创建成功");
     form.name = "";
-    await loadLinks();
+    await loadLinks({ page: 1 });
   } catch (error) {
     message.error(error?.message || "创建固定收款码失败");
   } finally {
@@ -73,10 +118,80 @@ async function disableLink(paymentLinkId) {
   });
 }
 
+async function enableLink(paymentLinkId) {
+  Modal.confirm({
+    title: "确认启用固定收款码",
+    content: "启用后买家可以继续使用该收款码支付。",
+    onOk: async () => {
+      await merchantApi.enablePaymentLink(paymentLinkId);
+      message.success("固定收款码已启用");
+      await loadLinks();
+    },
+  });
+}
+
 function copyText(text) {
   navigator.clipboard.writeText(text || "");
   message.success("已复制");
 }
+
+function openDetail(record) {
+  selectedLink.value = record;
+  detailOpen.value = true;
+}
+
+function openCreateModal() {
+  createdLink.value = null;
+  createOpen.value = true;
+}
+
+function resetFilters() {
+  filter.projectId = "";
+  filter.status = "";
+  filter.keyword = "";
+  filter.dateRange = [];
+  loadLinks({ page: 1 });
+}
+
+function handleTableChange(pagination) {
+  loadLinks({
+    page: pagination.current,
+    pageSize: pagination.pageSize,
+  });
+}
+
+function continueCreate() {
+  createdLink.value = null;
+  form.name = "";
+}
+
+function openCheckoutUrl(url) {
+  const raw = String(url || "").trim();
+  if (!raw) {
+    message.warning("暂无收款链接");
+    return;
+  }
+  const target = raw.startsWith("/") ? `${window.location.origin}${raw}` : raw;
+  window.open(target, "_blank", "noopener,noreferrer");
+}
+
+function viewCreatedLinkDetail() {
+  selectedLink.value = createdLink.value;
+  detailOpen.value = true;
+}
+
+const selectedTokenOption = computed(() =>
+  tokenOptions.value.find((item) => item.code === form.token),
+);
+
+const tokenSelectOptions = computed(() =>
+  tokenOptions.value.map((item) => ({
+    label: item.isNative
+      ? `${item.code}（原生）`
+      : `${item.code}（${item.name || item.symbol || "Token"}）`,
+    value: item.code,
+  })),
+);
 
 const columns = [
   { title: "收款码ID", dataIndex: "paymentLinkId", key: "paymentLinkId", width: 240 },
@@ -87,11 +202,12 @@ const columns = [
   { title: "状态", dataIndex: "status", key: "status", width: 110 },
   { title: "checkoutUrl", dataIndex: "checkoutUrl", key: "checkoutUrl", width: 280 },
   { title: "创建时间", dataIndex: "createdAt", key: "createdAt", width: 180 },
-  { title: "操作", key: "actions", width: 160 },
+  { title: "操作", key: "actions", width: 230 },
 ];
 
 onMounted(async () => {
   await loadProjects();
+  await loadTokenOptions();
   await loadLinks();
 });
 </script>
@@ -99,33 +215,14 @@ onMounted(async () => {
 <template>
   <div class="page">
     <a-space direction="vertical" size="large" style="width: 100%">
-      <a-card title="创建固定收款码" :bordered="false">
-        <a-form layout="inline">
-          <a-form-item label="项目" required>
-            <a-select
-              v-model:value="form.projectId"
-              style="width: 280px"
-              :options="projects.map((x) => ({ label: `${x.name} (${x.projectId})`, value: x.projectId }))"
-            />
-          </a-form-item>
-          <a-form-item label="名称" required>
-            <a-input v-model:value="form.name" placeholder="例如：苹果 10 元/斤" style="width: 220px" />
-          </a-form-item>
-          <a-form-item label="金额" required>
-            <a-input v-model:value="form.amount" style="width: 120px" />
-          </a-form-item>
-          <a-form-item label="币种">
-            <a-input v-model:value="form.token" style="width: 100px" />
-          </a-form-item>
-          <a-form-item>
-            <a-button type="primary" :loading="submitting" @click="createLink">创建</a-button>
-          </a-form-item>
-        </a-form>
-      </a-card>
+      <section class="page-hero page-hero--links">
+        <h2 class="page-hero-title">固定收款管理</h2>
+        <p class="page-hero-desc">配置长期有效的收款入口，支持扫码复用与自动生成新订单。</p>
+      </section>
 
-      <a-card title="固定收款码列表" :bordered="false">
-        <template #extra>
-          <a-space>
+      <QueryTableSection title="固定收款码列表">
+        <template #query>
+          <a-form-item label="项目">
             <a-select
               v-model:value="filter.projectId"
               allow-clear
@@ -133,11 +230,46 @@ onMounted(async () => {
               style="width: 280px"
               :options="projects.map((x) => ({ label: `${x.name} (${x.projectId})`, value: x.projectId }))"
             />
-            <a-button @click="loadLinks">查询</a-button>
-          </a-space>
+          </a-form-item>
+          <a-form-item label="状态">
+            <a-select
+              v-model:value="filter.status"
+              allow-clear
+              placeholder="状态"
+              style="width: 140px"
+              :options="[
+                { label: 'active', value: 'active' },
+                { label: 'disabled', value: 'disabled' },
+              ]"
+            />
+          </a-form-item>
+          <a-form-item label="关键词">
+            <a-input
+              v-model:value="filter.keyword"
+              allow-clear
+              placeholder="按名称或收款码ID筛选"
+              style="width: 220px"
+            />
+          </a-form-item>
+          <a-form-item label="时间范围">
+            <a-range-picker v-model:value="filter.dateRange" style="width: 280px" />
+          </a-form-item>
+        </template>
+        <template #queryActions>
+          <a-button type="primary" @click="openCreateModal">新建收款码</a-button>
+          <a-button type="primary" @click="loadLinks({ page: 1 })">查询</a-button>
+          <a-button @click="resetFilters">重置</a-button>
         </template>
 
-        <a-table :columns="columns" :data-source="links" :loading="loading" row-key="paymentLinkId" :scroll="{ x: 1750 }">
+        <a-table
+          :columns="columns"
+          :data-source="links"
+          :loading="loading"
+          row-key="paymentLinkId"
+          :scroll="{ x: 1750 }"
+          :pagination="linkPagination"
+          @change="handleTableChange"
+        >
           <template #bodyCell="{ column, record }">
             <template v-if="['paymentLinkId', 'projectId'].includes(column.key)">
               <span class="mono">{{ record[column.key] }}</span>
@@ -153,19 +285,77 @@ onMounted(async () => {
             </template>
             <template v-else-if="column.key === 'actions'">
               <a-space>
+                <a-button size="small" @click="openDetail(record)">详情</a-button>
                 <a-button size="small" @click="copyText(record.checkoutUrl)">复制链接</a-button>
-                <a-button size="small" danger :disabled="record.status !== 'active'" @click="disableLink(record.paymentLinkId)">
-                  禁用
+                <a-button
+                  size="small"
+                  :type="record.status === 'active' ? 'default' : 'primary'"
+                  :danger="record.status === 'active'"
+                  @click="record.status === 'active' ? disableLink(record.paymentLinkId) : enableLink(record.paymentLinkId)"
+                >
+                  {{ record.status === "active" ? "禁用" : "启用" }}
                 </a-button>
               </a-space>
             </template>
           </template>
         </a-table>
-      </a-card>
-
-      <a-card v-if="createResult" title="最近创建结果" :bordered="false">
-        <pre class="json-block">{{ fmtJson(createResult) }}</pre>
-      </a-card>
+      </QueryTableSection>
     </a-space>
+
+    <FormActionModal
+      v-model:open="createOpen"
+      title="新建固定收款码"
+      :loading="submitting"
+      ok-text="创建"
+      @submit="createLink"
+    >
+      <a-form layout="vertical" class="form-grid">
+        <a-row :gutter="[16, 0]">
+          <a-col :xs="24" :md="12">
+            <a-form-item label="项目" required>
+              <a-select
+                v-model:value="form.projectId"
+                :options="projects.map((x) => ({ label: `${x.name} (${x.projectId})`, value: x.projectId }))"
+              />
+            </a-form-item>
+          </a-col>
+          <a-col :xs="24" :md="12">
+            <a-form-item label="名称" required>
+              <a-input v-model:value="form.name" placeholder="例如：苹果 10 元/斤" />
+            </a-form-item>
+          </a-col>
+          <a-col :xs="12" :md="6">
+            <a-form-item label="金额" required>
+              <a-input v-model:value="form.amount" />
+            </a-form-item>
+          </a-col>
+          <a-col :xs="12" :md="6">
+            <a-form-item label="币种">
+              <a-select
+                v-model:value="form.token"
+                :options="tokenSelectOptions"
+                placeholder="选择代币"
+              />
+            </a-form-item>
+          </a-col>
+        </a-row>
+      </a-form>
+      <a-alert
+        v-if="createdLink?.checkoutUrl"
+        type="success"
+        show-icon
+        style="margin-top: 6px"
+        message="固定收款码创建成功"
+        :description="createdLink.checkoutUrl"
+      />
+      <a-space v-if="createdLink" style="margin-top: 10px">
+        <a-button @click="continueCreate">继续创建</a-button>
+        <a-button type="primary" @click="copyText(createdLink.checkoutUrl)">立即复制链接</a-button>
+        <a-button @click="openCheckoutUrl(createdLink.checkoutUrl)">打开收款页</a-button>
+        <a-button @click="viewCreatedLinkDetail">查看详情</a-button>
+      </a-space>
+    </FormActionModal>
+
+    <JsonDetailModal v-model:open="detailOpen" title="固定收款码详情" :value="selectedLink" />
   </div>
 </template>

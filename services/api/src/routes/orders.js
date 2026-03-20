@@ -16,7 +16,7 @@ router.use("/api/orders", asyncHandler(attachMerchant));
 // 传参说明：请求体：projectId(必填)、merchantOrderNo(必填)、amount(必填)、token/redirect/expiredAt(可选)。
 router.post("/api/orders", asyncHandler(postOrder));
 // 接口用途：查询当前商户订单列表。
-// 传参说明：查询参数：projectId(可选，按项目筛选)。
+// 传参说明：查询参数：projectId/status/merchantOrderNo/dateFrom/dateTo/page/pageSize(均可选)。
 router.get("/api/orders", asyncHandler(getOrderList));
 // 接口用途：查询订单详情。
 // 传参说明：路径参数：orderId。

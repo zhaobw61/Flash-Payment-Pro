@@ -107,3 +107,31 @@ export async function getTransactionInfo(txHash) {
   const info = await tronWeb.trx.getTransactionInfo(txHash);
   return { tx, info };
 }
+
+/**
+ * 调用共享合约任意写方法（用于提现/管理类接口）。
+ * @param {object} params 交易参数。
+ * @returns {Promise<{txid: string}>}
+ */
+export async function sendSharedMethod({
+  contractAddress,
+  method,
+  args = [],
+  callValue = 0,
+  feeLimit = 100_000_000,
+}) {
+  if (!hasSigner()) throw new Error("TRON_PRIVATE_KEY is required for state-changing contract calls");
+  if (!contractAddress) throw new Error("contractAddress is required");
+  if (!method) throw new Error("method is required");
+
+  const contract = await getContract(getPayTheFlyProAbi(), contractAddress);
+  const fn = contract?.[method];
+  if (typeof fn !== "function") throw new Error(`shared method not found: ${method}`);
+
+  const txid = await fn(...args).send({
+    callValue: Number(callValue || 0),
+    feeLimit: Number(feeLimit || 100_000_000),
+    shouldPollResponse: false,
+  });
+  return { txid };
+}

@@ -1,4 +1,5 @@
 import { createApp, watchEffect } from 'vue';
+import Antd from 'ant-design-vue';
 
 import { registerAccessDirective } from '@vben/access';
 import { registerLoadingDirective } from '@vben/common-ui/es/loading';
@@ -34,6 +35,7 @@ async function bootstrap(namespace: string) {
   // });
 
   const app = createApp(App);
+  app.use(Antd);
 
   // 注册v-loading指令
   registerLoadingDirective(app, {

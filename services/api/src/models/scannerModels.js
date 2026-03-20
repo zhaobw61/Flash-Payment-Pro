@@ -80,6 +80,8 @@ const scannerBatchSchema = new Schema(
     paymentsInserted: { type: Number, default: 0 },
     /** 推进订单 confirmed 数。 */
     ordersConfirmed: { type: Number, default: 0 },
+    /** 新增或更新提现记录数。 */
+    withdrawalsRecorded: { type: Number, default: 0 },
     /** 因幂等被跳过的事件数。 */
     idempotentSkipped: { type: Number, default: 0 },
     /** 是否包含业务数据（匹配订单）。 */

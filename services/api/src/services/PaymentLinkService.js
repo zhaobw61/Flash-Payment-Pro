@@ -1,6 +1,7 @@
 import { PaymentLinkModel } from "../models/index.js";
 import { newId } from "../utils/id.js";
 import { normalizeSharedPaymentRequest } from "../lib/SignatureService.js";
+import { normalizeDateRange, packPage, parsePagination } from "../utils/pagination.js";
 
 function normalizeFixedLinkUrls(link) {
   if (!link) return link;
@@ -93,11 +94,29 @@ export async function createFixedPriceLink(payload, project, merchantId) {
  * @param {string} merchantId 商户ID。
  * @returns {Promise<object[]>}
  */
-export async function listPaymentLinks(projectId, merchantId) {
+export async function listPaymentLinks(filters = {}, merchantId) {
   const query = { merchantId };
-  if (projectId) query.projectId = projectId;
-  const items = await PaymentLinkModel.find(query).sort({ createdAt: -1 }).lean().exec();
-  return items.map(normalizeFixedLinkUrls);
+  if (filters.projectId) query.projectId = filters.projectId;
+  if (filters.status) query.status = filters.status;
+
+  const keyword = String(filters.keyword || "").trim();
+  if (keyword) {
+    query.$or = [
+      { paymentLinkId: { $regex: keyword, $options: "i" } },
+      { name: { $regex: keyword, $options: "i" } },
+    ];
+  }
+
+  const createdAtRange = normalizeDateRange(filters);
+  if (createdAtRange) query.createdAt = createdAtRange;
+
+  const { page, pageSize, skip } = parsePagination(filters, { page: 1, pageSize: 20, maxPageSize: 200 });
+  const [items, total] = await Promise.all([
+    PaymentLinkModel.find(query).sort({ createdAt: -1 }).skip(skip).limit(pageSize).lean().exec(),
+    PaymentLinkModel.countDocuments(query).exec(),
+  ]);
+
+  return packPage(items.map(normalizeFixedLinkUrls), total, page, pageSize);
 }
 
 /**
@@ -120,5 +139,18 @@ export async function disablePaymentLink(paymentLinkId) {
   if (!old) return null;
   const updated = { ...old, status: "disabled" };
   await PaymentLinkModel.updateOne({ paymentLinkId }, { $set: { status: "disabled" } }).exec();
+  return updated;
+}
+
+/**
+ * 启用支付链接。
+ * @param {string} paymentLinkId 支付链接ID。
+ * @returns {Promise<object|null>}
+ */
+export async function enablePaymentLink(paymentLinkId) {
+  const old = await getPaymentLink(paymentLinkId);
+  if (!old) return null;
+  const updated = { ...old, status: "active" };
+  await PaymentLinkModel.updateOne({ paymentLinkId }, { $set: { status: "active" } }).exec();
   return updated;
 }

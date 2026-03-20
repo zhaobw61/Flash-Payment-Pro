@@ -8,7 +8,6 @@ const projects = ref([]);
 const deliveries = ref([]);
 const loading = ref(false);
 const saving = ref(false);
-const hasExisting = ref(false);
 const selectedProjectId = ref("");
 const currentConfig = ref(null);
 const form = reactive({
@@ -36,7 +35,6 @@ async function loadWebhookData() {
 
     currentConfig.value = configResp;
     deliveries.value = deliveriesResp?.items || [];
-    hasExisting.value = Boolean(configResp);
 
     if (configResp) {
       form.url = configResp.url || "";
@@ -70,7 +68,6 @@ async function saveConfig() {
         secret: form.secret || undefined,
         enabled: form.enabled,
       },
-      hasExisting.value,
     );
     message.success("Webhook 配置已保存");
     await loadWebhookData();
@@ -112,6 +109,11 @@ onMounted(async () => {
 <template>
   <div class="page">
     <a-space direction="vertical" size="large" style="width: 100%">
+      <section class="page-hero page-hero--webhook">
+        <h2 class="page-hero-title">Webhook 交付中心</h2>
+        <p class="page-hero-desc">管理回调配置与投递生命周期，保障通知可验签、可追踪、可重试。</p>
+      </section>
+
       <a-card title="Webhook 配置" :loading="loading" :bordered="false">
         <a-form layout="vertical">
           <a-row :gutter="[16, 0]">

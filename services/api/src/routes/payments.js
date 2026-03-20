@@ -9,7 +9,7 @@ router.use("/api/payments", asyncHandler(attachMerchant));
 router.use("/api/orders", asyncHandler(attachMerchant));
 
 // 接口用途：查询支付记录列表。
-// 传参说明：查询参数：projectId/status/txHash(均可选)。
+// 传参说明：查询参数：projectId/status/txHash/dateFrom/dateTo/page/pageSize(均可选)。
 router.get("/api/payments", asyncHandler(getPaymentList));
 // 接口用途：查询支付记录详情。
 // 传参说明：路径参数：paymentId。

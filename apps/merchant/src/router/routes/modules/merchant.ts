@@ -2,70 +2,69 @@ import type { RouteRecordRaw } from 'vue-router';
 
 const routes: RouteRecordRaw[] = [
   {
+    name: 'MerchantDashboard',
+    path: '/merchant/dashboard',
+    component: () => import('#/views/merchant/DashboardView.vue'),
     meta: {
-      icon: 'lucide:layout-dashboard',
+      affixTab: true,
+      icon: 'mdi:view-dashboard-outline',
       order: -1,
-      title: '商户工作台',
+      title: '仪表盘',
     },
-    name: 'Merchant',
-    path: '/merchant',
-    children: [
-      {
-        name: 'MerchantDashboard',
-        path: '/merchant/dashboard',
-        component: () => import('#/views/merchant/DashboardView.vue'),
-        meta: {
-          affixTab: true,
-          icon: 'lucide:gauge',
-          title: '仪表盘',
-        },
-      },
-      {
-        name: 'MerchantProjects',
-        path: '/merchant/projects',
-        component: () => import('#/views/merchant/ProjectsView.vue'),
-        meta: {
-          icon: 'lucide:folder-kanban',
-          title: '项目管理',
-        },
-      },
-      {
-        name: 'MerchantOrders',
-        path: '/merchant/orders',
-        component: () => import('#/views/merchant/OrdersView.vue'),
-        meta: {
-          icon: 'lucide:shopping-cart',
-          title: '订单管理',
-        },
-      },
-      {
-        name: 'MerchantPaymentLinks',
-        path: '/merchant/payment-links',
-        component: () => import('#/views/merchant/PaymentLinksView.vue'),
-        meta: {
-          icon: 'lucide:link',
-          title: '固定收款',
-        },
-      },
-      {
-        name: 'MerchantPayments',
-        path: '/merchant/payments',
-        component: () => import('#/views/merchant/PaymentsView.vue'),
-        meta: {
-          icon: 'lucide:receipt',
-          title: '支付记录',
-        },
-      },
-      {
-        name: 'MerchantWebhooks',
-        path: '/merchant/webhooks',
-        component: () => import('#/views/merchant/WebhookView.vue'),
-        meta: {
-          icon: 'lucide:send',
-          title: 'Webhook',
-        },
-      },
-    ],
+  },
+  {
+    name: 'MerchantProjects',
+    path: '/merchant/projects',
+    component: () => import('#/views/merchant/ProjectsView.vue'),
+    meta: {
+      icon: 'mdi:folder-cog-outline',
+      title: '项目管理',
+    },
+  },
+  {
+    name: 'MerchantOrders',
+    path: '/merchant/orders',
+    component: () => import('#/views/merchant/OrdersView.vue'),
+    meta: {
+      icon: 'mdi:cart-outline',
+      title: '订单管理',
+    },
+  },
+  {
+    name: 'MerchantPaymentLinks',
+    path: '/merchant/payment-links',
+    component: () => import('#/views/merchant/PaymentLinksView.vue'),
+    meta: {
+      icon: 'mdi:qrcode-scan',
+      title: '固定收款',
+    },
+  },
+  {
+    name: 'MerchantPayments',
+    path: '/merchant/payments',
+    component: () => import('#/views/merchant/PaymentsView.vue'),
+    meta: {
+      icon: 'mdi:receipt-text-outline',
+      title: '支付记录',
+    },
+  },
+  {
+    name: 'MerchantSettlements',
+    path: '/merchant/settlements',
+    component: () => import('#/views/merchant/SettlementsView.vue'),
+    meta: {
+      icon: 'mdi:bank-transfer-out',
+      title: '提现中心',
+    },
+  },
+  {
+    name: 'MerchantReconciliation',
+    path: '/merchant/reconciliation',
+    component: () => import('#/views/merchant/ReconciliationView.vue'),
+    meta: {
+      icon: 'mdi:table-check',
+      title: '对账中心',
+    },
   },
 ];
 

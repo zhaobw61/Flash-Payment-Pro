@@ -1,9 +1,10 @@
 import { tronConfig } from "../config/tron.js";
-import { ScannerBatchModel, ScannerCursorModel, ScannerLockModel } from "../models/index.js";
+import { MerchantModel, ScannerBatchModel, ScannerCursorModel, ScannerLockModel } from "../models/index.js";
 import { getTronWeb } from "../integrations/tron/tronClient.js";
 import { findOrderByProjectAndSerialNo, markOrderConfirmed } from "./OrderService.js";
 import { upsertPaymentFromTronEvent } from "./PaymentRecordService.js";
 import { deliverEvent, getConfig, pushDelivery } from "./WebhookService.js";
+import { upsertSettlementWithdrawalFromTronEvent } from "./SettlementService.js";
 import { error, errorMeta, info } from "../utils/logger.js";
 
 /** 扫块监听器运行时状态。 */
@@ -51,6 +52,7 @@ function createBatchMetrics(fromBlock, toBlock, latestConfirmedBlock) {
     businessMatched: 0,
     paymentsInserted: 0,
     ordersConfirmed: 0,
+    withdrawalsRecorded: 0,
     idempotentSkipped: 0,
     serialNos: [],
     txHashes: [],
@@ -77,6 +79,7 @@ async function saveScannerBatchRecord(payload = {}) {
     businessMatched: Number(payload.businessMatched || 0),
     paymentsInserted: Number(payload.paymentsInserted || 0),
     ordersConfirmed: Number(payload.ordersConfirmed || 0),
+    withdrawalsRecorded: Number(payload.withdrawalsRecorded || 0),
     idempotentSkipped: Number(payload.idempotentSkipped || 0),
     hasBusinessData: Boolean(payload.hasBusinessData),
     serialNos: Array.isArray(payload.serialNos) ? payload.serialNos.slice(0, BATCH_EXAMPLE_LIMIT) : [],
@@ -215,25 +218,39 @@ function toTimestampMs(input) {
 function parseEventResult(raw) {
   const result = raw?.result?.result || raw?.result || {};
   const eventName = raw?.event_name || raw?.eventName || "";
-  if (eventName !== "PaymentReceived") return null;
+  if (!["PaymentReceived", "MerchantWithdrawn"].includes(eventName)) return null;
 
   const eventIndexRaw = raw?.event_index ?? raw?.eventIndex ?? raw?.log_index ?? raw?.logIndex ?? 0;
   const eventIndex = Number(eventIndexRaw);
 
-  return {
+  const parsed = {
     eventName,
-    projectId: result.projectId,
-    serialNo: result.serialNo,
-    amount: result.amount,
-    fee: result.fee,
-    token: result.token,
-    recipient: result.recipient,
-    payer: result.payer,
     blockNumber: Number(raw?.block_number || raw?.blockNumber || 0),
     txHash: raw?.transaction_id || raw?.transactionId || raw?.transaction || "",
     eventIndex: Number.isFinite(eventIndex) ? eventIndex : 0,
     timestamp: raw?.block_timestamp || raw?.timestamp || Date.now(),
+    contractAddress: raw?.contract_address || raw?.contractAddress || state.contractAddress,
     rawEvent: raw,
+  };
+  if (eventName === "PaymentReceived") {
+    return {
+      ...parsed,
+      projectId: result.projectId,
+      serialNo: result.serialNo,
+      amount: result.amount,
+      fee: result.fee,
+      token: result.token,
+      recipient: result.recipient,
+      payer: result.payer,
+    };
+  }
+  return {
+    ...parsed,
+    merchant: result.merchant,
+    token: result.token,
+    grossAmount: result.grossAmount,
+    fee: result.fee,
+    netAmount: result.netAmount,
   };
 }
 
@@ -328,35 +345,100 @@ async function getLatestConfirmedBlockNumber() {
 async function fetchEventsByBlockRange(contractAddress, fromBlock, toBlock) {
   const limit = 200;
   const items = [];
-  let fingerprint = "";
+  const eventNames = ["PaymentReceived", "MerchantWithdrawn"];
 
-  while (true) {
-    const search = new URLSearchParams({
-      only_confirmed: "true",
-      order_by: "block_timestamp,asc",
-      event_name: "PaymentReceived",
-      min_block_number: String(fromBlock),
-      max_block_number: String(toBlock),
-      limit: String(limit),
-    });
-    if (fingerprint) search.set("fingerprint", fingerprint);
+  for (const eventName of eventNames) {
+    let fingerprint = "";
+    while (true) {
+      const search = new URLSearchParams({
+        only_confirmed: "true",
+        order_by: "block_timestamp,asc",
+        event_name: eventName,
+        min_block_number: String(fromBlock),
+        max_block_number: String(toBlock),
+        limit: String(limit),
+      });
+      if (fingerprint) search.set("fingerprint", fingerprint);
 
-    const url = `${tronConfig.fullHost}/v1/contracts/${contractAddress}/events?${search.toString()}`;
-    const response = await fetch(url, {
-      headers: tronConfig.apiKey ? { "TRON-PRO-API-KEY": tronConfig.apiKey } : undefined,
-    });
+      const url = `${tronConfig.fullHost}/v1/contracts/${contractAddress}/events?${search.toString()}`;
+      const response = await fetch(url, {
+        headers: tronConfig.apiKey ? { "TRON-PRO-API-KEY": tronConfig.apiKey } : undefined,
+      });
 
-    if (!response.ok) throw new Error(`fetch events failed: ${response.status}`);
+      if (!response.ok) throw new Error(`fetch events failed: ${response.status}`);
 
-    const json = await response.json();
-    const page = normalizeEvents(json);
-    items.push(...page);
-    const next = json?.meta?.fingerprint || json?.fingerprint || "";
-    if (!next || page.length < limit) break;
-    fingerprint = next;
+      const json = await response.json();
+      const page = normalizeEvents(json);
+      items.push(...page);
+      const next = json?.meta?.fingerprint || json?.fingerprint || "";
+      if (!next || page.length < limit) break;
+      fingerprint = next;
+    }
   }
 
-  return items;
+  return items.sort((a, b) => {
+    const ta = Number(a?.block_timestamp || a?.timestamp || 0);
+    const tb = Number(b?.block_timestamp || b?.timestamp || 0);
+    if (ta !== tb) return ta - tb;
+    const ia = Number(a?.event_index ?? a?.eventIndex ?? a?.log_index ?? a?.logIndex ?? 0);
+    const ib = Number(b?.event_index ?? b?.eventIndex ?? b?.log_index ?? b?.logIndex ?? 0);
+    return ia - ib;
+  });
+}
+
+function normalizeWalletKey(address) {
+  const input = String(address || "").trim();
+  if (!input) return "";
+  const tronWeb = getTronWeb();
+  try {
+    if (input.startsWith("41") || input.startsWith("0x")) {
+      return `tron:${String(tronWeb.address.fromHex(input)).toLowerCase()}`;
+    }
+  } catch {
+    // ignore
+  }
+  return `tron:${input.toLowerCase()}`;
+}
+
+async function processMerchantWithdrawEvent(parsed) {
+  const walletKey = normalizeWalletKey(parsed.merchant);
+  if (!walletKey) return { parsed: true, matchedOrder: false, paymentInserted: false, orderConfirmed: false, idempotentSkipped: false, withdrawalRecorded: false };
+
+  const merchant = await MerchantModel.findOne({ walletKey }).lean().exec();
+  if (!merchant) {
+    return {
+      parsed: true,
+      matchedOrder: false,
+      paymentInserted: false,
+      orderConfirmed: false,
+      idempotentSkipped: false,
+      withdrawalRecorded: false,
+      txHash: parsed.txHash,
+    };
+  }
+
+  const write = await upsertSettlementWithdrawalFromTronEvent({
+    merchantId: merchant.merchantId,
+    contractAddress: parsed.contractAddress || state.contractAddress,
+    txHash: parsed.txHash,
+    eventIndex: parsed.eventIndex,
+    merchantAddress: parsed.merchant,
+    tokenAddress: parsed.token,
+    grossAmountSun: parsed.grossAmount,
+    feeSun: parsed.fee,
+    netAmountSun: parsed.netAmount,
+    blockTimestamp: parsed.timestamp,
+  });
+
+  return {
+    parsed: true,
+    matchedOrder: Boolean(write?.record),
+    paymentInserted: false,
+    orderConfirmed: false,
+    idempotentSkipped: Boolean(write && !write.inserted && !write.updated),
+    withdrawalRecorded: Boolean(write && (write.inserted || write.updated)),
+    txHash: parsed.txHash,
+  };
 }
 
 /**
@@ -367,7 +449,10 @@ async function fetchEventsByBlockRange(contractAddress, fromBlock, toBlock) {
 async function processEvent(event) {
   const parsed = parseEventResult(event);
   if (!parsed || !parsed.projectId || !parsed.serialNo || !parsed.txHash) {
-    return { parsed: false, matchedOrder: false, paymentInserted: false, orderConfirmed: false, idempotentSkipped: false };
+    if (parsed?.eventName === "MerchantWithdrawn") {
+      return processMerchantWithdrawEvent(parsed);
+    }
+    return { parsed: false, matchedOrder: false, paymentInserted: false, orderConfirmed: false, idempotentSkipped: false, withdrawalRecorded: false };
   }
 
   const stats = {
@@ -376,6 +461,7 @@ async function processEvent(event) {
     paymentInserted: false,
     orderConfirmed: false,
     idempotentSkipped: false,
+    withdrawalRecorded: false,
     serialNo: parsed.serialNo,
     txHash: parsed.txHash,
   };
@@ -484,6 +570,7 @@ async function tick() {
           if (eventStats.matchedOrder) metrics.businessMatched += 1;
           if (eventStats.paymentInserted) metrics.paymentsInserted += 1;
           if (eventStats.orderConfirmed) metrics.ordersConfirmed += 1;
+          if (eventStats.withdrawalRecorded) metrics.withdrawalsRecorded += 1;
           if (eventStats.idempotentSkipped) metrics.idempotentSkipped += 1;
           pushUnique(metrics.serialNos, eventStats.serialNo);
           pushUnique(metrics.txHashes, eventStats.txHash);
@@ -508,6 +595,7 @@ async function tick() {
           businessMatched: metrics.businessMatched,
           paymentsInserted: metrics.paymentsInserted,
           ordersConfirmed: metrics.ordersConfirmed,
+          withdrawalsRecorded: metrics.withdrawalsRecorded,
           idempotentSkipped: metrics.idempotentSkipped,
           hasBusinessData: metrics.businessMatched > 0,
           serialNos: metrics.serialNos,
@@ -528,6 +616,7 @@ async function tick() {
           businessMatched: metrics.businessMatched,
           paymentsInserted: metrics.paymentsInserted,
           ordersConfirmed: metrics.ordersConfirmed,
+          withdrawalsRecorded: metrics.withdrawalsRecorded,
           idempotentSkipped: metrics.idempotentSkipped,
           hasBusinessData: metrics.businessMatched > 0,
           serialNos: metrics.serialNos,

@@ -1,5 +1,6 @@
 import { OrderModel } from "../models/index.js";
 import { newId } from "../utils/id.js";
+import { normalizeDateRange, packPage, parsePagination } from "../utils/pagination.js";
 
 /**
  * 校验商户单号在项目内是否可用。
@@ -46,10 +47,25 @@ export async function createOrder(payload, merchantId) {
  * @param {string} merchantId 商户ID。
  * @returns {Promise<object[]>}
  */
-export async function listOrders(projectId, merchantId) {
+export async function listOrders(filters = {}, merchantId) {
   const query = { merchantId };
-  if (projectId) query.projectId = projectId;
-  return OrderModel.find(query).sort({ createdAt: -1 }).lean().exec();
+  if (filters.projectId) query.projectId = filters.projectId;
+  if (filters.status) query.status = filters.status;
+
+  const merchantOrderNo = String(filters.merchantOrderNo || "").trim();
+  if (merchantOrderNo) {
+    query.merchantOrderNo = { $regex: merchantOrderNo, $options: "i" };
+  }
+
+  const createdAtRange = normalizeDateRange(filters);
+  if (createdAtRange) query.createdAt = createdAtRange;
+
+  const { page, pageSize, skip } = parsePagination(filters, { page: 1, pageSize: 20, maxPageSize: 200 });
+  const [items, total] = await Promise.all([
+    OrderModel.find(query).sort({ createdAt: -1 }).skip(skip).limit(pageSize).lean().exec(),
+    OrderModel.countDocuments(query).exec(),
+  ]);
+  return packPage(items, total, page, pageSize);
 }
 
 /**

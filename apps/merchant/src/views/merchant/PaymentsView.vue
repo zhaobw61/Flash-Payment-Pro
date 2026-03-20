@@ -2,35 +2,83 @@
 import { message } from "ant-design-vue";
 import { onMounted, reactive, ref } from "vue";
 import { merchantApi } from "#/api/core/merchant";
-import { fmtDate, fmtJson } from "#/utils/format";
+import { fmtDate } from "#/utils/format";
+import JsonDetailModal from "#/views/merchant/components/JsonDetailModal.vue";
+import QueryTableSection from "#/views/merchant/components/QueryTableSection.vue";
 
 const loading = ref(false);
 const projects = ref([]);
 const payments = ref([]);
 const selected = ref(null);
+const detailOpen = ref(false);
+const paymentPagination = reactive({
+  current: 1,
+  pageSize: 10,
+  total: 0,
+  showSizeChanger: true,
+  showTotal: (total) => `共 ${total} 条`,
+});
 const filter = reactive({
   projectId: "",
   status: "",
+  txHash: "",
+  dateRange: [],
 });
 
 async function loadProjects() {
-  const resp = await merchantApi.listProjects();
+  const resp = await merchantApi.listProjects({ page: 1, pageSize: 200 });
   projects.value = resp?.items || [];
 }
 
-async function loadPayments() {
+function dateStr(input) {
+  if (!input) return "";
+  if (typeof input === "string") return input;
+  if (typeof input?.format === "function") return input.format("YYYY-MM-DD");
+  return "";
+}
+
+async function loadPayments(params = {}) {
   loading.value = true;
   try {
+    const [dateFromRaw, dateToRaw] = filter.dateRange || [];
     const resp = await merchantApi.listPayments({
       projectId: filter.projectId || undefined,
       status: filter.status || undefined,
+      txHash: filter.txHash || undefined,
+      dateFrom: dateStr(dateFromRaw) || undefined,
+      dateTo: dateStr(dateToRaw) || undefined,
+      page: params.page ?? paymentPagination.current,
+      pageSize: params.pageSize ?? paymentPagination.pageSize,
     });
     payments.value = resp?.items || [];
+    paymentPagination.current = Number(resp?.page || 1);
+    paymentPagination.pageSize = Number(resp?.pageSize || paymentPagination.pageSize);
+    paymentPagination.total = Number(resp?.total || 0);
   } catch (error) {
     message.error(error?.message || "加载支付记录失败");
   } finally {
     loading.value = false;
   }
+}
+
+function openDetail(record) {
+  selected.value = record;
+  detailOpen.value = true;
+}
+
+function resetFilters() {
+  filter.projectId = "";
+  filter.status = "";
+  filter.txHash = "";
+  filter.dateRange = [];
+  loadPayments({ page: 1 });
+}
+
+function handleTableChange(pagination) {
+  loadPayments({
+    page: pagination.current,
+    pageSize: pagination.pageSize,
+  });
 }
 
 const columns = [
@@ -42,7 +90,7 @@ const columns = [
   { title: "手续费", dataIndex: "fee", key: "fee", width: 100 },
   { title: "状态", dataIndex: "status", key: "status", width: 100 },
   { title: "确认时间", dataIndex: "confirmedAt", key: "confirmedAt", width: 180 },
-  { title: "操作", key: "actions", width: 100 },
+  { title: "操作", key: "actions", width: 120 },
 ];
 
 onMounted(async () => {
@@ -54,9 +102,14 @@ onMounted(async () => {
 <template>
   <div class="page">
     <a-space direction="vertical" size="large" style="width: 100%">
-      <a-card title="支付记录" :bordered="false">
-        <template #extra>
-          <a-space>
+      <section class="page-hero page-hero--payments">
+        <h2 class="page-hero-title">支付清结算视图</h2>
+        <p class="page-hero-desc">沉淀链上支付明细，支持按项目与状态筛选，便于财务核账与审计复盘。</p>
+      </section>
+
+      <QueryTableSection title="支付记录">
+        <template #query>
+          <a-form-item label="项目">
             <a-select
               v-model:value="filter.projectId"
               allow-clear
@@ -64,6 +117,8 @@ onMounted(async () => {
               style="width: 260px"
               :options="projects.map((x) => ({ label: `${x.name} (${x.projectId})`, value: x.projectId }))"
             />
+          </a-form-item>
+          <a-form-item label="状态">
             <a-select
               v-model:value="filter.status"
               allow-clear
@@ -74,11 +129,33 @@ onMounted(async () => {
                 { label: 'pending', value: 'pending' },
               ]"
             />
-            <a-button @click="loadPayments">查询</a-button>
-          </a-space>
+          </a-form-item>
+          <a-form-item label="交易哈希">
+            <a-input
+              v-model:value="filter.txHash"
+              allow-clear
+              placeholder="按 txHash 精确筛选"
+              style="width: 280px"
+            />
+          </a-form-item>
+          <a-form-item label="时间范围">
+            <a-range-picker v-model:value="filter.dateRange" style="width: 280px" />
+          </a-form-item>
+        </template>
+        <template #queryActions>
+          <a-button type="primary" @click="loadPayments({ page: 1 })">查询</a-button>
+          <a-button @click="resetFilters">重置</a-button>
         </template>
 
-        <a-table :columns="columns" :data-source="payments" :loading="loading" row-key="paymentId" :scroll="{ x: 1640 }">
+        <a-table
+          :columns="columns"
+          :data-source="payments"
+          :loading="loading"
+          row-key="paymentId"
+          :scroll="{ x: 1640 }"
+          :pagination="paymentPagination"
+          @change="handleTableChange"
+        >
           <template #bodyCell="{ column, record }">
             <template v-if="['paymentId', 'orderId', 'projectId', 'txHash'].includes(column.key)">
               <span class="mono">{{ record[column.key] || "-" }}</span>
@@ -90,15 +167,13 @@ onMounted(async () => {
               {{ fmtDate(record.confirmedAt || record.createdAt) }}
             </template>
             <template v-else-if="column.key === 'actions'">
-              <a-button size="small" @click="selected = record">详情</a-button>
+              <a-button size="small" @click="openDetail(record)">详情</a-button>
             </template>
           </template>
         </a-table>
-      </a-card>
-
-      <a-card v-if="selected" title="支付详情" :bordered="false">
-        <pre class="json-block">{{ fmtJson(selected) }}</pre>
-      </a-card>
+      </QueryTableSection>
     </a-space>
+
+    <JsonDetailModal v-model:open="detailOpen" title="支付详情" :value="selected" />
   </div>
 </template>

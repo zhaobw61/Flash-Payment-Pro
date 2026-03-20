@@ -2,6 +2,7 @@ import { ok, fail } from "../utils/response.js";
 import {
   createProject,
   disableProject,
+  enableProject,
   ensureProjectOwnership,
   isSupportedProjectMode,
   listProjects,
@@ -45,7 +46,7 @@ export async function postProject(req, res) {
 }
 
 export async function getProjectList(req, res) {
-  return ok(res, { items: await listProjects(req.merchant.merchantId) });
+  return ok(res, await listProjects(req.merchant.merchantId, req.query || {}));
 }
 
 export async function getProjectDetail(req, res) {
@@ -64,6 +65,12 @@ export async function postDisableProject(req, res) {
   const project = await getOwnedProject(req.params.projectId, req.merchant.merchantId, res);
   if (!project) return;
   return ok(res, await disableProject(project.projectId));
+}
+
+export async function postEnableProject(req, res) {
+  const project = await getOwnedProject(req.params.projectId, req.merchant.merchantId, res);
+  if (!project) return;
+  return ok(res, await enableProject(project.projectId));
 }
 
 export async function postCreateCredential(req, res) {

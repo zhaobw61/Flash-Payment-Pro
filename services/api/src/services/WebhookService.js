@@ -2,6 +2,7 @@ import crypto from "crypto";
 import { WebhookDeliveryModel, WebhookModel } from "../models/index.js";
 import { newId } from "../utils/id.js";
 import { error, errorMeta, info, warn } from "../utils/logger.js";
+import { normalizeDateRange, packPage, parsePagination } from "../utils/pagination.js";
 
 /**
  * 创建或更新项目 Webhook 配置。
@@ -36,8 +37,18 @@ export async function getConfig(projectId) {
  * @param {string} projectId 项目ID。
  * @returns {Promise<object[]>}
  */
-export async function listDeliveries(projectId) {
-  return WebhookDeliveryModel.find({ projectId }).sort({ createdAt: -1 }).lean().exec();
+export async function listDeliveries(projectId, filters = {}) {
+  const query = { projectId };
+  if (filters.status) query.status = filters.status;
+  const createdAtRange = normalizeDateRange(filters);
+  if (createdAtRange) query.createdAt = createdAtRange;
+
+  const { page, pageSize, skip } = parsePagination(filters, { page: 1, pageSize: 20, maxPageSize: 200 });
+  const [items, total] = await Promise.all([
+    WebhookDeliveryModel.find(query).sort({ createdAt: -1 }).skip(skip).limit(pageSize).lean().exec(),
+    WebhookDeliveryModel.countDocuments(query).exec(),
+  ]);
+  return packPage(items, total, page, pageSize);
 }
 
 /**

@@ -13,21 +13,21 @@ defineOptions({ name: 'Login' });
 <template>
   <div class="merchant-login-page">
     <Card :bordered="false" class="merchant-login-card">
-      <Typography.Title :level="2">Flash Payment 商户平台</Typography.Title>
+      <Typography.Title :level="2">Flash Payment 商户工作台</Typography.Title>
       <Typography.Paragraph type="secondary">
-        使用 TronLink 钱包授权签名后自动注册并登录商户后台。
+        连接商户钱包并完成签名校验后，即可进入收款与订单管理控制台。
       </Typography.Paragraph>
 
       <Alert
         v-if="walletAddress"
-        :message="`上次登录钱包: ${walletAddress}`"
+        :message="`最近使用钱包：${walletAddress}`"
         show-icon
         style="margin-bottom: 16px"
         type="info"
       />
 
       <Button block size="large" type="primary" @click="authStore.authLogin({})">
-        钱包授权登录
+        连接钱包并登录
       </Button>
     </Card>
   </div>

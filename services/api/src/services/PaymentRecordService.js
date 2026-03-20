@@ -1,5 +1,6 @@
 import { PaymentModel } from "../models/index.js";
 import { newId } from "../utils/id.js";
+import { normalizeDateRange, packPage, parsePagination } from "../utils/pagination.js";
 
 /**
  * 查询支付记录列表。
@@ -12,7 +13,15 @@ export async function listPayments(filters = {}, merchantId) {
   if (filters.projectId) query.projectId = filters.projectId;
   if (filters.txHash) query.txHash = filters.txHash;
   if (filters.status) query.status = filters.status;
-  return PaymentModel.find(query).sort({ createdAt: -1 }).lean().exec();
+  const createdAtRange = normalizeDateRange(filters);
+  if (createdAtRange) query.createdAt = createdAtRange;
+
+  const { page, pageSize, skip } = parsePagination(filters, { page: 1, pageSize: 20, maxPageSize: 200 });
+  const [items, total] = await Promise.all([
+    PaymentModel.find(query).sort({ createdAt: -1 }).skip(skip).limit(pageSize).lean().exec(),
+    PaymentModel.countDocuments(query).exec(),
+  ]);
+  return packPage(items, total, page, pageSize);
 }
 
 /**

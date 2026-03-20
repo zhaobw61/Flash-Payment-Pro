@@ -3,47 +3,148 @@ import { message, Modal } from "ant-design-vue";
 import { onMounted, reactive, ref } from "vue";
 import { merchantApi } from "#/api/core/merchant";
 import { fmtDate, fmtJson } from "#/utils/format";
+import FormActionModal from "#/views/merchant/components/FormActionModal.vue";
+import JsonDetailModal from "#/views/merchant/components/JsonDetailModal.vue";
+import QueryTableSection from "#/views/merchant/components/QueryTableSection.vue";
 
 const loading = ref(false);
 const submitting = ref(false);
 const projects = ref([]);
 const credentialText = ref("");
 const credentialOpen = ref(false);
-const form = reactive({
+const detailOpen = ref(false);
+const detailProject = ref(null);
+const projectPagination = reactive({
+  current: 1,
+  pageSize: 10,
+  total: 0,
+  showSizeChanger: true,
+  showTotal: (total) => `共 ${total} 条`,
+});
+const projectFilters = reactive({
+  keyword: "",
+  status: "",
+});
+
+const createOpen = ref(false);
+const editOpen = ref(false);
+const editingProject = ref(null);
+const projectForm = reactive({
   name: "",
   mode: "shared",
   chain: "tron",
   network: "nile",
+  brandName: "",
+  recipientAddress: "",
 });
 
-async function loadProjects() {
+const webhookOpen = ref(false);
+const webhookLoading = ref(false);
+const webhookSaving = ref(false);
+const webhookTesting = ref(false);
+const selectedWebhookProject = ref(null);
+const webhookConfig = ref(null);
+const webhookDeliveries = ref([]);
+const webhookPagination = reactive({
+  current: 1,
+  pageSize: 8,
+  total: 0,
+  showSizeChanger: true,
+  showTotal: (total) => `共 ${total} 条`,
+});
+const webhookForm = reactive({
+  url: "",
+  secret: "",
+  enabled: true,
+});
+
+function resetProjectForm() {
+  projectForm.name = "";
+  projectForm.mode = "shared";
+  projectForm.chain = "tron";
+  projectForm.network = "nile";
+  projectForm.brandName = "";
+  projectForm.recipientAddress = "";
+}
+
+async function loadProjects(params = {}) {
   loading.value = true;
   try {
-    const resp = await merchantApi.listProjects();
+    const resp = await merchantApi.listProjects({
+      page: params.page ?? projectPagination.current,
+      pageSize: params.pageSize ?? projectPagination.pageSize,
+      keyword: projectFilters.keyword || undefined,
+      status: projectFilters.status || undefined,
+    });
     projects.value = resp?.items || [];
+    projectPagination.current = Number(resp?.page || 1);
+    projectPagination.pageSize = Number(resp?.pageSize || projectPagination.pageSize);
+    projectPagination.total = Number(resp?.total || 0);
   } finally {
     loading.value = false;
   }
 }
 
-async function createProject() {
-  if (!form.name.trim()) {
+function openCreateModal() {
+  editingProject.value = null;
+  resetProjectForm();
+  createOpen.value = true;
+}
+
+function openEditModal(project) {
+  editingProject.value = project;
+  projectForm.name = project?.name || "";
+  projectForm.mode = project?.mode || "shared";
+  projectForm.chain = project?.chain || "tron";
+  projectForm.network = project?.network || "nile";
+  projectForm.brandName = project?.brandName || "";
+  projectForm.recipientAddress = project?.recipientAddress || "";
+  editOpen.value = true;
+}
+
+async function submitCreateProject() {
+  if (!projectForm.name.trim()) {
     message.warning("请填写项目名称");
     return;
   }
   submitting.value = true;
   try {
     await merchantApi.createProject({
-      name: form.name.trim(),
-      mode: form.mode,
-      chain: form.chain,
-      network: form.network,
+      name: projectForm.name.trim(),
+      mode: projectForm.mode,
+      chain: projectForm.chain,
+      network: projectForm.network,
+      brandName: projectForm.brandName || undefined,
+      recipientAddress: projectForm.recipientAddress || undefined,
     });
     message.success("项目创建成功");
-    form.name = "";
-    await loadProjects();
+    createOpen.value = false;
+    await loadProjects({ page: 1 });
   } catch (error) {
     message.error(error?.message || "创建项目失败");
+  } finally {
+    submitting.value = false;
+  }
+}
+
+async function submitEditProject() {
+  if (!editingProject.value) return;
+  if (!projectForm.name.trim()) {
+    message.warning("请填写项目名称");
+    return;
+  }
+  submitting.value = true;
+  try {
+    await merchantApi.updateProject(editingProject.value.projectId, {
+      name: projectForm.name.trim(),
+      brandName: projectForm.brandName || "",
+      recipientAddress: projectForm.recipientAddress || "",
+    });
+    message.success("项目已更新");
+    editOpen.value = false;
+    await loadProjects({ page: 1 });
+  } catch (error) {
+    message.error(error?.message || "更新项目失败");
   } finally {
     submitting.value = false;
   }
@@ -58,6 +159,43 @@ async function disableProject(projectId) {
       message.success("项目已禁用");
       await loadProjects();
     },
+  });
+}
+
+async function enableProject(projectId) {
+  Modal.confirm({
+    title: "确认启用项目",
+    content: "启用后该项目可以继续下单。",
+    onOk: async () => {
+      await merchantApi.enableProject(projectId);
+      message.success("项目已启用");
+      await loadProjects();
+    },
+  });
+}
+
+function openProjectDetail(project) {
+  detailProject.value = project;
+  detailOpen.value = true;
+}
+
+function resetProjectFilters() {
+  projectFilters.keyword = "";
+  projectFilters.status = "";
+  loadProjects({ page: 1 });
+}
+
+function handleProjectTableChange(pagination) {
+  loadProjects({
+    page: pagination.current,
+    pageSize: pagination.pageSize,
+  });
+}
+
+function handleWebhookTableChange(pagination) {
+  loadWebhookData(selectedWebhookProject.value?.projectId, {
+    page: pagination.current,
+    pageSize: pagination.pageSize,
   });
 }
 
@@ -93,6 +231,89 @@ async function rotateCredential(projectId) {
   }
 }
 
+async function openWebhookModal(project) {
+  selectedWebhookProject.value = project;
+  webhookOpen.value = true;
+  webhookPagination.current = 1;
+  await loadWebhookData(project.projectId, { page: 1 });
+}
+
+async function loadWebhookData(projectId, params = {}) {
+  if (!projectId) return;
+  webhookLoading.value = true;
+  try {
+    const [configResp, deliveriesResp] = await Promise.all([
+      merchantApi.getWebhook(projectId).catch(() => null),
+      merchantApi
+        .listDeliveries(projectId, {
+          page: params.page ?? webhookPagination.current,
+          pageSize: params.pageSize ?? webhookPagination.pageSize,
+        })
+        .catch(() => ({ items: [] })),
+    ]);
+    webhookConfig.value = configResp;
+    webhookDeliveries.value = deliveriesResp?.items || [];
+    webhookPagination.current = Number(deliveriesResp?.page || 1);
+    webhookPagination.pageSize = Number(deliveriesResp?.pageSize || webhookPagination.pageSize);
+    webhookPagination.total = Number(deliveriesResp?.total || 0);
+    webhookForm.url = configResp?.url || "";
+    webhookForm.secret = "";
+    webhookForm.enabled = configResp?.enabled !== false;
+  } finally {
+    webhookLoading.value = false;
+  }
+}
+
+async function saveWebhookConfig() {
+  const project = selectedWebhookProject.value;
+  if (!project) return;
+  if (!webhookForm.url.trim()) {
+    message.warning("Webhook URL 必填");
+    return;
+  }
+  webhookSaving.value = true;
+  try {
+    await merchantApi.upsertWebhook(project.projectId, {
+      url: webhookForm.url.trim(),
+      secret: webhookForm.secret || undefined,
+      enabled: webhookForm.enabled,
+    });
+    message.success("Webhook 配置已保存");
+    await loadWebhookData(project.projectId, { page: 1 });
+  } catch (error) {
+    message.error(error?.message || "Webhook 配置保存失败");
+  } finally {
+    webhookSaving.value = false;
+  }
+}
+
+async function retryDelivery(deliveryId) {
+  const project = selectedWebhookProject.value;
+  if (!project) return;
+  try {
+    await merchantApi.retryDelivery(project.projectId, deliveryId);
+    message.success("重试投递已触发");
+    await loadWebhookData(project.projectId);
+  } catch (error) {
+    message.error(error?.message || "重试失败");
+  }
+}
+
+async function sendWebhookTest() {
+  const project = selectedWebhookProject.value;
+  if (!project) return;
+  webhookTesting.value = true;
+  try {
+    await merchantApi.testWebhook(project.projectId);
+    message.success("Webhook 测试发送成功");
+    await loadWebhookData(project.projectId, { page: 1 });
+  } catch (error) {
+    message.error(error?.message || "Webhook 测试发送失败");
+  } finally {
+    webhookTesting.value = false;
+  }
+}
+
 const columns = [
   { title: "项目ID", dataIndex: "projectId", key: "projectId" },
   { title: "名称", dataIndex: "name", key: "name" },
@@ -100,7 +321,18 @@ const columns = [
   { title: "状态", dataIndex: "status", key: "status" },
   { title: "合约地址", dataIndex: "contractAddress", key: "contractAddress" },
   { title: "创建时间", dataIndex: "createdAt", key: "createdAt" },
-  { title: "操作", key: "actions", width: 300 },
+  { title: "操作", key: "actions", width: 520 },
+];
+
+const webhookColumns = [
+  { title: "deliveryId", dataIndex: "deliveryId", key: "deliveryId", width: 220 },
+  { title: "eventType", dataIndex: "eventType", key: "eventType", width: 150 },
+  { title: "status", dataIndex: "status", key: "status", width: 110 },
+  { title: "attempt", dataIndex: "attempt", key: "attempt", width: 90 },
+  { title: "responseCode", dataIndex: "responseCode", key: "responseCode", width: 120 },
+  { title: "errorMessage", dataIndex: "errorMessage", key: "errorMessage", width: 280 },
+  { title: "createdAt", dataIndex: "createdAt", key: "createdAt", width: 180 },
+  { title: "操作", key: "actions", width: 120 },
 ];
 
 onMounted(loadProjects);
@@ -109,28 +341,48 @@ onMounted(loadProjects);
 <template>
   <div class="page">
     <a-space direction="vertical" size="large" style="width: 100%">
-      <a-card title="创建项目" :bordered="false">
-        <a-form layout="inline">
-          <a-form-item label="项目名" required>
-            <a-input v-model:value="form.name" placeholder="例如：Demo 项目" />
-          </a-form-item>
-          <a-form-item label="模式">
-            <a-input v-model:value="form.mode" disabled />
-          </a-form-item>
-          <a-form-item label="链">
-            <a-input v-model:value="form.chain" disabled />
-          </a-form-item>
-          <a-form-item label="网络">
-            <a-input v-model:value="form.network" disabled />
-          </a-form-item>
-          <a-form-item>
-            <a-button type="primary" :loading="submitting" @click="createProject">创建</a-button>
-          </a-form-item>
-        </a-form>
-      </a-card>
+      <section class="page-hero page-hero--projects">
+        <h2 class="page-hero-title">项目治理中心</h2>
+        <p class="page-hero-desc">统一管理商户项目、凭证与状态，确保业务隔离、权限可控、配置可追踪。</p>
+      </section>
 
-      <a-card title="项目列表" :bordered="false">
-        <a-table :columns="columns" :data-source="projects" :loading="loading" row-key="projectId" :scroll="{ x: 1180 }">
+      <QueryTableSection title="项目列表">
+        <template #query>
+          <a-form-item label="关键词">
+            <a-input
+              v-model:value="projectFilters.keyword"
+              placeholder="项目名 / 项目ID / 合约地址"
+              style="width: 280px"
+              allow-clear
+            />
+          </a-form-item>
+          <a-form-item label="状态">
+            <a-select
+              v-model:value="projectFilters.status"
+              style="width: 140px"
+              allow-clear
+              :options="[
+                { label: 'active', value: 'active' },
+                { label: 'disabled', value: 'disabled' },
+              ]"
+            />
+          </a-form-item>
+        </template>
+        <template #queryActions>
+          <a-button type="primary" @click="openCreateModal">新建项目</a-button>
+          <a-button type="primary" @click="loadProjects({ page: 1 })">查询</a-button>
+          <a-button @click="resetProjectFilters">重置</a-button>
+        </template>
+
+        <a-table
+          :columns="columns"
+          :data-source="projects"
+          :loading="loading"
+          row-key="projectId"
+          :scroll="{ x: 1500 }"
+          :pagination="projectPagination"
+          @change="handleProjectTableChange"
+        >
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'status'">
               <a-tag :color="record.status === 'active' ? 'green' : 'default'">{{ record.status }}</a-tag>
@@ -146,31 +398,181 @@ onMounted(loadProjects);
             </template>
             <template v-else-if="column.key === 'actions'">
               <a-space wrap>
+                <a-button size="small" @click="openProjectDetail(record)">详情</a-button>
+                <a-button size="small" @click="openEditModal(record)">编辑</a-button>
+                <a-button size="small" @click="openWebhookModal(record)">Webhook</a-button>
                 <a-button size="small" @click="showCredentialStatus(record.projectId)">凭证状态</a-button>
                 <a-button size="small" @click="createCredential(record.projectId)">创建凭证</a-button>
                 <a-button size="small" @click="rotateCredential(record.projectId)">轮换凭证</a-button>
                 <a-button
                   size="small"
-                  danger
-                  :disabled="record.status !== 'active'"
-                  @click="disableProject(record.projectId)"
+                  :type="record.status === 'active' ? 'default' : 'primary'"
+                  :danger="record.status === 'active'"
+                  @click="record.status === 'active' ? disableProject(record.projectId) : enableProject(record.projectId)"
                 >
-                  禁用
+                  {{ record.status === "active" ? "禁用" : "启用" }}
                 </a-button>
               </a-space>
             </template>
           </template>
         </a-table>
-      </a-card>
+      </QueryTableSection>
     </a-space>
 
-    <a-modal
-      v-model:open="credentialOpen"
-      title="项目凭证"
-      width="720px"
-      :footer="null"
+    <FormActionModal
+      v-model:open="createOpen"
+      :loading="submitting"
+      title="新建项目"
+      ok-text="创建"
+      @submit="submitCreateProject"
     >
-      <pre class="json-block">{{ credentialText }}</pre>
+      <a-form layout="vertical" class="form-grid">
+        <a-row :gutter="[16, 0]">
+          <a-col :xs="24" :md="12">
+            <a-form-item label="项目名" required>
+              <a-input v-model:value="projectForm.name" placeholder="例如：Demo 项目" />
+            </a-form-item>
+          </a-col>
+          <a-col :xs="12" :md="4">
+            <a-form-item label="模式">
+              <a-input v-model:value="projectForm.mode" disabled />
+            </a-form-item>
+          </a-col>
+          <a-col :xs="12" :md="4">
+            <a-form-item label="链">
+              <a-input v-model:value="projectForm.chain" disabled />
+            </a-form-item>
+          </a-col>
+          <a-col :xs="12" :md="4">
+            <a-form-item label="网络">
+              <a-input v-model:value="projectForm.network" disabled />
+            </a-form-item>
+          </a-col>
+          <a-col :xs="24" :md="12">
+            <a-form-item label="品牌名称">
+              <a-input v-model:value="projectForm.brandName" placeholder="可选" />
+            </a-form-item>
+          </a-col>
+          <a-col :xs="24" :md="12">
+            <a-form-item label="收款地址">
+              <a-input v-model:value="projectForm.recipientAddress" placeholder="可选，不填默认商户钱包地址" />
+            </a-form-item>
+          </a-col>
+        </a-row>
+      </a-form>
+    </FormActionModal>
+
+    <FormActionModal
+      v-model:open="editOpen"
+      :loading="submitting"
+      title="编辑项目"
+      ok-text="保存"
+      @submit="submitEditProject"
+    >
+      <a-form layout="vertical" class="form-grid">
+        <a-row :gutter="[16, 0]">
+          <a-col :xs="24" :md="12">
+            <a-form-item label="项目名" required>
+              <a-input v-model:value="projectForm.name" />
+            </a-form-item>
+          </a-col>
+          <a-col :xs="24" :md="12">
+            <a-form-item label="品牌名称">
+              <a-input v-model:value="projectForm.brandName" placeholder="可选" />
+            </a-form-item>
+          </a-col>
+          <a-col :xs="24">
+            <a-form-item label="收款地址">
+              <a-input v-model:value="projectForm.recipientAddress" placeholder="可选" />
+            </a-form-item>
+          </a-col>
+        </a-row>
+      </a-form>
+    </FormActionModal>
+
+    <JsonDetailModal v-model:open="credentialOpen" title="项目凭证" :value="credentialText" />
+    <JsonDetailModal v-model:open="detailOpen" title="项目详情" :value="detailProject" />
+
+    <a-modal
+      v-model:open="webhookOpen"
+      :title="`Webhook - ${selectedWebhookProject?.name || selectedWebhookProject?.projectId || ''}`"
+      width="1080px"
+      :footer="null"
+      destroy-on-close
+    >
+      <a-space direction="vertical" size="middle" style="width: 100%">
+        <a-card title="Webhook 配置" :loading="webhookLoading" :bordered="false">
+          <a-form layout="vertical">
+            <a-row :gutter="[16, 0]">
+              <a-col :xs="24" :lg="14">
+                <a-form-item label="回调 URL" required>
+                  <a-input v-model:value="webhookForm.url" placeholder="https://your-domain.com/webhook" />
+                </a-form-item>
+              </a-col>
+              <a-col :xs="24" :lg="6">
+                <a-form-item label="签名密钥（留空不修改）">
+                  <a-input-password v-model:value="webhookForm.secret" />
+                </a-form-item>
+              </a-col>
+              <a-col :xs="24" :lg="4">
+                <a-form-item label="启用状态">
+                  <a-switch v-model:checked="webhookForm.enabled" checked-children="启用" un-checked-children="禁用" />
+                </a-form-item>
+              </a-col>
+            </a-row>
+            <a-space>
+              <a-button type="primary" :loading="webhookSaving" @click="saveWebhookConfig">保存配置</a-button>
+              <a-button :loading="webhookTesting" @click="sendWebhookTest">测试发送</a-button>
+              <a-button @click="loadWebhookData(selectedWebhookProject?.projectId, { page: 1 })">刷新</a-button>
+            </a-space>
+          </a-form>
+          <a-divider />
+          <a-typography-title :level="5">当前配置（服务端脱敏）</a-typography-title>
+          <pre class="json-block">{{ fmtJson(webhookConfig) }}</pre>
+        </a-card>
+
+        <QueryTableSection title="Webhook 投递记录">
+          <a-table
+            :columns="webhookColumns"
+            :data-source="webhookDeliveries"
+            row-key="deliveryId"
+            :scroll="{ x: 1460 }"
+            :pagination="webhookPagination"
+            @change="handleWebhookTableChange"
+          >
+            <template #bodyCell="{ column, record }">
+              <template v-if="column.key === 'deliveryId'">
+                <span class="mono">{{ record.deliveryId }}</span>
+              </template>
+              <template v-else-if="column.key === 'status'">
+                <a-tag
+                  :color="
+                    record.status === 'success'
+                      ? 'green'
+                      : record.status === 'failed'
+                        ? 'red'
+                        : 'orange'
+                  "
+                >
+                  {{ record.status }}
+                </a-tag>
+              </template>
+              <template v-else-if="column.key === 'createdAt'">
+                {{ fmtDate(record.createdAt) }}
+              </template>
+              <template v-else-if="column.key === 'actions'">
+                <a-button
+                  size="small"
+                  :disabled="!(record.status === 'failed' || record.status === 'retrying')"
+                  @click="retryDelivery(record.deliveryId)"
+                >
+                  重试
+                </a-button>
+              </template>
+            </template>
+          </a-table>
+        </QueryTableSection>
+      </a-space>
     </a-modal>
   </div>
 </template>

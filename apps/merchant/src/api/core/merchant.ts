@@ -12,8 +12,8 @@ export const merchantApi = {
   }) {
     return requestClient.post('/auth/login', payload);
   },
-  listProjects() {
-    return requestClient.get('/projects');
+  listProjects(params?: Record<string, any>) {
+    return requestClient.get('/projects', { params });
   },
   createProject(payload: {
     chain: string;
@@ -23,8 +23,17 @@ export const merchantApi = {
   }) {
     return requestClient.post('/projects', payload);
   },
+  updateProject(projectId: string, payload: Record<string, any>) {
+    return requestClient.request(`/projects/${projectId}`, {
+      method: 'PATCH',
+      data: payload,
+    });
+  },
   disableProject(projectId: string) {
     return requestClient.post(`/projects/${projectId}/disable`);
+  },
+  enableProject(projectId: string) {
+    return requestClient.post(`/projects/${projectId}/enable`);
   },
   createCredential(projectId: string) {
     return requestClient.post(`/projects/${projectId}/credentials`);
@@ -53,23 +62,43 @@ export const merchantApi = {
   disablePaymentLink(paymentLinkId: string) {
     return requestClient.post(`/payment-links/${paymentLinkId}/disable`);
   },
+  enablePaymentLink(paymentLinkId: string) {
+    return requestClient.post(`/payment-links/${paymentLinkId}/enable`);
+  },
   listPayments(params?: Record<string, any>) {
     return requestClient.get('/payments', { params });
+  },
+  getSystemTokens(params?: Record<string, any>) {
+    return requestClient.get('/system/tokens', { params });
   },
   getWebhook(projectId: string) {
     return requestClient.get(`/projects/${projectId}/webhook`);
   },
-  upsertWebhook(projectId: string, payload: Record<string, any>, hasExisting: boolean) {
-    if (hasExisting) return requestClient.patch(`/projects/${projectId}/webhook`, payload);
+  upsertWebhook(projectId: string, payload: Record<string, any>) {
     return requestClient.post(`/projects/${projectId}/webhook`, payload);
   },
-  listDeliveries(projectId: string) {
-    return requestClient.get(`/projects/${projectId}/webhook/deliveries`);
+  listDeliveries(projectId: string, params?: Record<string, any>) {
+    return requestClient.get(`/projects/${projectId}/webhook/deliveries`, { params });
   },
   retryDelivery(projectId: string, deliveryId: string) {
     return requestClient.post(`/projects/${projectId}/webhook/deliveries/${deliveryId}/retry`);
   },
+  testWebhook(projectId: string) {
+    return requestClient.post(`/projects/${projectId}/webhook/test`);
+  },
   getListenerStatus() {
     return requestClient.get('/tron/listener/status');
+  },
+  getSettlementBalances(params?: Record<string, any>) {
+    return requestClient.get('/settlements/balances', { params });
+  },
+  createSettlementWithdraw(payload: Record<string, any>) {
+    return requestClient.post('/settlements/withdraw', payload);
+  },
+  listSettlementWithdrawals(params?: Record<string, any>) {
+    return requestClient.get('/settlements/withdrawals', { params });
+  },
+  getDailyReconciliation(params?: Record<string, any>) {
+    return requestClient.get('/reconciliation/daily', { params });
   },
 };

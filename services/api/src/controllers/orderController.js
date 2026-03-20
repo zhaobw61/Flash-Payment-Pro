@@ -127,8 +127,7 @@ export async function postOrder(req, res) {
 }
 
 export async function getOrderList(req, res) {
-  const { projectId } = req.query;
-  return ok(res, { items: await listOrders(projectId, req.merchant.merchantId) });
+  return ok(res, await listOrders(req.query || {}, req.merchant.merchantId));
 }
 
 export async function getOrderDetail(req, res) {
