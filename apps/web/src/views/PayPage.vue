@@ -381,6 +381,7 @@ onBeforeUnmount(() => {
         <div>
           <p class="checkout-brand">Flash Payment</p>
           <h1 class="checkout-title">安全支付收银台</h1>
+          <p class="checkout-subtitle">请确认订单信息后完成支付，系统将自动确认并回跳商户页面。</p>
         </div>
       </header>
 

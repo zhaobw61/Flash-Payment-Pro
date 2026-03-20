@@ -373,9 +373,9 @@ onMounted(() => {
           </button>
         </div>
       </div>
-      <p class="mt-2 text-xs text-slate-500">当前钱包：{{ wallet.address || "未连接" }}</p>
+      <p class="mt-2 muted">当前钱包：{{ wallet.address || "未连接" }}</p>
       <div class="mt-3 space-y-1">
-        <p v-for="tip in tips" :key="tip" class="text-xs text-slate-500">{{ tip }}</p>
+        <p v-for="tip in tips" :key="tip" class="muted">{{ tip }}</p>
       </div>
     </div>
 
@@ -383,8 +383,8 @@ onMounted(() => {
       <div class="card">
         <h3 class="card-title">只读方法</h3>
         <div class="space-y-3">
-          <article v-for="method in readMethods" :key="`read-${method.name}`" class="rounded-xl border border-slate-200 p-3">
-            <p class="text-sm font-medium text-slate-800">{{ methodLabel(method.name) }}</p>
+          <article v-for="method in readMethods" :key="`read-${method.name}`" class="method-item">
+            <p class="text-sm font-medium">{{ methodLabel(method.name) }}</p>
             <div v-if="method.inputs.length" class="mt-2 grid gap-2">
               <label v-for="(input, index) in method.inputs" :key="`${method.name}-${input.name}-${index}`" class="field">
                 <span>{{ input.name || `arg${index}` }} ({{ input.type }})</span>
@@ -399,8 +399,8 @@ onMounted(() => {
       <div class="card">
         <h3 class="card-title">写入方法</h3>
         <div class="space-y-3">
-          <article v-for="method in writeMethods" :key="`write-${method.name}`" class="rounded-xl border border-slate-200 p-3">
-            <p class="text-sm font-medium text-slate-800">{{ methodLabel(method.name) }}</p>
+          <article v-for="method in writeMethods" :key="`write-${method.name}`" class="method-item">
+            <p class="text-sm font-medium">{{ methodLabel(method.name) }}</p>
             <div v-if="method.inputs.length" class="mt-2 grid gap-2">
               <label v-for="(input, index) in method.inputs" :key="`${method.name}-${input.name}-${index}`" class="field">
                 <span>{{ input.name || `arg${index}` }} ({{ input.type }})</span>
@@ -417,7 +417,7 @@ onMounted(() => {
       <h3 class="card-title">执行日志</h3>
       <div class="space-y-2">
         <article v-for="(item, index) in results" :key="index" class="log-item">
-          <p class="mb-2 text-xs text-slate-500">{{ item.time }} · {{ item.title }}</p>
+          <p class="mb-2 muted">{{ item.time }} · {{ item.title }}</p>
           <pre>{{ formatPayload(item.payload) }}</pre>
         </article>
       </div>

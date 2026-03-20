@@ -69,7 +69,8 @@ watch(checkoutUrl, () => {
       <header class="checkout-head">
         <div>
           <p class="checkout-brand">Flash Payment</p>
-          <h1 class="checkout-title">固定收款</h1>
+          <h1 class="checkout-title">安全支付收银台</h1>
+          <p class="checkout-subtitle">固定收款场景：每次支付会自动创建新订单并进入统一支付流程。</p>
         </div>
       </header>
 

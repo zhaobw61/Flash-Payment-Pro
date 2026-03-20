@@ -428,7 +428,7 @@ onMounted(() => {
             <span>Amount ({{ form.token || "-" }})</span>
             <input v-model="form.amount" type="number" step="0.000001" />
           </label>
-          <p class="text-xs text-slate-500">
+          <p class="muted">
             <template v-if="selectedTokenOption">
               合约地址：{{ selectedTokenOption.contractAddress }} · 精度：{{ selectedTokenOption.decimals }}
             </template>
@@ -474,7 +474,7 @@ onMounted(() => {
           {{ item.label }}
         </button>
       </div>
-      <p v-else class="text-sm text-slate-600">固定收款模式只需要创建固定收款码，买家每次进入会自动创建新订单并支付。</p>
+      <p v-else class="text-sm muted">固定收款模式只需要创建固定收款码，买家每次进入会自动创建新订单并支付。</p>
     </div>
 
     <div v-if="currentPanel === 'order'" class="grid gap-4 lg:grid-cols-3">
@@ -504,7 +504,7 @@ onMounted(() => {
         <h2 class="card-title">支付二维码</h2>
         <div class="qr-wrap">
           <img v-if="qrDataUrl" :src="qrDataUrl" alt="pay qrcode" class="h-56 w-56 rounded-lg ring-1 ring-slate-200" />
-          <p v-else class="text-sm text-slate-500">创建订单后自动生成二维码</p>
+          <p v-else class="text-sm muted">创建订单后自动生成二维码</p>
         </div>
       </div>
     </div>
@@ -537,11 +537,11 @@ onMounted(() => {
           <span>固定收款入口</span>
           <textarea :value="fixedCheckoutDisplay" rows="3" readonly />
         </label>
-        <p v-if="fixedLinkId" class="mt-2 text-xs text-slate-500">支付链接ID：{{ fixedLinkId }}</p>
+        <p v-if="fixedLinkId" class="mt-2 muted">支付链接ID：{{ fixedLinkId }}</p>
         <p v-if="fixedHint" class="mt-1 text-xs" :class="fixedHint.includes('失败') ? 'text-rose-600' : 'text-emerald-600'">
           {{ fixedHint }}
         </p>
-        <p class="mt-2 text-xs text-slate-500">这个链接可长期展示，每次买家打开都会创建新订单，金额固定为当前填写值。</p>
+        <p class="mt-2 muted">这个链接可长期展示，每次买家打开都会创建新订单，金额固定为当前填写值。</p>
       </div>
       <div class="card">
         <h2 class="card-title">固定收款二维码</h2>
@@ -552,7 +552,7 @@ onMounted(() => {
             alt="fixed pay qrcode"
             class="h-56 w-56 rounded-lg ring-1 ring-slate-200"
           />
-          <p v-else class="text-sm text-slate-500">点击“创建固定收款码”后生成</p>
+          <p v-else class="text-sm muted">点击“创建固定收款码”后生成</p>
         </div>
       </div>
     </div>
@@ -561,7 +561,7 @@ onMounted(() => {
       <h2 class="card-title">响应日志</h2>
       <div class="space-y-2">
         <article v-for="(item, idx) in logs" :key="idx" class="log-item">
-          <p class="mb-2 text-xs text-slate-500">{{ item.time }} · {{ item.title }}</p>
+          <p class="mb-2 muted">{{ item.time }} · {{ item.title }}</p>
           <pre>{{ JSON.stringify(item.payload, null, 2) }}</pre>
         </article>
       </div>

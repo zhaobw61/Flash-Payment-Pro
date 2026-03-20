@@ -4,6 +4,8 @@ import PayPage from "../views/PayPage.vue";
 import FixedPayPage from "../views/FixedPayPage.vue";
 import ContractLab from "../views/ContractLab.vue";
 import HomePage from "../views/HomePage.vue";
+import DeveloperDocsPage from "../views/DeveloperDocsPage.vue";
+import DebugCenterPage from "../views/DebugCenterPage.vue";
 
 const routes = [
   {
@@ -31,11 +33,31 @@ const routes = [
     name: "contract-lab",
     component: ContractLab,
   },
+  {
+    path: "/docs-center",
+    name: "docs-center",
+    component: DeveloperDocsPage,
+  },
+  {
+    path: "/debug-center",
+    name: "debug-center",
+    component: DebugCenterPage,
+  },
 ];
 
 const router = createRouter({
   history: createWebHistory(),
   routes,
+  scrollBehavior(to) {
+    if (to.hash) {
+      return {
+        el: to.hash,
+        top: 96,
+        behavior: "smooth",
+      };
+    }
+    return { top: 0 };
+  },
 });
 
 export default router;
