@@ -27,7 +27,8 @@ npm run demo:api
 - `docs/`：产品、架构、接口、排期文档
 - `services/api/`：后端服务（Express）
 - `apps/web`：官网与支付页前端骨架
-- `apps/merchant`：商户平台骨架
+- `apps/merchant`：商户平台（模板二开）
+- `apps/merchant/STARTUP.md`：商户平台启动使用文档
 - `apps/admin`：后台管理骨架
 - `contracts/tron`：Tron 合约骨架、部署脚本、ABI 目录
 

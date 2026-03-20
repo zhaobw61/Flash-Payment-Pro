@@ -1,0 +1,63 @@
+.page {
+  width: 100%;
+}
+
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+  font-size: 12px;
+}
+
+.json-block {
+  white-space: pre-wrap;
+  margin: 0;
+  padding: 12px;
+  border-radius: 8px;
+  background: #0b1220;
+  color: #cdd7e4;
+  max-height: 420px;
+  overflow: auto;
+}
+
+.form-action-end {
+  display: flex;
+  align-items: end;
+}
+
+.stat-card {
+  border-radius: 14px;
+  min-height: 118px;
+}
+
+.stat-card .ant-card-body {
+  padding: 18px;
+}
+
+.stat-title {
+  font-size: 13px;
+  color: #64748b;
+}
+
+.stat-value {
+  margin-top: 10px;
+  font-size: 34px;
+  line-height: 1;
+  font-weight: 700;
+}
+
+.stat-suffix {
+  font-size: 16px;
+  margin-left: 4px;
+  color: #64748b;
+}
+
+.tone-ok {
+  background: linear-gradient(150deg, #ecfeff 0%, #f0fdf4 100%);
+}
+
+.tone-warm {
+  background: linear-gradient(150deg, #fff7ed 0%, #fef9c3 100%);
+}
+
+.tone-warn {
+  background: linear-gradient(150deg, #fff7ed 0%, #fee2e2 100%);
+}
