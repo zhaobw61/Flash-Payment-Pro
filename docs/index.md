@@ -10,6 +10,7 @@
 
 1. `docs/step1/contract-design.md`：合约设计（SharedPayment 当前版）
 2. `docs/step1/sharedpayment-method-guide.md`：SharedPayment 方法参数/返回/示例
+3. `scripts/sync-tron-artifacts.mjs`：合约编译产物 ABI 同步脚本（api/web/merchant 三端）
 
 ## C. Step 2 / Step 3 文档
 
@@ -37,3 +38,4 @@
 - 若文档之间冲突，以 `docs/step2-3/shared-v1-execution.md` 为准。
 - 当前只做 `Tron Nile + TRX + Shared`。
 - 工厂合约 / 代理合约 / 独立合约部署不在当前执行范围。
+- 提现链路口径：商户在前端钱包侧发链上提现；后端仅记录提现结果，扫块负责补偿入库。

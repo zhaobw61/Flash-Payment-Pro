@@ -45,7 +45,7 @@ x-merchant-chain
 
 说明：
 
-- `/api/projects`、`/api/orders`、`/api/payment-links`、`/api/payments`、`/api/projects/*/webhook*` 需要商户请求头。
+- `/api/projects`、`/api/orders`、`/api/payment-links`、`/api/payments`、`/api/settlements`、`/api/reconciliation`、`/api/projects/*/webhook*` 需要商户请求头。
 - `/api/public/payment-links/*`、`/api/tron/*`、`/api/system/*` 不需要商户请求头。
 
 ## 4. 认证接口
@@ -82,6 +82,7 @@ x-merchant-chain
 
 ### 5.2 查询项目列表
 - `GET /api/projects`
+- 常用 query：`page/pageSize/keyword/status`
 
 ### 5.3 查询项目详情
 - `GET /api/projects/:projectId`
@@ -91,6 +92,10 @@ x-merchant-chain
 
 ### 5.5 禁用项目
 - `POST /api/projects/:projectId/disable`
+
+### 5.6 启用项目
+- `POST /api/projects/:projectId/enable`
+- `PATCH /api/projects/:projectId/enable`（兼容）
 
 ## 6. 订单与支付接口
 
@@ -115,6 +120,10 @@ x-merchant-chain
 - `status`
 - `payParams`
 - `paymentUrl`
+
+### 6.1.1 查询订单列表
+- `GET /api/orders`
+- 常用 query：`projectId/status/merchantOrderNo/dateFrom/dateTo/page/pageSize`
 
 ### 6.2 查询订单详情
 - `GET /api/orders/:orderId`
@@ -159,6 +168,7 @@ x-merchant-chain
 
 ### 7.2 商户查询固定收款码列表
 - `GET /api/payment-links?projectId=...`
+- 常用 query：`status/keyword/page/pageSize`
 
 ### 7.3 买家侧读取固定收款信息（公开）
 - `GET /api/public/payment-links/:paymentLinkId`
@@ -182,6 +192,13 @@ x-merchant-chain
 - `merchantOrderNo`（系统自动生成，固定前缀 `FL-...`）
 - `paymentUrl`（本次支付的一次性链接）
 - `fixedLinkId`
+
+### 7.5 禁用固定收款码
+- `POST /api/payment-links/:paymentLinkId/disable`
+
+### 7.6 启用固定收款码
+- `POST /api/payment-links/:paymentLinkId/enable`
+- `PATCH /api/payment-links/:paymentLinkId/enable`（兼容）
 
 ## 8. 监听器接口
 
@@ -217,6 +234,7 @@ x-merchant-chain
 
 ### 9.1 查询支付记录列表
 - `GET /api/payments`
+- 常用 query：`projectId/status/token/merchantOrderNo/dateFrom/dateTo/page/pageSize`
 
 ### 9.2 查询支付记录详情
 - `GET /api/payments/:paymentId`
@@ -238,6 +256,9 @@ x-merchant-chain
 ### 10.5 重试投递
 - `POST /api/projects/:projectId/webhook/deliveries/:deliveryId/retry`
 
+### 10.6 发送测试回调
+- `POST /api/projects/:projectId/webhook/test`
+
 回调请求头说明（服务端投递到商户）：
 
 - `x-flash-payment-event`：事件类型（如 `payment.confirmed`）。
@@ -245,32 +266,43 @@ x-merchant-chain
 - `x-flash-payment-signature`：签名（HMAC-SHA256，对 `${timestamp}.${body}` 计算）。
 - `x-flash-payment-timestamp`：毫秒时间戳（配合 `signature` 防重放）。
 
-## 11. 提款相关接口（当前状态说明）
+## 11. 提现与对账接口（当前执行口径）
 
-> 说明：当前资金与提款主链路已通过 `SharedPayment` 合约与 `test/step6` 下的 `TronWeb` 脚本完成验收。
-> 以下后端接口仍属于预留接口说明，尚未作为当前最终验收主入口。
+提现交易由商户在前端钱包侧直接发起，后端不代发交易。  
+后端接口仅用于记录提现结果与查询账务，扫块器会对 `MerchantWithdrawn` 事件做补偿入库。
 
-### 11.1 查询商户合约余额
-- `GET /api/tron/contracts/shared/merchant-balance?contractAddress=...&merchant=...&token=...`
+### 11.1 查询可提余额
+- `GET /api/settlements/balances`
+- query：`projectId`（可选）
 
-### 11.2 商户提款（后端代发）
-- `POST /api/tron/contracts/shared/withdraw`
+### 11.2 记录提现交易（商户链上发起后调用）
+- `POST /api/settlements/withdraw`
 
 请求示例：
 
 ```json
 {
-  "contractAddress": "TN...",
+  "txid": "24ed92e7...",
+  "projectId": "proj_xxx",
   "token": "TRX",
-  "amount": "1000000"
+  "amount": "10",
+  "amountSun": "10000000",
+  "toAddress": "T..."
 }
 ```
 
-### 11.3 查询 owner 手续费余额
-- `GET /api/tron/contracts/shared/owner-fee-balance?contractAddress=...&token=...`
+说明：
+- `txid` 必填。
+- `amount` 或 `amountSun` 至少一个必填。
+- 若该交易已被扫块入库，接口会按幂等规则合并，不重复写记录。
 
-### 11.4 owner 提款手续费余额
-- `POST /api/tron/contracts/shared/owner-withdraw-fees`
+### 11.3 查询提现记录
+- `GET /api/settlements/withdrawals`
+- query：`projectId/status/token/dateFrom/dateTo/page/pageSize`
+
+### 11.4 按日对账汇总
+- `GET /api/reconciliation/daily`
+- query：`projectId/dateFrom/dateTo`
 
 ## 12. 支付页参数规范
 
@@ -314,9 +346,22 @@ x-merchant-chain
 - `2010`：创建项目请求过于频繁
 - `3001`：订单不存在或参数缺失
 - `3002`：重复商户订单号
+- `3008`：不支持的代币
 - `5001`：链上调用异常
 
-## 14. 验收要求
+## 14. 系统配置与代币选项接口
+
+### 14.1 系统配置
+- `GET /api/system/config`
+- 返回链配置、监听配置、合约地址、`tokenOptions`。
+
+### 14.2 系统代币列表
+- `GET /api/system/tokens?includeInactive=true|false`
+
+### 14.3 兼容代币列表接口
+- `GET /api/tokens/options?includeInactive=true|false`
+
+## 15. 验收要求
 
 - 商户可独立完成：创建项目 -> 下单 -> 支付 -> 状态确认 -> Webhook 查询
 - 商户可独立完成：创建固定收款码 -> 买家打开 -> 自动创建新订单 -> 支付

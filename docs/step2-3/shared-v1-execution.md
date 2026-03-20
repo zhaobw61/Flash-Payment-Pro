@@ -73,10 +73,11 @@
 
 目标：
 
-- 监听 `PaymentReceived` 事件
+- 监听 `PaymentReceived` 与 `MerchantWithdrawn` 事件
 - 增加“定时扫块”兜底任务（建议每 `3s` 扫描一次）
 - 订单状态从 `pending` 到 `confirmed`
 - 支付记录按 `txHash + eventIndex` 幂等写入
+- 提现记录支持“接口写入 + 扫块补偿”双通道幂等入库
 - 服务重启后可从“上次游标”继续连续扫描，避免漏单
 
 完成标准：
@@ -93,7 +94,7 @@ Step 3 实施约束（强制）：
 - 连续扫块：每轮从 `last_scanned_block + 1` 扫到 `latest_confirmed_block`，中间不跳块。
 - 扫块批次审计落库：每一轮扫块必须写入 `scanner_batches`，记录 `fromBlock/toBlock/status` 与时间信息。
 - 生命周期审计落库：监听器启动/停止必须写入 `scanner_batches`（`recordType=lifecycle`，`lifecycleAction=start/stop`）。
-- 业务关联可追踪：每一轮扫块必须记录业务统计（`businessMatched/paymentsInserted/ordersConfirmed/idempotentSkipped/hasBusinessData`），并保留 `serialNos/txHashes` 审计样本。
+- 业务关联可追踪：每一轮扫块必须记录业务统计（`businessMatched/paymentsInserted/ordersConfirmed/withdrawalsRecorded/idempotentSkipped/hasBusinessData`），并保留 `serialNos/txHashes` 审计样本。
 - 事件幂等键：统一使用 `chain + contractAddress + txHash + eventIndex`。
 - 数据库唯一约束：支付记录表必须对幂等键建唯一索引，接口层仅做补充防抖，不能替代 DB 约束。
 - 订单状态更新必须基于幂等写入成功后再执行（先写支付记录，再改订单）。

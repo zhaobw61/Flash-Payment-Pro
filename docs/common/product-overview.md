@@ -129,17 +129,19 @@ Flash Payment 是一个面向商户的链上支付基础设施，当前阶段目
 2. 提款金额建议小于等于可用余额，避免链上回滚。
 3. 提款交易成功后更新商户内部资金台账。
 
-### 4.3 手续费提款（合约创作者）
+### 4.3 提现与记账闭环（当前执行口径）
 
-owner 调用 `ownerWithdrawTRXFees(amount, to)` 或 `ownerWithdrawTokenFees(token, amount, to)`：
+当前提现链路按“链上优先、后端记账、扫块补偿”执行：
 
-- 从手续费余额中提取 TRX 或代币
+1. 商户在商户端通过钱包直接调用合约 `withdrawTRX/withdrawToken` 发起提现交易。
+2. 商户端拿到 `txid` 后调用后端 `POST /api/settlements/withdraw` 写提现记录（业务台账）。
+3. 扫块器同步解析链上 `MerchantWithdrawn` 事件，若接口记录缺失可自动补偿入库。
 
 操作细节：
 
-1. 提取前查询 `getOwnerFeeBalance(token)`。
-2. `to` 地址需提前做白名单/复核（运营流程约束）。
-3. 提取完成后归档交易哈希用于审计。
+1. 后端不代发提现交易，避免托管商户私钥风险。
+2. 记录接口与扫块补偿使用交易哈希和事件键幂等，避免重复入账。
+3. 提现是否成功以链上结果为准，接口仅承担业务记录与检索职责。
 
 ### 4.4 合约方法说明
 
@@ -150,13 +152,15 @@ owner 调用 `ownerWithdrawTRXFees(amount, to)` 或 `ownerWithdrawTokenFees(toke
 - `withdrawTRX(amount)`：提取商户 TRX 托管余额（按提款费率扣费）
 - `withdrawToken(token, amount)`：提取商户代币托管余额（按提款费率扣费）
 - `getMyMerchantBalance(token)`：查询调用者自己的托管余额
+- `getMerchantPaymentFeeRate(merchant)`：查询商户支付费率（含覆盖标记与生效值）
+- `getMerchantWithdrawFeeRate(merchant)`：查询商户提现费率（含覆盖标记与生效值）
+- `getNativeSummary(merchant)`：查询商户 TRX 余额、owner TRX 手续费余额、合约 TRX 总余额
+- `previewWithdraw(merchant, token, amount)`：提款前预估（可提余额/手续费/到账额/是否充足）
 
 管理员（owner）侧：
 
 - `ownerWithdrawTRXFees(amount, to)`：提取 TRX 手续费余额
 - `ownerWithdrawTokenFees(token, amount, to)`：提取代币手续费余额
-- `ownerWithdrawAllTRX(to)`：应急提取合约内全部 TRX（需先 `pause`）
-- `ownerWithdrawAllToken(token, to)`：应急提取合约内全部指定代币（需先 `pause`）
 - `emergencyTokenRecover(token, to, amount)`：误转代币应急提取（需先 `pause`）
 
 查询与风控辅助：
@@ -165,9 +169,7 @@ owner 调用 `ownerWithdrawTRXFees(amount, to)` 或 `ownerWithdrawTokenFees(toke
 - `getOwnerFeeBalance(token)`：查询手续费余额
 - `getTotalNativeBalance()`：查询合约当前 TRX 总余额
 - `getTotalTokenBalance(token)`：查询合约当前指定代币总余额
-- `getNativeSummary(merchant)`：返回商户 TRX 余额、owner TRX 手续费余额、合约 TRX 总余额
 - `getTokenSummary(merchant, token)`：返回商户代币余额、owner 代币手续费余额、合约代币总余额
-- `previewWithdraw(merchant, token, amount)`：提款前预估（可提余额/手续费/到账额/是否充足）
 
 ## 5. 当前产品范围（纳入）
 
@@ -252,6 +254,7 @@ owner 调用 `ownerWithdrawTRXFees(amount, to)` 或 `ownerWithdrawTokenFees(toke
 1. 下单后由后端返回 `paymentUrl`，前端仅透传展示。
 2. 支付页默认轮询 `serial-used` 与 `tx` 回执状态。
 3. 状态确认后隐藏支付按钮，防止重复支付。
+4. 商户端提现页展示可提余额、手续费预估、`MAX` 一键填充与链上提现状态。
 
 ## 9. 最小业务单元
 
@@ -321,6 +324,9 @@ Shared V1 视为可交付，需同时满足：
 4. 支付页支持钱包发起支付、状态轮询、固定模式下一键继续下一笔。
 5. 代币配置已落库，系统可下发代币选项，TRX 默认启用。
 6. 扫块批次审计已接入：支持查询每轮扫块范围、生命周期、业务命中与样本。
+7. 提现链路已切换为“商户钱包链上发起 + 后端记录 + 扫块补偿”，可避免记录遗漏。
+8. 商户仪表盘已支持读取“商户可见”的合约配置与余额摘要。
+9. ABI 同步脚本已覆盖 `api/web/merchant` 三端，减少 ABI 硬编码风险。
 
 进行中：
 
@@ -329,7 +335,7 @@ Shared V1 视为可交付，需同时满足：
 
 下一步建议：
 
-1. 完成固定收款连续支付的完整验收记录（至少两笔连续成功）。
+1. 完成提现链路验收记录（链上交易、接口记录、扫块补偿三段证据）。
 2. 增加“测试数据一键清理脚本”，方便开发环境重置。
 3. 补充 `mainnet` 配置集与发布前核对清单。
 4. 在运维看板增加扫块完整性指标（批次数、命中率、失败批次、最近连续区块范围）。
