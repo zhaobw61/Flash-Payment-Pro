@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue';
+import { h, onMounted, reactive, ref } from 'vue';
+import { Button, message } from 'ant-design-vue';
 import { adminApi } from '#/api';
 import QueryTableSection from './components/QueryTableSection.vue';
 import JsonDetailModal from './components/JsonDetailModal.vue';
@@ -10,6 +11,7 @@ const total = ref(0);
 const detailOpen = ref(false);
 const currentDetail = ref<any>(null);
 const query = reactive({
+  projectId: '',
   status: '',
   eventType: '',
   page: 1,
@@ -25,6 +27,27 @@ const columns = [
   { title: '响应码', dataIndex: 'responseCode', width: 100 },
   { title: '错误信息', dataIndex: 'errorMessage', ellipsis: true },
   { title: '创建时间', dataIndex: 'createdAt', width: 180 },
+  {
+    title: '操作',
+    key: 'action',
+    width: 120,
+    customRender: ({ record }: any) =>
+      h(
+        Button,
+        {
+          size: 'small',
+          type: 'primary',
+          ghost: true,
+          disabled: !['failed', 'retrying'].includes(String(record?.status || '')),
+          onClick: async () => {
+            await adminApi.retryWebhookDelivery(record.deliveryId);
+            message.success('已触发重试');
+            await fetchList();
+          },
+        },
+        () => '重试',
+      ),
+  },
 ];
 
 async function fetchList() {
@@ -51,6 +74,7 @@ onMounted(fetchList);
     <QueryTableSection title="Webhook 投递记录">
       <template #query>
         <a-space wrap>
+          <a-input v-model:value="query.projectId" placeholder="项目ID" allow-clear style="width: 180px" />
           <a-input v-model:value="query.eventType" placeholder="事件类型" allow-clear style="width: 180px" />
           <a-select v-model:value="query.status" placeholder="状态" allow-clear style="width: 140px">
             <a-select-option value="pending">pending</a-select-option>
@@ -63,7 +87,7 @@ onMounted(fetchList);
       <template #queryActions>
         <a-space>
           <a-button type="primary" @click="() => { query.page = 1; fetchList(); }">查询</a-button>
-          <a-button @click="() => { query.eventType = ''; query.status = ''; query.page = 1; fetchList(); }">重置</a-button>
+          <a-button @click="() => { query.projectId = ''; query.eventType = ''; query.status = ''; query.page = 1; fetchList(); }">重置</a-button>
         </a-space>
       </template>
       <a-table

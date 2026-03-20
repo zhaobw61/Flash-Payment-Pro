@@ -76,6 +76,24 @@ const routes: RouteRecordRaw[] = [
     },
   },
   {
+    name: 'AdminTokens',
+    path: '/admin/tokens',
+    component: () => import('#/views/admin/TokenOptionsView.vue'),
+    meta: {
+      icon: 'mdi:currency-usd-circle-outline',
+      title: '代币管理',
+    },
+  },
+  {
+    name: 'AdminAuditLogs',
+    path: '/admin/audit-logs',
+    component: () => import('#/views/admin/AuditLogsView.vue'),
+    meta: {
+      icon: 'mdi:history',
+      title: '操作审计',
+    },
+  },
+  {
     name: 'AdminContractConsole',
     path: '/admin/contract-console',
     component: () => import('#/views/admin/ContractConsoleView.vue'),

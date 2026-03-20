@@ -10,6 +10,7 @@ const total = ref(0);
 const detailOpen = ref(false);
 const currentDetail = ref<any>(null);
 const query = reactive({
+  contractAddress: '',
   recordType: '',
   status: '',
   page: 1,
@@ -52,6 +53,7 @@ onMounted(fetchList);
     <QueryTableSection title="扫块审计">
       <template #query>
         <a-space wrap>
+          <a-input v-model:value="query.contractAddress" placeholder="合约地址" allow-clear style="width: 260px" />
           <a-select v-model:value="query.recordType" placeholder="记录类型" allow-clear style="width: 140px">
             <a-select-option value="batch">batch</a-select-option>
             <a-select-option value="lifecycle">lifecycle</a-select-option>
@@ -66,7 +68,7 @@ onMounted(fetchList);
       <template #queryActions>
         <a-space>
           <a-button type="primary" @click="() => { query.page = 1; fetchList(); }">查询</a-button>
-          <a-button @click="() => { query.recordType = ''; query.status = ''; query.page = 1; fetchList(); }">重置</a-button>
+          <a-button @click="() => { query.contractAddress = ''; query.recordType = ''; query.status = ''; query.page = 1; fetchList(); }">重置</a-button>
         </a-space>
       </template>
       <a-table

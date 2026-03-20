@@ -1,14 +1,23 @@
 import { Router } from "express";
 import {
   getAdminDashboard,
+  getAdminAuditLogs,
+  getAdminMerchantDetail,
   getAdminMerchants,
   getAdminOrders,
   getAdminPayments,
   getAdminProjects,
   getAdminScannerBatches,
+  getAdminTokenOptions,
   getAdminWebhookDeliveries,
   getAdminWithdrawals,
+  postAdminMerchantDisable,
+  postAdminMerchantEnable,
+  postAdminWebhookDeliveryRetry,
   patchAdminMerchantProjectLimit,
+  patchAdminMerchantTier,
+  patchAdminTokenOption,
+  postAdminMerchantResetCreateRate,
   postAdminProjectDisable,
   postAdminProjectEnable,
 } from "../controllers/adminController.js";
@@ -21,7 +30,12 @@ router.use("/api/admin", asyncHandler(attachAdmin));
 
 router.get("/api/admin/dashboard/overview", asyncHandler(getAdminDashboard));
 router.get("/api/admin/merchants", asyncHandler(getAdminMerchants));
+router.get("/api/admin/merchants/:merchantId", asyncHandler(getAdminMerchantDetail));
 router.patch("/api/admin/merchants/:merchantId/project-limit", asyncHandler(patchAdminMerchantProjectLimit));
+router.patch("/api/admin/merchants/:merchantId/tier", asyncHandler(patchAdminMerchantTier));
+router.post("/api/admin/merchants/:merchantId/reset-create-rate", asyncHandler(postAdminMerchantResetCreateRate));
+router.post("/api/admin/merchants/:merchantId/enable", asyncHandler(postAdminMerchantEnable));
+router.post("/api/admin/merchants/:merchantId/disable", asyncHandler(postAdminMerchantDisable));
 router.get("/api/admin/projects", asyncHandler(getAdminProjects));
 router.post("/api/admin/projects/:projectId/enable", asyncHandler(postAdminProjectEnable));
 router.post("/api/admin/projects/:projectId/disable", asyncHandler(postAdminProjectDisable));
@@ -29,6 +43,10 @@ router.get("/api/admin/orders", asyncHandler(getAdminOrders));
 router.get("/api/admin/payments", asyncHandler(getAdminPayments));
 router.get("/api/admin/settlements/withdrawals", asyncHandler(getAdminWithdrawals));
 router.get("/api/admin/webhook-deliveries", asyncHandler(getAdminWebhookDeliveries));
+router.post("/api/admin/webhook-deliveries/:deliveryId/retry", asyncHandler(postAdminWebhookDeliveryRetry));
 router.get("/api/admin/scanner/batches", asyncHandler(getAdminScannerBatches));
+router.get("/api/admin/tokens", asyncHandler(getAdminTokenOptions));
+router.patch("/api/admin/tokens/:code", asyncHandler(patchAdminTokenOption));
+router.get("/api/admin/audit-logs", asyncHandler(getAdminAuditLogs));
 
 export default router;

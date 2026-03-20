@@ -10,6 +10,7 @@ const total = ref(0);
 const detailOpen = ref(false);
 const currentDetail = ref<any>(null);
 const query = reactive({
+  merchantId: '',
   merchantOrderNo: '',
   status: '',
   page: 1,
@@ -51,6 +52,7 @@ onMounted(fetchList);
     <QueryTableSection title="订单管理">
       <template #query>
         <a-space wrap>
+          <a-input v-model:value="query.merchantId" placeholder="商户ID" allow-clear style="width: 180px" />
           <a-input v-model:value="query.merchantOrderNo" placeholder="商户订单号" allow-clear style="width: 240px" />
           <a-select v-model:value="query.status" placeholder="状态" allow-clear style="width: 140px">
             <a-select-option value="pending">pending</a-select-option>
@@ -61,7 +63,7 @@ onMounted(fetchList);
       <template #queryActions>
         <a-space>
           <a-button type="primary" @click="() => { query.page = 1; fetchList(); }">查询</a-button>
-          <a-button @click="() => { query.merchantOrderNo = ''; query.status = ''; query.page = 1; fetchList(); }">重置</a-button>
+          <a-button @click="() => { query.merchantId = ''; query.merchantOrderNo = ''; query.status = ''; query.page = 1; fetchList(); }">重置</a-button>
         </a-space>
       </template>
       <a-table

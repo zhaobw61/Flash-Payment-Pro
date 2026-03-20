@@ -10,11 +10,29 @@ export const adminApi = {
   listMerchants(params?: Record<string, any>) {
     return requestClient.get('/admin/merchants', { params });
   },
+  getMerchantDetail(merchantId: string) {
+    return requestClient.get(`/admin/merchants/${merchantId}`);
+  },
   updateMerchantProjectLimit(merchantId: string, projectLimit: number) {
     return requestClient.request(`/admin/merchants/${merchantId}/project-limit`, {
       method: 'PATCH',
       data: { projectLimit },
     });
+  },
+  updateMerchantTier(merchantId: string, tier: 'normal' | 'vip') {
+    return requestClient.request(`/admin/merchants/${merchantId}/tier`, {
+      method: 'PATCH',
+      data: { tier },
+    });
+  },
+  resetMerchantCreateRate(merchantId: string) {
+    return requestClient.post(`/admin/merchants/${merchantId}/reset-create-rate`);
+  },
+  enableMerchant(merchantId: string) {
+    return requestClient.post(`/admin/merchants/${merchantId}/enable`);
+  },
+  disableMerchant(merchantId: string) {
+    return requestClient.post(`/admin/merchants/${merchantId}/disable`);
   },
   listProjects(params?: Record<string, any>) {
     return requestClient.get('/admin/projects', { params });
@@ -37,7 +55,22 @@ export const adminApi = {
   listWebhookDeliveries(params?: Record<string, any>) {
     return requestClient.get('/admin/webhook-deliveries', { params });
   },
+  retryWebhookDelivery(deliveryId: string) {
+    return requestClient.post(`/admin/webhook-deliveries/${deliveryId}/retry`);
+  },
   listScannerBatches(params?: Record<string, any>) {
     return requestClient.get('/admin/scanner/batches', { params });
+  },
+  listTokenOptions(params?: Record<string, any>) {
+    return requestClient.get('/admin/tokens', { params });
+  },
+  updateTokenOption(code: string, data: Record<string, any>) {
+    return requestClient.request(`/admin/tokens/${code}`, {
+      method: 'PATCH',
+      data,
+    });
+  },
+  listAuditLogs(params?: Record<string, any>) {
+    return requestClient.get('/admin/audit-logs', { params });
   },
 };

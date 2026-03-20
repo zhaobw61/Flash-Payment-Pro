@@ -134,7 +134,7 @@ async function loadWithdrawals(params = {}) {
       page: params.page ?? withdrawalPagination.current,
       pageSize: params.pageSize ?? withdrawalPagination.pageSize,
     });
-    withdrawals.value = resp?.items || [];
+    withdrawals.value = (resp?.items || []).filter((item) => item && typeof item === "object");
     withdrawalPagination.current = Number(resp?.page || 1);
     withdrawalPagination.pageSize = Number(resp?.pageSize || withdrawalPagination.pageSize);
     withdrawalPagination.total = Number(resp?.total || 0);
@@ -362,7 +362,7 @@ onMounted(async () => {
           :columns="withdrawalColumns"
           :data-source="withdrawals"
           :loading="loading"
-          row-key="withdrawalId"
+          :row-key="(record) => record.withdrawalId || record.eventKey || record.txid || record._id"
           :scroll="{ x: 1500 }"
           :pagination="withdrawalPagination"
           @change="handleTableChange"

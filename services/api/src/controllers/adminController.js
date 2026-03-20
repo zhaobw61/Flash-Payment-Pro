@@ -1,14 +1,19 @@
 import {
+  AdminAuditLogModel,
   MerchantModel,
   OrderModel,
   PaymentModel,
   ProjectModel,
   ScannerBatchModel,
   SettlementWithdrawalModel,
+  TokenOptionModel,
   WebhookDeliveryModel,
 } from "../models/index.js";
 import { parsePagination, packPage } from "../utils/pagination.js";
 import { fail, ok } from "../utils/response.js";
+import { deliverEvent, getDeliveryById, retryDelivery } from "../services/WebhookService.js";
+import { tronConfig } from "../config/tron.js";
+import { newId } from "../utils/id.js";
 
 function buildDateQuery(filters = {}) {
   const dateFrom = String(filters.dateFrom || "").trim();
@@ -31,6 +36,37 @@ function getPathValue(obj, path) {
     .split(".")
     .filter(Boolean)
     .reduce((acc, key) => (acc && typeof acc === "object" ? acc[key] : undefined), obj);
+}
+
+function pickAuditPayload(body = {}, keys = []) {
+  return keys.reduce((acc, key) => {
+    if (body[key] !== undefined) acc[key] = body[key];
+    return acc;
+  }, {});
+}
+
+async function logAdminAction(req, action, targetType, targetId, status, payload = {}, result = {}) {
+  try {
+    const now = new Date().toISOString();
+    const rawIp = req.headers["x-forwarded-for"] || req.socket?.remoteAddress || "";
+    const ip = Array.isArray(rawIp) ? String(rawIp[0] || "") : String(rawIp).split(",")[0].trim();
+    await AdminAuditLogModel.create({
+      logId: newId("alog"),
+      adminId: req.admin?.adminId || "unknown",
+      username: req.admin?.username || "unknown",
+      action,
+      targetType,
+      targetId: String(targetId || ""),
+      status,
+      ip,
+      userAgent: String(req.headers["user-agent"] || ""),
+      payload,
+      result,
+      createdAt: now,
+    });
+  } catch {
+    // 审计日志失败不影响主流程
+  }
 }
 
 async function enrichWithMerchant(items, merchantIdField = "merchantId") {
@@ -100,6 +136,33 @@ export async function getAdminMerchants(req, res) {
   return ok(res, packPage(items, total, page, pageSize));
 }
 
+export async function getAdminMerchantDetail(req, res) {
+  const merchantId = String(req.params?.merchantId || "").trim();
+  if (!merchantId) return fail(res, 1102, "merchantId is required");
+
+  const merchant = await MerchantModel.findOne({ merchantId }).lean().exec();
+  if (!merchant) return fail(res, 2001, "merchant not found");
+
+  const [projectTotal, activeProjectTotal, orderTotal, paymentTotal, withdrawalTotal] = await Promise.all([
+    ProjectModel.countDocuments({ merchantId }),
+    ProjectModel.countDocuments({ merchantId, status: "active" }),
+    OrderModel.countDocuments({ merchantId }),
+    PaymentModel.countDocuments({ merchantId }),
+    SettlementWithdrawalModel.countDocuments({ merchantId }),
+  ]);
+
+  return ok(res, {
+    ...merchant,
+    stats: {
+      projectTotal,
+      activeProjectTotal,
+      orderTotal,
+      paymentTotal,
+      withdrawalTotal,
+    },
+  });
+}
+
 export async function patchAdminMerchantProjectLimit(req, res) {
   const merchantId = String(req.params?.merchantId || "").trim();
   const projectLimit = Number(req.body?.projectLimit || 0);
@@ -115,6 +178,82 @@ export async function patchAdminMerchantProjectLimit(req, res) {
     { new: true, lean: true },
   ).exec();
   if (!updated) return fail(res, 2001, "merchant not found");
+  await logAdminAction(
+    req,
+    "merchant.project_limit.update",
+    "merchant",
+    merchantId,
+    "success",
+    { projectLimit },
+    { merchantId, projectLimit: updated.projectLimit },
+  );
+  return ok(res, updated);
+}
+
+export async function patchAdminMerchantTier(req, res) {
+  const merchantId = String(req.params?.merchantId || "").trim();
+  const tier = String(req.body?.tier || "").trim();
+  if (!merchantId) return fail(res, 1102, "merchantId is required");
+  if (!["normal", "vip"].includes(tier)) {
+    return fail(res, 1102, "tier must be one of: normal, vip");
+  }
+  const now = new Date().toISOString();
+  const updated = await MerchantModel.findOneAndUpdate(
+    { merchantId },
+    { $set: { tier, updatedAt: now } },
+    { new: true, lean: true },
+  ).exec();
+  if (!updated) return fail(res, 2001, "merchant not found");
+  await logAdminAction(req, "merchant.tier.update", "merchant", merchantId, "success", { tier }, { merchantId, tier });
+  return ok(res, updated);
+}
+
+export async function postAdminMerchantResetCreateRate(req, res) {
+  const merchantId = String(req.params?.merchantId || "").trim();
+  if (!merchantId) return fail(res, 1102, "merchantId is required");
+
+  const now = new Date().toISOString();
+  const updated = await MerchantModel.findOneAndUpdate(
+    { merchantId },
+    {
+      $set: {
+        projectCreateRateWindowStartedAt: 0,
+        projectCreateRateCount: 0,
+        updatedAt: now,
+      },
+    },
+    { new: true, lean: true },
+  ).exec();
+  if (!updated) return fail(res, 2001, "merchant not found");
+  await logAdminAction(req, "merchant.create_rate.reset", "merchant", merchantId, "success");
+  return ok(res, updated);
+}
+
+export async function postAdminMerchantEnable(req, res) {
+  const merchantId = String(req.params?.merchantId || "").trim();
+  if (!merchantId) return fail(res, 1102, "merchantId is required");
+  const now = new Date().toISOString();
+  const updated = await MerchantModel.findOneAndUpdate(
+    { merchantId },
+    { $set: { status: "active", updatedAt: now } },
+    { new: true, lean: true },
+  ).exec();
+  if (!updated) return fail(res, 2001, "merchant not found");
+  await logAdminAction(req, "merchant.enable", "merchant", merchantId, "success");
+  return ok(res, updated);
+}
+
+export async function postAdminMerchantDisable(req, res) {
+  const merchantId = String(req.params?.merchantId || "").trim();
+  if (!merchantId) return fail(res, 1102, "merchantId is required");
+  const now = new Date().toISOString();
+  const updated = await MerchantModel.findOneAndUpdate(
+    { merchantId },
+    { $set: { status: "disabled", updatedAt: now } },
+    { new: true, lean: true },
+  ).exec();
+  if (!updated) return fail(res, 2001, "merchant not found");
+  await logAdminAction(req, "merchant.disable", "merchant", merchantId, "success");
   return ok(res, updated);
 }
 
@@ -147,6 +286,7 @@ export async function postAdminProjectEnable(req, res) {
     { new: true, lean: true },
   ).exec();
   if (!project) return fail(res, 2001, "project not found");
+  await logAdminAction(req, "project.enable", "project", projectId, "success");
   return ok(res, project);
 }
 
@@ -160,6 +300,7 @@ export async function postAdminProjectDisable(req, res) {
     { new: true, lean: true },
   ).exec();
   if (!project) return fail(res, 2001, "project not found");
+  await logAdminAction(req, "project.disable", "project", projectId, "success");
   return ok(res, project);
 }
 
@@ -259,6 +400,19 @@ export async function getAdminWebhookDeliveries(req, res) {
   return ok(res, packPage(await enrichWithMerchant(withProject, "project.merchantId"), total, page, pageSize));
 }
 
+export async function postAdminWebhookDeliveryRetry(req, res) {
+  const deliveryId = String(req.params?.deliveryId || "").trim();
+  if (!deliveryId) return fail(res, 1102, "deliveryId is required");
+
+  const delivery = await getDeliveryById(deliveryId);
+  if (!delivery) return fail(res, 4002, "delivery not found");
+  const updated = await retryDelivery(deliveryId);
+  if (!updated) return fail(res, 4002, "delivery not found");
+  const retried = await deliverEvent(updated.deliveryId);
+  await logAdminAction(req, "webhook.delivery.retry", "webhook_delivery", deliveryId, "success");
+  return ok(res, retried);
+}
+
 export async function getAdminScannerBatches(req, res) {
   const { page, pageSize, skip } = parsePagination(req.query || {}, { page: 1, pageSize: 50, maxPageSize: 200 });
   const query = {};
@@ -272,6 +426,88 @@ export async function getAdminScannerBatches(req, res) {
   const [items, total] = await Promise.all([
     ScannerBatchModel.find(query).sort({ createdAt: -1 }).skip(skip).limit(pageSize).lean().exec(),
     ScannerBatchModel.countDocuments(query),
+  ]);
+  return ok(res, packPage(items, total, page, pageSize));
+}
+
+export async function getAdminTokenOptions(req, res) {
+  const includeInactive = String(req.query?.includeInactive || "").toLowerCase() === "true";
+  const query = {
+    chain: tronConfig.chain,
+    network: tronConfig.network,
+  };
+  if (!includeInactive) query.status = "active";
+
+  const items = await TokenOptionModel.find(query).sort({ sort: 1, code: 1 }).lean().exec();
+  return ok(res, { items });
+}
+
+export async function patchAdminTokenOption(req, res) {
+  const code = String(req.params?.code || "").trim().toUpperCase();
+  if (!code) return fail(res, 1102, "token code is required");
+
+  const current = await TokenOptionModel.findOne({
+    chain: tronConfig.chain,
+    network: tronConfig.network,
+    code,
+  }).lean();
+  if (!current) return fail(res, 2001, "token option not found");
+
+  const patch = pickAuditPayload(req.body || {}, [
+    "name",
+    "symbol",
+    "icon",
+    "status",
+    "sort",
+    "contractAddress",
+    "decimals",
+  ]);
+  if (patch.status && !["active", "inactive"].includes(String(patch.status))) {
+    return fail(res, 1102, "status must be active or inactive");
+  }
+  if (code === "TRX" && String(patch.status || "") === "inactive") {
+    return fail(res, 1102, "TRX cannot be disabled");
+  }
+  if (patch.sort !== undefined) {
+    const sortNum = Number(patch.sort);
+    if (!Number.isFinite(sortNum) || sortNum < 0) return fail(res, 1102, "sort must be >= 0");
+    patch.sort = Math.trunc(sortNum);
+  }
+  if (patch.decimals !== undefined) {
+    const decimalsNum = Number(patch.decimals);
+    if (!Number.isFinite(decimalsNum) || decimalsNum < 0) return fail(res, 1102, "decimals must be >= 0");
+    patch.decimals = Math.trunc(decimalsNum);
+  }
+  patch.updatedAt = new Date().toISOString();
+
+  const updated = await TokenOptionModel.findOneAndUpdate(
+    { chain: tronConfig.chain, network: tronConfig.network, code },
+    { $set: patch },
+    { new: true, lean: true },
+  ).exec();
+  await logAdminAction(req, "token.option.update", "token", code, "success", patch, {
+    code,
+    status: updated?.status,
+    sort: updated?.sort,
+  });
+  return ok(res, updated);
+}
+
+export async function getAdminAuditLogs(req, res) {
+  const { page, pageSize, skip } = parsePagination(req.query || {}, { page: 1, pageSize: 20, maxPageSize: 200 });
+  const query = {};
+  const action = String(req.query?.action || "").trim();
+  const adminId = String(req.query?.adminId || "").trim();
+  const targetType = String(req.query?.targetType || "").trim();
+  const dateRange = buildDateQuery(req.query || {});
+  if (action) query.action = action;
+  if (adminId) query.adminId = adminId;
+  if (targetType) query.targetType = targetType;
+  if (dateRange) query.createdAt = dateRange;
+
+  const [items, total] = await Promise.all([
+    AdminAuditLogModel.find(query).sort({ createdAt: -1 }).skip(skip).limit(pageSize).lean().exec(),
+    AdminAuditLogModel.countDocuments(query),
   ]);
   return ok(res, packPage(items, total, page, pageSize));
 }

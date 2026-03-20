@@ -383,7 +383,12 @@ x-merchant-chain
 
 - `GET /api/admin/dashboard/overview`
 - `GET /api/admin/merchants?page=&pageSize=&keyword=&status=`
+- `GET /api/admin/merchants/:merchantId`
 - `PATCH /api/admin/merchants/:merchantId/project-limit`
+- `PATCH /api/admin/merchants/:merchantId/tier`
+- `POST /api/admin/merchants/:merchantId/reset-create-rate`
+- `POST /api/admin/merchants/:merchantId/enable`
+- `POST /api/admin/merchants/:merchantId/disable`
 - `GET /api/admin/projects?page=&pageSize=&keyword=&status=&merchantId=`
 - `POST /api/admin/projects/:projectId/enable`
 - `POST /api/admin/projects/:projectId/disable`
@@ -391,4 +396,44 @@ x-merchant-chain
 - `GET /api/admin/payments?page=&pageSize=&merchantId=&projectId=&status=&txHash=`
 - `GET /api/admin/settlements/withdrawals?page=&pageSize=&merchantId=&projectId=&status=&token=`
 - `GET /api/admin/webhook-deliveries?page=&pageSize=&projectId=&status=&eventType=`
+- `POST /api/admin/webhook-deliveries/:deliveryId/retry`
 - `GET /api/admin/scanner/batches?page=&pageSize=&recordType=&status=&contractAddress=`
+- `GET /api/admin/tokens?includeInactive=true|false`
+- `PATCH /api/admin/tokens/:code`
+- `GET /api/admin/audit-logs?page=&pageSize=&adminId=&action=&targetType=&dateFrom=&dateTo=`
+
+### 16.1 管理端代币配置更新参数
+
+`PATCH /api/admin/tokens/:code` 可更新字段：
+
+- `name`
+- `symbol`
+- `icon`
+- `status`（`active` / `inactive`）
+- `sort`（整数，>=0）
+- `contractAddress`
+- `decimals`（整数，>=0）
+
+约束：
+
+- `TRX` 不允许被设置为 `inactive`。
+
+### 16.2 管理员操作审计（落库）
+
+以下管理动作会写入审计日志（`admin_audit_logs`）：
+
+- 商户：启用、禁用、项目上限调整、等级调整、频控重置
+- 项目：启用、禁用
+- Webhook：投递重试
+- 代币：配置更新
+
+审计记录核心字段：
+
+- `logId`
+- `adminId` / `username`
+- `action`
+- `targetType` / `targetId`
+- `status`
+- `ip` / `userAgent`
+- `payload` / `result`
+- `createdAt`

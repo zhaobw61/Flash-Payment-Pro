@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { h, onMounted, reactive, ref } from 'vue';
+import { Button, Space, Tag } from 'ant-design-vue';
 import { adminApi } from '#/api';
 import QueryTableSection from './components/QueryTableSection.vue';
 import JsonDetailModal from './components/JsonDetailModal.vue';
@@ -11,6 +12,7 @@ const detailOpen = ref(false);
 const currentDetail = ref<any>(null);
 
 const query = reactive({
+  merchantId: '',
   keyword: '',
   status: '',
   page: 1,
@@ -26,7 +28,7 @@ const columns = [
     title: '状态',
     dataIndex: 'status',
     width: 100,
-    customRender: ({ text }: any) => h('a-tag', { color: text === 'active' ? 'green' : 'red' }, () => text),
+    customRender: ({ text }: any) => h(Tag, { color: text === 'active' ? 'green' : 'red' }, () => text),
   },
   { title: '合约地址', dataIndex: 'contractAddress', ellipsis: true },
   { title: '创建时间', dataIndex: 'createdAt', width: 180 },
@@ -35,14 +37,14 @@ const columns = [
     key: 'action',
     width: 220,
     customRender: ({ record }: any) =>
-      h('a-space', {}, () => [
+      h(Space, {}, () => [
         h(
-          'a-button',
+          Button,
           { size: 'small', onClick: () => viewDetail(record) },
           () => '详情',
         ),
         h(
-          'a-button',
+          Button,
           {
             size: 'small',
             type: 'primary',
@@ -56,7 +58,7 @@ const columns = [
           () => '启用',
         ),
         h(
-          'a-button',
+          Button,
           {
             size: 'small',
             danger: true,
@@ -89,6 +91,7 @@ async function fetchList() {
 }
 
 function resetQuery() {
+  query.merchantId = '';
   query.keyword = '';
   query.status = '';
   query.page = 1;
@@ -103,6 +106,7 @@ onMounted(fetchList);
     <QueryTableSection title="项目管理">
       <template #query>
         <a-space wrap>
+          <a-input v-model:value="query.merchantId" placeholder="商户ID" allow-clear style="width: 180px" />
           <a-input v-model:value="query.keyword" placeholder="项目ID/名称/合约地址" allow-clear style="width: 260px" />
           <a-select v-model:value="query.status" placeholder="状态" allow-clear style="width: 120px">
             <a-select-option value="active">active</a-select-option>

@@ -3,6 +3,7 @@
  * @type {{
  *   merchants: string,
  *   admins: string,
+ *   adminAuditLogs: string,
  *   challenges: string,
  *   projects: string,
  *   orders: string,
@@ -21,6 +22,7 @@
 export const COLLECTIONS = {
   merchants: "merchants",
   admins: "admins",
+  adminAuditLogs: "admin_audit_logs",
   challenges: "challenges",
   projects: "projects",
   orders: "orders",
