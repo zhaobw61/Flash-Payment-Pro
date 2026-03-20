@@ -40,6 +40,15 @@ const routes: RouteRecordRaw[] = [
     },
   },
   {
+    name: 'AdminPaymentLinks',
+    path: '/admin/payment-links',
+    component: () => import('#/views/admin/PaymentLinksView.vue'),
+    meta: {
+      icon: 'mdi:qrcode',
+      title: '收款码管理',
+    },
+  },
+  {
     name: 'AdminPayments',
     path: '/admin/payments',
     component: () => import('#/views/admin/PaymentsView.vue'),

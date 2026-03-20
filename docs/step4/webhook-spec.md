@@ -1,167 +1,137 @@
-# Webhook 规范
+# Webhook 规范（Shared V1 生效版）
 
-## 1. 设计目标
+## 1. 适用范围
 
-Webhook 用于把平台内支付、项目与风控相关事件实时通知给商户系统。
+1. 网络：`Tron Nile`
+2. 模式：`shared`
+3. 触发来源：订单确认、手工测试回调
+4. 口径来源：`services/api/src/services/WebhookService.js`
 
-要求：
+## 2. 事件类型（当前实现）
 
-- 异步投递
-- 可签名验证
-- 可重试
-- 可追踪
-- 可手动重发
+1. `payment.confirmed`：订单确认后触发。
+2. `webhook.test`：商户手工触发测试投递（`POST /api/projects/:projectId/webhook/test`）。
 
-## 2. 事件类型
+说明：
+1. 文档中出现的其他事件类型（如 `payment.failed`）当前版本未启用。
+2. 如需新增事件，必须先更新 `api-spec` 与本文件，再落代码。
 
-首期至少支持：
+## 3. 配置接口
 
-- `payment.confirmed`
-- `payment.failed`
-- `project.created`
-- `webhook.disabled`
+1. `POST /api/projects/:projectId/webhook`：创建/覆盖配置。
+2. `PATCH /api/projects/:projectId/webhook`：更新配置。
+3. `GET /api/projects/:projectId/webhook`：查询配置（`secret` 脱敏返回）。
 
-后续可扩展：
+配置字段：
 
-- `payment.pending`
-- `payment.expired`
-- `project.disabled`
+1. `url: string` 回调地址。
+2. `secret: string` 签名密钥（可为空）。
+3. `enabled: boolean` 是否启用。
 
-## 3. 回调地址配置
+## 4. 投递请求格式
 
-Webhook 为项目级配置，支持：
+请求方法：`POST`  
+`Content-Type: application/json`
 
-- 单个主回调地址
-- 配置事件类型白名单
-- 配置超时时间
-- 配置签名密钥
+请求头（当前实现）：
 
-## 4. 请求格式
+1. `x-flash-payment-event`
+2. `x-flash-payment-delivery-id`
+3. `x-flash-payment-signature`（仅当配置了 `secret` 时发送）
+4. `x-flash-payment-timestamp`（仅当配置了 `secret` 时发送）
 
-### 4.1 方法与 Header
-
-- 方法：`POST`
-- `Content-Type: application/json`
-- `X-Webhook-Event`
-- `X-Webhook-Timestamp`
-- `X-Webhook-Nonce`
-- `X-Webhook-Signature`
-
-### 4.2 Payload 结构
+Payload 结构：
 
 ```json
 {
-  "eventId": "wh_123",
+  "id": "wh_xxx",
   "eventType": "payment.confirmed",
-  "occurredAt": "2026-03-17T10:00:00Z",
-  "merchantId": "m_001",
-  "projectId": "p_001",
-  "data": {}
+  "payload": {},
+  "createdAt": "2026-03-20T10:00:00.000Z"
 }
 ```
 
-## 5. `payment.confirmed` 载荷
+## 5. 签名算法（当前实现）
 
-建议最小字段：
-
-```json
-{
-  "eventId": "wh_123",
-  "eventType": "payment.confirmed",
-  "occurredAt": "2026-03-17T10:00:00Z",
-  "merchantId": "m_001",
-  "projectId": "p_001",
-  "data": {
-    "orderId": "o_001",
-    "merchantOrderNo": "ORDER-1001",
-    "chain": "bsc",
-    "token": "0xToken",
-    "amount": "1000000",
-    "status": "confirmed",
-    "txHash": "0xabc",
-    "payer": "0xpayer",
-    "confirmations": 12
-  }
-}
-```
-
-## 6. 签名算法
-
-建议签名原文：
+签名明文：
 
 ```text
-timestamp + "." + nonce + "." + rawBody
+${timestamp}.${body}
 ```
 
-签名方式建议：
+签名算法：
 
-- `HMAC-SHA256`
+1. `HMAC-SHA256`
+2. 输出小写 16 进制字符串
 
-平台使用项目级 `secret` 生成签名，商户使用相同 `secret` 验证。
+伪代码：
 
-## 7. 成功判定
+```js
+const body = JSON.stringify(payload);
+const timestamp = String(Date.now());
+const canonical = `${timestamp}.${body}`;
+const signature = hmacSha256(secret, canonical); // hex
+```
 
-平台默认以下条件视为成功：
+## 6. 成功/失败判定
 
-- HTTP 状态码为 `2xx`
+成功：
 
-如需更严格标准，可后续增加响应体约定，但首期不强依赖。
+1. 商户回调返回 HTTP `2xx`
+2. delivery 状态更新为 `success`
 
-## 8. 重试策略
+失败：
 
-建议采用指数退避或固定阶梯：
+1. 非 `2xx` 或网络异常
+2. delivery 状态更新为 `failed`
+3. 记录 `responseCode` 和 `errorMessage`
 
-- 第 1 次：立即发送
-- 第 2 次：1 分钟后
-- 第 3 次：5 分钟后
-- 第 4 次：15 分钟后
-- 第 5 次：1 小时后
-- 第 6 次：6 小时后
+## 7. 重试规则（当前实现）
 
-达到最大重试次数后：
+当前为“手动重试”模式：
 
-- 标记为 `failed`
-- 记录告警
-- 支持后台手动重发
+1. `POST /api/projects/:projectId/webhook/deliveries/:deliveryId/retry`
+2. 每次重试 `attempt + 1`
+3. 状态先标记 `retrying`，随后根据结果更新为 `success/failed`
 
-## 9. 幂等要求
+权限校验：
 
-商户需基于以下字段做幂等处理：
+1. 必须是项目归属商户
+2. `deliveryId` 必须属于当前 `projectId`
 
-- `eventId`
+## 8. 投递记录查询
 
-平台内部也需保证：
+1. 商户侧：`GET /api/projects/:projectId/webhook/deliveries`
+2. 管理端侧：`GET /api/admin/webhook-deliveries`
 
-- 同一事件不会重复创建多个 delivery 结果
-- 手动重发保留新的 attempt 记录，但不改变事件主标识
+常用字段：
 
-## 10. 禁用规则
+1. `deliveryId`
+2. `projectId`
+3. `eventType`
+4. `attempt`
+5. `status`
+6. `responseCode`
+7. `errorMessage`
+8. `createdAt`
 
-Webhook 可在以下情况下自动禁用：
+## 9. 商户验签示例
 
-- 连续多次签名验证失败
-- 连续长时间超时
-- 返回明确不可用状态码
+```js
+import crypto from "crypto";
 
-禁用后平台应触发：
+function verify({ timestamp, signature, rawBody, secret }) {
+  const expected = crypto
+    .createHmac("sha256", secret)
+    .update(`${timestamp}.${rawBody}`)
+    .digest("hex");
+  if (expected.length !== signature.length) return false;
+  return crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(signature));
+}
+```
 
-- `webhook.disabled`
-- 后台告警
-- 商户平台提示
+## 10. 与历史文档差异（避免混用）
 
-## 11. 监控与日志
-
-平台需要记录：
-
-- 请求头摘要
-- 请求体摘要
-- 响应码
-- 响应体摘要
-- 重试次数
-- 最终状态
-
-## 12. 验收标准
-
-- 商户可以验证签名、识别事件、处理重试
-- 平台可以查看每次投递明细
-- 失败回调支持自动重试和人工重发
+1. 当前不使用 `X-Webhook-*` 头，统一使用 `x-flash-payment-*`。
+2. 当前签名不含 `nonce`，只使用 `timestamp + body`。
+3. 当前未启用自动重试队列，仅提供手动重试入口。

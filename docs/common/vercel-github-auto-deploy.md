@@ -63,8 +63,8 @@ git diff --quiet HEAD^ HEAD -- apps/web
 
 ```bash
 npm run build -w @flash-payment/web
-npm run build -w @flash-payment/admin
-npm run build -w @flash-payment/merchant
+corepack pnpm -C apps/admin build
+corepack pnpm -C apps/merchant build
 ```
 
 ## 5. 常见问题

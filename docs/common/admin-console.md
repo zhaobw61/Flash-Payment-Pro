@@ -88,14 +88,15 @@
 2.1 商户详情弹窗：查看商户核心统计（项目/订单/支付/提现）、修改商户等级（`normal/vip`）、重置创建频控计数。
 2.2 商户管理内支持链上设置商户支付/提现费率（TronLink + owner）。
 3. 项目管理：全量项目查询、启用/禁用，支持按 `merchantId` 过滤。
-4. 订单管理：全量订单检索，支持按 `merchantId / merchantOrderNo / status` 过滤。
-5. 支付记录：全量支付事件检索，支持按 `merchantId / txHash / status` 过滤。
-6. 提现记录：查看商户提现记录（含接口记录与扫块补偿结果），支持按 `merchantId / token / status` 过滤。
-7. 回调投递：查看 Webhook 投递历史，支持按 `projectId / eventType / status` 过滤，失败记录可重试。
-8. 扫块审计：查看 `scanner_batches` 的生命周期与批次记录，支持按 `contractAddress / recordType / status` 过滤。
-9. 代币管理：维护可用代币配置（启用/停用、排序、图标、精度、地址等）。
-10. 操作审计：查看管理员关键操作日志（谁在什么时候做了什么）。
-11. 合约管理（TronLink）：owner 才可执行暂停/恢复、设置全局费率、owner 手续费提现。
+4. 收款码管理：全量固定收款码查询、启用/禁用，支持按 `merchantId / projectId / status / keyword` 过滤。
+5. 订单管理：全量订单检索，支持按 `merchantId / merchantOrderNo / status` 过滤。
+6. 支付记录：全量支付事件检索，支持按 `merchantId / txHash / status` 过滤。
+7. 提现记录：查看商户提现记录（含接口记录与扫块补偿结果），支持按 `merchantId / token / status` 过滤。
+8. 回调投递：查看 Webhook 投递历史，支持按 `projectId / eventType / status` 过滤，失败记录可重试。
+9. 扫块审计：查看 `scanner_batches` 的生命周期与批次记录，支持按 `contractAddress / recordType / status` 过滤。
+10. 代币管理：维护可用代币配置（启用/停用、排序、图标、精度、地址等）。
+11. 操作审计：查看管理员关键操作日志（谁在什么时候做了什么）。
+12. 合约管理（TronLink）：owner 才可执行暂停/恢复、设置全局费率、owner 手续费提现。
 
 ## 3.1 合约管理页面使用前提
 

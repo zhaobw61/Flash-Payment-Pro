@@ -14,6 +14,7 @@ const tokenOptions = ref([]);
 const links = ref([]);
 const createdLink = ref(null);
 const createOpen = ref(false);
+const editOpen = ref(false);
 const detailOpen = ref(false);
 const selectedLink = ref(null);
 const linkPagination = reactive({
@@ -34,6 +35,14 @@ const form = reactive({
   name: "",
   amount: "10",
   token: "TRX",
+  redirect: "",
+});
+const editForm = reactive({
+  paymentLinkId: "",
+  name: "",
+  amount: "",
+  token: "TRX",
+  redirect: "",
 });
 
 function dateStr(input) {
@@ -94,13 +103,39 @@ async function createLink() {
       amount: form.amount,
       token: form.token,
       tokenAddress: selectedTokenOption.value?.contractAddress || undefined,
+      redirect: String(form.redirect || "").trim(),
     });
     createdLink.value = resp;
     message.success("固定收款码创建成功");
     form.name = "";
+    form.redirect = "";
     await loadLinks({ page: 1 });
   } catch (error) {
     message.error(error?.message || "创建固定收款码失败");
+  } finally {
+    submitting.value = false;
+  }
+}
+
+async function updateLink() {
+  if (!editForm.paymentLinkId || !editForm.name.trim()) {
+    message.warning("请填写完整固定收款信息");
+    return;
+  }
+  submitting.value = true;
+  try {
+    await merchantApi.updatePaymentLink(editForm.paymentLinkId, {
+      name: editForm.name.trim(),
+      amount: editForm.amount,
+      token: editForm.token,
+      tokenAddress: editSelectedTokenOption.value?.contractAddress || undefined,
+      redirect: String(editForm.redirect || "").trim(),
+    });
+    message.success("固定收款码已更新");
+    editOpen.value = false;
+    await loadLinks();
+  } catch (error) {
+    message.error(error?.message || "更新固定收款码失败");
   } finally {
     submitting.value = false;
   }
@@ -143,6 +178,15 @@ function openDetail(record) {
 function openCreateModal() {
   createdLink.value = null;
   createOpen.value = true;
+}
+
+function openEditModal(record) {
+  editForm.paymentLinkId = String(record?.paymentLinkId || "");
+  editForm.name = String(record?.name || "");
+  editForm.amount = String(record?.amount || "");
+  editForm.token = String(record?.token || "TRX");
+  editForm.redirect = String(record?.redirect || "");
+  editOpen.value = true;
 }
 
 function resetFilters() {
@@ -192,6 +236,9 @@ const tokenSelectOptions = computed(() =>
     value: item.code,
   })),
 );
+const editSelectedTokenOption = computed(() =>
+  tokenOptions.value.find((item) => item.code === editForm.token),
+);
 
 const columns = [
   { title: "收款码ID", dataIndex: "paymentLinkId", key: "paymentLinkId", width: 240 },
@@ -202,7 +249,7 @@ const columns = [
   { title: "状态", dataIndex: "status", key: "status", width: 110 },
   { title: "checkoutUrl", dataIndex: "checkoutUrl", key: "checkoutUrl", width: 280 },
   { title: "创建时间", dataIndex: "createdAt", key: "createdAt", width: 180 },
-  { title: "操作", key: "actions", width: 230 },
+  { title: "操作", key: "actions", width: 300 },
 ];
 
 onMounted(async () => {
@@ -286,6 +333,7 @@ onMounted(async () => {
             <template v-else-if="column.key === 'actions'">
               <a-space>
                 <a-button size="small" @click="openDetail(record)">详情</a-button>
+                <a-button size="small" @click="openEditModal(record)">编辑</a-button>
                 <a-button size="small" @click="copyText(record.checkoutUrl)">复制链接</a-button>
                 <a-button
                   size="small"
@@ -338,6 +386,11 @@ onMounted(async () => {
               />
             </a-form-item>
           </a-col>
+          <a-col :xs="24" :md="12">
+            <a-form-item label="支付成功回调地址（可选）">
+              <a-input v-model:value="form.redirect" placeholder="https://merchant.example.com/pay/success" />
+            </a-form-item>
+          </a-col>
         </a-row>
       </a-form>
       <a-alert
@@ -354,6 +407,48 @@ onMounted(async () => {
         <a-button @click="openCheckoutUrl(createdLink.checkoutUrl)">打开收款页</a-button>
         <a-button @click="viewCreatedLinkDetail">查看详情</a-button>
       </a-space>
+    </FormActionModal>
+
+    <FormActionModal
+      v-model:open="editOpen"
+      title="编辑固定收款码"
+      :loading="submitting"
+      ok-text="保存"
+      @submit="updateLink"
+    >
+      <a-form layout="vertical" class="form-grid">
+        <a-row :gutter="[16, 0]">
+          <a-col :xs="24" :md="12">
+            <a-form-item label="收款码ID">
+              <a-input :value="editForm.paymentLinkId" disabled />
+            </a-form-item>
+          </a-col>
+          <a-col :xs="24" :md="12">
+            <a-form-item label="名称" required>
+              <a-input v-model:value="editForm.name" />
+            </a-form-item>
+          </a-col>
+          <a-col :xs="12" :md="6">
+            <a-form-item label="金额" required>
+              <a-input v-model:value="editForm.amount" />
+            </a-form-item>
+          </a-col>
+          <a-col :xs="12" :md="6">
+            <a-form-item label="币种">
+              <a-select
+                v-model:value="editForm.token"
+                :options="tokenSelectOptions"
+                placeholder="选择代币"
+              />
+            </a-form-item>
+          </a-col>
+          <a-col :xs="24" :md="12">
+            <a-form-item label="支付成功回调地址（可选）">
+              <a-input v-model:value="editForm.redirect" placeholder="https://merchant.example.com/pay/success" />
+            </a-form-item>
+          </a-col>
+        </a-row>
+      </a-form>
     </FormActionModal>
 
     <JsonDetailModal v-model:open="detailOpen" title="固定收款码详情" :value="selectedLink" />

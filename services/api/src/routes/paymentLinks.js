@@ -3,6 +3,7 @@ import {
   getPaymentLinkDetail,
   getPaymentLinkList,
   getPublicPaymentLinkDetail,
+  patchPaymentLink,
   postEnablePaymentLink,
   postPublicPaymentLinkOrder,
   postDisablePaymentLink,
@@ -31,6 +32,9 @@ router.get("/api/payment-links", asyncHandler(getPaymentLinkList));
 // 接口用途：查询支付链接详情。
 // 传参说明：路径参数：paymentLinkId。
 router.get("/api/payment-links/:paymentLinkId", asyncHandler(getPaymentLinkDetail));
+// 接口用途：编辑固定收款码（名称/金额/币种/回调地址）。
+// 传参说明：路径参数：paymentLinkId；请求体：name/amount/token/tokenAddress/redirect(均可选)。
+router.patch("/api/payment-links/:paymentLinkId", asyncHandler(patchPaymentLink));
 // 接口用途：禁用支付链接。
 // 传参说明：路径参数：paymentLinkId；请求体：无。
 router.post("/api/payment-links/:paymentLinkId/disable", asyncHandler(postDisablePaymentLink));

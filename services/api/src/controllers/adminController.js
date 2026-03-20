@@ -2,6 +2,7 @@ import {
   AdminAuditLogModel,
   MerchantModel,
   OrderModel,
+  PaymentLinkModel,
   PaymentModel,
   ProjectModel,
   ScannerBatchModel,
@@ -276,6 +277,37 @@ export async function getAdminProjects(req, res) {
   return ok(res, packPage(await enrichWithMerchant(items), total, page, pageSize));
 }
 
+export async function getAdminPaymentLinks(req, res) {
+  const { page, pageSize, skip } = parsePagination(req.query || {}, { page: 1, pageSize: 20, maxPageSize: 200 });
+  const query = {};
+  const status = String(req.query?.status || "").trim();
+  const projectId = String(req.query?.projectId || "").trim();
+  const merchantId = String(req.query?.merchantId || "").trim();
+  const keywordRegex = toRegex(req.query?.keyword);
+  if (status) query.status = status;
+  if (projectId) query.projectId = projectId;
+  if (merchantId) query.merchantId = merchantId;
+  if (keywordRegex) {
+    query.$or = [{ paymentLinkId: keywordRegex }, { name: keywordRegex }, { checkoutUrl: keywordRegex }];
+  }
+
+  const [items, total] = await Promise.all([
+    PaymentLinkModel.find(query).sort({ createdAt: -1 }).skip(skip).limit(pageSize).lean().exec(),
+    PaymentLinkModel.countDocuments(query),
+  ]);
+  const projectIds = [...new Set(items.map((item) => item.projectId).filter(Boolean))];
+  const projects = await ProjectModel.find(
+    { projectId: { $in: projectIds } },
+    { projectId: 1, name: 1, merchantId: 1 },
+  ).lean().exec();
+  const projectMap = new Map(projects.map((item) => [item.projectId, item]));
+  const withProject = items.map((item) => ({
+    ...item,
+    project: projectMap.get(item.projectId) || null,
+  }));
+  return ok(res, packPage(await enrichWithMerchant(withProject), total, page, pageSize));
+}
+
 export async function postAdminProjectEnable(req, res) {
   const projectId = String(req.params?.projectId || "").trim();
   if (!projectId) return fail(res, 1102, "projectId is required");
@@ -302,6 +334,32 @@ export async function postAdminProjectDisable(req, res) {
   if (!project) return fail(res, 2001, "project not found");
   await logAdminAction(req, "project.disable", "project", projectId, "success");
   return ok(res, project);
+}
+
+export async function postAdminPaymentLinkEnable(req, res) {
+  const paymentLinkId = String(req.params?.paymentLinkId || "").trim();
+  if (!paymentLinkId) return fail(res, 1102, "paymentLinkId is required");
+  const link = await PaymentLinkModel.findOneAndUpdate(
+    { paymentLinkId },
+    { $set: { status: "active" } },
+    { new: true, lean: true },
+  ).exec();
+  if (!link) return fail(res, 2001, "payment link not found");
+  await logAdminAction(req, "payment_link.enable", "payment_link", paymentLinkId, "success");
+  return ok(res, link);
+}
+
+export async function postAdminPaymentLinkDisable(req, res) {
+  const paymentLinkId = String(req.params?.paymentLinkId || "").trim();
+  if (!paymentLinkId) return fail(res, 1102, "paymentLinkId is required");
+  const link = await PaymentLinkModel.findOneAndUpdate(
+    { paymentLinkId },
+    { $set: { status: "disabled" } },
+    { new: true, lean: true },
+  ).exec();
+  if (!link) return fail(res, 2001, "payment link not found");
+  await logAdminAction(req, "payment_link.disable", "payment_link", paymentLinkId, "success");
+  return ok(res, link);
 }
 
 export async function getAdminOrders(req, res) {

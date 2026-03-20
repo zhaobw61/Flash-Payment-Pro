@@ -59,6 +59,12 @@ export const merchantApi = {
   createPaymentLink(payload: Record<string, any>) {
     return requestClient.post('/payment-links', payload);
   },
+  updatePaymentLink(paymentLinkId: string, payload: Record<string, any>) {
+    return requestClient.request(`/payment-links/${paymentLinkId}`, {
+      method: 'PATCH',
+      data: payload,
+    });
+  },
   disablePaymentLink(paymentLinkId: string) {
     return requestClient.post(`/payment-links/${paymentLinkId}/disable`);
   },

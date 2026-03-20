@@ -6,6 +6,7 @@ import {
   enablePaymentLink,
   getPaymentLink,
   listPaymentLinks,
+  updatePaymentLink,
 } from "../services/PaymentLinkService.js";
 import { ensureProjectOwnership, getProject } from "../services/ProjectService.js";
 import { parseDisplayAmount, toSun } from "../lib/AmountService.js";
@@ -76,6 +77,51 @@ export async function postEnablePaymentLink(req, res) {
   const link = await getPaymentLink(req.params.paymentLinkId);
   if (!link || link.merchantId !== req.merchant.merchantId) return fail(res, 3004, "payment link not found");
   return ok(res, await enablePaymentLink(req.params.paymentLinkId));
+}
+
+export async function patchPaymentLink(req, res) {
+  const payload = req.body || {};
+  const link = await getPaymentLink(req.params.paymentLinkId);
+  if (!link || link.merchantId !== req.merchant.merchantId) return fail(res, 3004, "payment link not found");
+
+  const patch = {};
+  if (payload.name !== undefined) {
+    const name = String(payload.name || "").trim();
+    if (!name) return fail(res, 3004, "name cannot be empty");
+    patch.name = name;
+  }
+
+  if (payload.amount !== undefined) {
+    const amount = parseDisplayAmount(payload.amount);
+    const amountSun = toSun(payload.amount);
+    if (!amount || !amountSun) return fail(res, 3006, "invalid amount");
+    patch.amount = amount;
+    patch.amountSun = amountSun;
+  }
+
+  const hasTokenPatch = payload.token !== undefined || payload.tokenAddress !== undefined;
+  if (hasTokenPatch) {
+    let selectedToken;
+    try {
+      selectedToken = await resolveSupportedToken({
+        token: payload.token !== undefined ? payload.token : link.token,
+        tokenAddress: payload.tokenAddress !== undefined ? payload.tokenAddress : link.tokenAddress,
+      });
+    } catch (error) {
+      return fail(res, 3008, error.message || "unsupported token");
+    }
+    patch.token = selectedToken.code;
+    patch.tokenAddress = selectedToken.contractAddress;
+  }
+
+  if (payload.redirect !== undefined) {
+    patch.redirect = String(payload.redirect || "").trim();
+  }
+
+  if (Object.keys(patch).length === 0) {
+    return ok(res, link);
+  }
+  return ok(res, await updatePaymentLink(req.params.paymentLinkId, patch));
 }
 
 function newFixedSerialNo(paymentLinkId) {

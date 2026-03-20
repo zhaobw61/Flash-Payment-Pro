@@ -34,6 +34,7 @@ const createForm = reactive({
   merchantOrderNo: `MO-${Date.now()}`,
   amount: "0.01",
   token: "TRX",
+  redirect: "",
 });
 
 function dateStr(input) {
@@ -95,6 +96,7 @@ async function createOrder() {
       amount: createForm.amount,
       token: createForm.token,
       tokenAddress: selectedTokenOption.value?.contractAddress || undefined,
+      redirect: String(createForm.redirect || "").trim(),
     });
     createdOrder.value = resp;
     message.success("订单创建成功");
@@ -306,6 +308,11 @@ onMounted(async () => {
                 :options="tokenSelectOptions"
                 placeholder="选择代币"
               />
+            </a-form-item>
+          </a-col>
+          <a-col :xs="24" :md="12">
+            <a-form-item label="支付成功回调地址（可选）">
+              <a-input v-model:value="createForm.redirect" placeholder="https://merchant.example.com/pay/success" />
             </a-form-item>
           </a-col>
         </a-row>

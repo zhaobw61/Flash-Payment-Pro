@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from "vue";
 import { SHARED_PAYMENT_ABI } from "../constants/sharedPaymentAbi";
+import { useToast } from "../composables/toast";
 
 const NATIVE_TOKEN_HEX = "410000000000000000000000000000000000000000";
 const FEE_LIMIT = 100_000_000;
@@ -58,6 +59,7 @@ const wallet = reactive({
 const loading = ref(false);
 const methodsReady = ref(false);
 const results = ref([]);
+const toast = useToast();
 
 const methodState = reactive({});
 
@@ -78,7 +80,7 @@ function pushResult(title, payload) {
 function notifyResult(title, payload) {
   const text = formatPayload(payload);
   const brief = text.length > 1200 ? `${text.slice(0, 1200)}\n...(结果过长已截断)` : text;
-  window.alert(`${title}\n\n${brief}`);
+  toast.info(`${title}：${brief}`, 3200);
 }
 
 function methodLabel(name) {

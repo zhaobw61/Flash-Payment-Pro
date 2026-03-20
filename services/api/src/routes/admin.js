@@ -5,6 +5,7 @@ import {
   getAdminMerchantDetail,
   getAdminMerchants,
   getAdminOrders,
+  getAdminPaymentLinks,
   getAdminPayments,
   getAdminProjects,
   getAdminScannerBatches,
@@ -20,6 +21,8 @@ import {
   postAdminMerchantResetCreateRate,
   postAdminProjectDisable,
   postAdminProjectEnable,
+  postAdminPaymentLinkDisable,
+  postAdminPaymentLinkEnable,
 } from "../controllers/adminController.js";
 import { asyncHandler } from "../middlewares/asyncHandler.js";
 import { attachAdmin } from "../middlewares/adminAuth.js";
@@ -39,6 +42,9 @@ router.post("/api/admin/merchants/:merchantId/disable", asyncHandler(postAdminMe
 router.get("/api/admin/projects", asyncHandler(getAdminProjects));
 router.post("/api/admin/projects/:projectId/enable", asyncHandler(postAdminProjectEnable));
 router.post("/api/admin/projects/:projectId/disable", asyncHandler(postAdminProjectDisable));
+router.get("/api/admin/payment-links", asyncHandler(getAdminPaymentLinks));
+router.post("/api/admin/payment-links/:paymentLinkId/enable", asyncHandler(postAdminPaymentLinkEnable));
+router.post("/api/admin/payment-links/:paymentLinkId/disable", asyncHandler(postAdminPaymentLinkDisable));
 router.get("/api/admin/orders", asyncHandler(getAdminOrders));
 router.get("/api/admin/payments", asyncHandler(getAdminPayments));
 router.get("/api/admin/settlements/withdrawals", asyncHandler(getAdminWithdrawals));

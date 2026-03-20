@@ -28,8 +28,8 @@
 
 在项目根目录执行：
 
-```powershell
-node contracts\tron\scripts\verifyDeploymentConfig.js
+```bash
+node contracts/tron/scripts/verifyDeploymentConfig.js
 ```
 
 期望输出：
@@ -38,7 +38,7 @@ node contracts\tron\scripts\verifyDeploymentConfig.js
 确认 `services/api/.env` 至少有这些值：
 - `TRON_PRIVATE_KEY`
 - `TRON_SIGNER_PRIVATE_KEY`
-- `TRON_SHARED_CONTRACT_ADDRESS=TZ3AaVCJDn9eJKiki9rcp7C5SdemFRWfSz`
+- `TRON_SHARED_CONTRACT_ADDRESS=<你的共享合约地址>`
 - `TRON_LISTENER_ENABLED=true`
 - `TRON_SHARED_PAY_FEE_RATE_BPS=15`
 - `TRON_SHARED_WITHDRAW_FEE_RATE_BPS=15`
@@ -47,13 +47,18 @@ node contracts\tron\scripts\verifyDeploymentConfig.js
 
 ### 3.1 终端 A：启动 API
 
-```powershell
-node services\api\src\server.js
+```bash
+node services/api/src/server.js
 ```
 
 期望输出包含：
-- `API listening on http://localhost:3000`
-- `Tron listener started`
+- `[INFO] [bootstrap] api server started`
+- 若开启了内置监听：`[INFO] [bootstrap] tron listener auto started`
+
+可选（推荐）：
+1. API 与扫块分离运行，减少耦合。
+2. 终端 A：`node services/api/src/server.js`
+3. 终端 B：`node services/api/src/scanner.js`
 
 ### 3.2 终端 B：用 fetch 执行整套验收
 
@@ -95,7 +100,13 @@ await api("POST", `/api/projects/${projectId}/webhook`, {
 const merchantOrderNo = `MO-${Date.now()}`;
 const orderResp = await api("POST", "/api/orders", {
   headers: merchantHeaders,
-  body: { projectId, merchantOrderNo, amount: "0.01", token: "TRX" },
+  body: {
+    projectId,
+    merchantOrderNo,
+    amount: "0.01",
+    token: "TRX",
+    redirect: "https://merchant.example.com/pay/success"
+  },
 });
 
 const orderId = orderResp.data.orderId;
@@ -204,6 +215,7 @@ const fixedResp = await api("POST", "/api/payment-links", {
     name: "苹果 10 元/斤",
     amount: "10",
     token: "TRX",
+    redirect: "https://merchant.example.com/pay/success"
   },
 });
 
@@ -226,3 +238,41 @@ console.log("serial相同? =", first.data.payParams?.serialNo === second.data.pa
 2. 连续两次调用公开下单接口都返回成功。
 3. 两笔 `orderId` 不同。
 4. 两笔 `serialNo` 不同（说明固定码可持续复用，不会重放冲突）。
+
+## 7. 固定收款码编辑验收（新增）
+
+目标：验证固定收款码支持在线编辑（名称/金额/币种/回调地址）。
+
+```js
+const updateResp = await api("PATCH", `/api/payment-links/${paymentLinkId}`, {
+  headers: merchantHeaders,
+  body: {
+    name: "苹果 12 元/斤",
+    amount: "12",
+    token: "TRX",
+    redirect: "https://merchant.example.com/pay/success-v2"
+  }
+});
+console.log(updateResp);
+```
+
+通过标准：
+
+1. 返回 `code=0`。
+2. 返回数据中 `name/amount/redirect` 为更新后值。
+3. 重新调用 `GET /api/payment-links` 可查到最新值。
+
+## 8. 支付页防重复提交验收（新增）
+
+目标：验证买家页在交易提交后不再显示“立即支付”按钮。
+
+操作：
+
+1. 打开任意 `paymentUrl`。
+2. 点击“立即支付”并在钱包确认，页面拿到 `txid` 后观察 UI。
+
+通过标准：
+
+1. 页面出现“交易已提交，等待链上确认”提示。
+2. “立即支付”按钮在确认完成前保持隐藏。
+3. 订单确认后进入“支付完成 + 5 秒跳转”状态。

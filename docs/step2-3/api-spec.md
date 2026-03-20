@@ -109,7 +109,8 @@ x-merchant-chain
   "projectId": "proj_xxx",
   "merchantOrderNo": "MO-10001",
   "amount": "10",
-  "token": "TRX"
+  "token": "TRX",
+  "redirect": "https://merchant.example.com/pay/success"
 }
 ```
 
@@ -155,7 +156,8 @@ x-merchant-chain
   "projectId": "proj_xxx",
   "name": "苹果 10 元/斤",
   "amount": "10",
-  "token": "TRX"
+  "token": "TRX",
+  "redirect": "https://merchant.example.com/pay/success"
 }
 ```
 
@@ -199,6 +201,21 @@ x-merchant-chain
 ### 7.6 启用固定收款码
 - `POST /api/payment-links/:paymentLinkId/enable`
 - `PATCH /api/payment-links/:paymentLinkId/enable`（兼容）
+
+### 7.7 编辑固定收款码
+- `PATCH /api/payment-links/:paymentLinkId`
+- 可更新字段：`name/amount/token/tokenAddress/redirect`
+
+请求示例：
+
+```json
+{
+  "name": "苹果 12 元/斤",
+  "amount": "12",
+  "token": "TRX",
+  "redirect": "https://merchant.example.com/pay/success-v2"
+}
+```
 
 ## 8. 监听器接口
 
@@ -329,6 +346,12 @@ x-merchant-chain
 - `token`：可选；空值或不传表示 `TRX`（原生币）
 - `signature`：后端签名
 
+支付成功后的页面行为：
+
+- 若存在 `redirect` 参数（或固定收款码配置了跳转地址并写入支付参数），买家页展示 5 秒倒计时按钮并自动跳转到该地址，同时支持手动点击立即跳转。
+- 若无 `redirect`，买家页默认倒计时后跳转到站点首页 `/`。
+- 交易提交后（已拿到 `txid`）立即支付按钮隐藏，页面改为“等待链上确认”状态，防止重复提交交易。
+
 ## 13. 错误码建议
 
 - `0`：成功
@@ -392,6 +415,9 @@ x-merchant-chain
 - `GET /api/admin/projects?page=&pageSize=&keyword=&status=&merchantId=`
 - `POST /api/admin/projects/:projectId/enable`
 - `POST /api/admin/projects/:projectId/disable`
+- `GET /api/admin/payment-links?page=&pageSize=&merchantId=&projectId=&status=&keyword=`
+- `POST /api/admin/payment-links/:paymentLinkId/enable`
+- `POST /api/admin/payment-links/:paymentLinkId/disable`
 - `GET /api/admin/orders?page=&pageSize=&merchantId=&projectId=&status=&merchantOrderNo=`
 - `GET /api/admin/payments?page=&pageSize=&merchantId=&projectId=&status=&txHash=`
 - `GET /api/admin/settlements/withdrawals?page=&pageSize=&merchantId=&projectId=&status=&token=`

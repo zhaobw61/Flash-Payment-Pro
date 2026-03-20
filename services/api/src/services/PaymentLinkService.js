@@ -154,3 +154,30 @@ export async function enablePaymentLink(paymentLinkId) {
   await PaymentLinkModel.updateOne({ paymentLinkId }, { $set: { status: "active" } }).exec();
   return updated;
 }
+
+/**
+ * 更新固定收款链接。
+ * @param {string} paymentLinkId 支付链接ID。
+ * @param {object} patch 允许更新字段。
+ * @returns {Promise<object|null>}
+ */
+export async function updatePaymentLink(paymentLinkId, patch = {}) {
+  const old = await getPaymentLink(paymentLinkId);
+  if (!old) return null;
+
+  const next = {
+    ...old,
+    ...patch,
+  };
+
+  const setPayload = {
+    name: next.name,
+    amount: next.amount,
+    amountSun: next.amountSun,
+    token: next.token,
+    tokenAddress: next.tokenAddress,
+    redirect: next.redirect || "",
+  };
+  await PaymentLinkModel.updateOne({ paymentLinkId }, { $set: setPayload }).exec();
+  return normalizeFixedLinkUrls({ ...old, ...setPayload });
+}

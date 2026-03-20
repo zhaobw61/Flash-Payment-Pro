@@ -37,11 +37,20 @@ export const adminApi = {
   listProjects(params?: Record<string, any>) {
     return requestClient.get('/admin/projects', { params });
   },
+  listPaymentLinks(params?: Record<string, any>) {
+    return requestClient.get('/admin/payment-links', { params });
+  },
   enableProject(projectId: string) {
     return requestClient.post(`/admin/projects/${projectId}/enable`);
   },
   disableProject(projectId: string) {
     return requestClient.post(`/admin/projects/${projectId}/disable`);
+  },
+  enablePaymentLink(paymentLinkId: string) {
+    return requestClient.post(`/admin/payment-links/${paymentLinkId}/enable`);
+  },
+  disablePaymentLink(paymentLinkId: string) {
+    return requestClient.post(`/admin/payment-links/${paymentLinkId}/disable`);
   },
   listOrders(params?: Record<string, any>) {
     return requestClient.get('/admin/orders', { params });
