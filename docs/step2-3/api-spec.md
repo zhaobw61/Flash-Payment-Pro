@@ -368,3 +368,27 @@ x-merchant-chain
 - 监听可稳定把订单从 `pending` 更新为 `confirmed`
 - 支付后资金进入合约托管余额
 - 支持商户提款与 owner 提手续费余额（新增目标）
+
+## 16. 管理端 API（新增）
+
+鉴权方式：`Authorization: Bearer <admin_jwt>`。
+
+登录与会话：
+
+- `POST /api/admin/auth/register`（仅手动调用，需 `x-admin-register-key`）
+- `POST /api/admin/auth/login`
+- `GET /api/admin/auth/me`
+
+运营查询：
+
+- `GET /api/admin/dashboard/overview`
+- `GET /api/admin/merchants?page=&pageSize=&keyword=&status=`
+- `PATCH /api/admin/merchants/:merchantId/project-limit`
+- `GET /api/admin/projects?page=&pageSize=&keyword=&status=&merchantId=`
+- `POST /api/admin/projects/:projectId/enable`
+- `POST /api/admin/projects/:projectId/disable`
+- `GET /api/admin/orders?page=&pageSize=&merchantId=&projectId=&status=&merchantOrderNo=`
+- `GET /api/admin/payments?page=&pageSize=&merchantId=&projectId=&status=&txHash=`
+- `GET /api/admin/settlements/withdrawals?page=&pageSize=&merchantId=&projectId=&status=&token=`
+- `GET /api/admin/webhook-deliveries?page=&pageSize=&projectId=&status=&eventType=`
+- `GET /api/admin/scanner/batches?page=&pageSize=&recordType=&status=&contractAddress=`

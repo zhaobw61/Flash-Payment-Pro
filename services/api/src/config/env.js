@@ -58,4 +58,11 @@ export const env = {
   merchantProjectCreateRateWindowSec: Number(process.env.MERCHANT_PROJECT_CREATE_RATE_WINDOW_SEC || 60),
   // 频控窗口内最多允许创建次数（按 merchantId）
   merchantProjectCreateRateMax: Number(process.env.MERCHANT_PROJECT_CREATE_RATE_MAX || 5),
+
+  // 管理端 JWT 密钥（生产环境必须替换为高强度随机字符串）
+  adminJwtSecret: process.env.ADMIN_JWT_SECRET || "flash-payment-admin-dev-secret",
+  // 管理端 JWT 过期秒数（默认 2 小时）
+  adminJwtExpiresSec: Number(process.env.ADMIN_JWT_EXPIRES_SEC || 7200),
+  // 管理员注册接口密钥（用于限制注册接口调用来源）
+  adminRegisterKey: process.env.ADMIN_REGISTER_KEY || "",
 };

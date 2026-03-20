@@ -2,6 +2,7 @@
  * 集合名称映射。
  * @type {{
  *   merchants: string,
+ *   admins: string,
  *   challenges: string,
  *   projects: string,
  *   orders: string,
@@ -19,6 +20,7 @@
  */
 export const COLLECTIONS = {
   merchants: "merchants",
+  admins: "admins",
   challenges: "challenges",
   projects: "projects",
   orders: "orders",

@@ -1,0 +1,119 @@
+# 管理端说明（apps/admin）
+
+## 1. 目标
+
+`apps/admin` 用于平台运营与风控管理，不面向商户。  
+与 `apps/merchant` 的核心区别：
+
+1. 登录方式改为账号密码。
+2. 权限对象是平台管理员（admin），不是商户钱包。
+3. 接口全部走 `/api/admin/*`。
+
+## 2. 登录与鉴权
+
+## 2.1 登录接口
+
+- `POST /api/admin/auth/login`
+- body:
+
+```json
+{
+  "username": "admin",
+  "password": "ChangeMe123!"
+}
+```
+
+返回：
+
+```json
+{
+  "code": 0,
+  "message": "ok",
+  "data": {
+    "accessToken": "jwt...",
+    "tokenType": "Bearer",
+    "admin": {
+      "adminId": "adm_xxx",
+      "username": "admin",
+      "displayName": "系统管理员",
+      "status": "active",
+      "lastLoginAt": "2026-03-20T..."
+    }
+  }
+}
+```
+
+## 2.2 当前登录态
+
+- `GET /api/admin/auth/me`
+- header: `Authorization: Bearer <accessToken>`
+
+## 2.3 环境变量
+
+`services/api/.env` 需要配置：
+
+- `ADMIN_JWT_SECRET`
+- `ADMIN_JWT_EXPIRES_SEC`
+- `ADMIN_REGISTER_KEY`
+
+说明：
+
+1. 管理员账号不再自动初始化，需要通过注册接口创建。
+2. 注册接口不接入前端页面，仅用于后端手动调用。
+
+## 2.4 注册接口（仅手动调用）
+
+- `POST /api/admin/auth/register`
+- header:
+  - `x-admin-register-key: <ADMIN_REGISTER_KEY>`
+- body:
+
+```json
+{
+  "username": "admin",
+  "password": "ChangeMe123!",
+  "displayName": "系统管理员"
+}
+```
+
+建议：
+
+1. 完成首次注册后立即更换 `ADMIN_REGISTER_KEY`。
+2. 生产环境通过内网脚本或 Postman 调用，不要暴露到公网文档。
+
+## 3. 管理端菜单与能力
+
+1. 平台概览：商户、项目、订单、支付、提现、扫块状态总览。
+2. 商户管理：商户列表、调整 `projectLimit`。
+3. 项目管理：全量项目查询、启用/禁用。
+4. 订单管理：全量订单检索。
+5. 支付记录：全量支付事件检索。
+6. 提现记录：查看商户提现记录（含接口记录与扫块补偿结果）。
+7. 回调投递：查看 Webhook 投递历史。
+8. 扫块审计：查看 `scanner_batches` 的生命周期与批次记录。
+9. 合约管理（TronLink）：owner 才可执行暂停/恢复、设置全局费率、设置商户费率、owner 手续费提现。
+
+## 3.1 合约管理页面使用前提
+
+1. 必须在 TronLink 注入环境中打开管理端（浏览器已安装并解锁 TronLink）。
+2. 当前连接钱包地址必须与合约 `owner` 地址一致。
+3. 若当前钱包不是 owner，页面只允许读，不允许写操作。
+
+## 4. 运行方式
+
+1. 启动后端：
+
+```bash
+node services/api/src/server.js
+```
+
+2. 启动管理端：
+
+```bash
+corepack pnpm -C apps/admin dev
+```
+
+3. 默认开发地址：
+
+- Admin: `http://localhost:5777`
+- API: `http://localhost:3000`

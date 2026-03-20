@@ -1,5 +1,6 @@
 import { COLLECTIONS } from "./collections.js";
 import { ChallengeModel, MerchantModel } from "./authModels.js";
+import { AdminUserModel } from "./adminModels.js";
 import { CredentialModel, ProjectModel } from "./projectModels.js";
 import { TokenOptionModel } from "./tokenModels.js";
 import { OrderModel, PaymentLinkModel, PaymentModel } from "./paymentModels.js";
@@ -9,6 +10,7 @@ import { ScannerBatchModel, ScannerCursorModel, ScannerLockModel } from "./scann
 
 export { COLLECTIONS };
 export { MerchantModel, ChallengeModel };
+export { AdminUserModel };
 export { ProjectModel, CredentialModel };
 export { TokenOptionModel };
 export { OrderModel, PaymentLinkModel, PaymentModel };

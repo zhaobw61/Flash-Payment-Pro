@@ -18,6 +18,7 @@
     "pm2:logs": "pm2 logs",
     "dev:web": "npm run dev -w @flash-payment/web",
     "dev:merchant": "cd apps/merchant && corepack pnpm dev",
+    "dev:admin": "cd apps/admin && corepack pnpm dev",
     "sync:tron-artifacts": "node scripts/sync-tron-artifacts.mjs",
     "sync:tron-artifacts:watch": "node scripts/sync-tron-artifacts.mjs --watch",
     "demo:api": "node services/api/scripts/demo-flow.mjs",

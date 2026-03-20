@@ -1,0 +1,301 @@
+:root {
+  --merchant-bg: #f4f7fb;
+  --merchant-card-bg: #ffffff;
+  --merchant-card-border: #e6ebf2;
+  --merchant-card-shadow: 0 8px 26px rgba(16, 24, 40, 0.05);
+  --merchant-title: #0f172a;
+  --merchant-text: #334155;
+  --merchant-muted: #64748b;
+  --merchant-brand: #0b57d0;
+  --merchant-brand-soft: #e8f0ff;
+}
+
+body {
+  background:
+    radial-gradient(circle at 10% 0%, rgba(11, 87, 208, 0.05) 0%, rgba(11, 87, 208, 0) 36%),
+    radial-gradient(circle at 90% -10%, rgba(15, 23, 42, 0.05) 0%, rgba(15, 23, 42, 0) 42%),
+    var(--merchant-bg);
+}
+
+.page {
+  width: 100%;
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 14px 14px 24px;
+}
+
+.page-hero {
+  border-radius: 14px;
+  border: 1px solid #dbe5f4;
+  padding: 18px 20px 16px;
+  background: linear-gradient(135deg, #ffffff 0%, #f7faff 100%);
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.05);
+  position: relative;
+  overflow: hidden;
+}
+
+.page-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  background: linear-gradient(180deg, #0b57d0 0%, #3b82f6 100%);
+}
+
+.page-hero-title {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.2;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.page-hero-desc {
+  margin: 8px 0 0;
+  color: #475569;
+  font-size: 14px;
+}
+
+.page-hero--dashboard {
+  background:
+    linear-gradient(135deg, rgba(11, 87, 208, 0.08) 0%, rgba(11, 87, 208, 0.02) 40%, #ffffff 100%);
+}
+
+.page-hero--projects {
+  background:
+    linear-gradient(135deg, rgba(15, 23, 42, 0.08) 0%, rgba(15, 23, 42, 0.02) 40%, #ffffff 100%);
+}
+
+.page-hero--projects::before {
+  background: linear-gradient(180deg, #0f172a 0%, #334155 100%);
+}
+
+.page-hero--orders {
+  background:
+    linear-gradient(135deg, rgba(3, 105, 161, 0.08) 0%, rgba(3, 105, 161, 0.02) 40%, #ffffff 100%);
+}
+
+.page-hero--orders::before {
+  background: linear-gradient(180deg, #0369a1 0%, #0284c7 100%);
+}
+
+.page-hero--links {
+  background:
+    linear-gradient(135deg, rgba(146, 64, 14, 0.08) 0%, rgba(146, 64, 14, 0.02) 40%, #ffffff 100%);
+}
+
+.page-hero--links::before {
+  background: linear-gradient(180deg, #92400e 0%, #b45309 100%);
+}
+
+.page-hero--payments {
+  background:
+    linear-gradient(135deg, rgba(6, 95, 70, 0.08) 0%, rgba(6, 95, 70, 0.02) 40%, #ffffff 100%);
+}
+
+.page-hero--payments::before {
+  background: linear-gradient(180deg, #065f46 0%, #059669 100%);
+}
+
+.page-hero--webhook {
+  background:
+    linear-gradient(135deg, rgba(79, 70, 229, 0.08) 0%, rgba(79, 70, 229, 0.02) 40%, #ffffff 100%);
+}
+
+.page-hero--webhook::before {
+  background: linear-gradient(180deg, #4f46e5 0%, #6366f1 100%);
+}
+
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  font-size: 12px;
+  color: #0f172a;
+}
+
+.json-block {
+  white-space: pre-wrap;
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--merchant-card-border);
+  background: #f8fafc;
+  color: #0f172a;
+  max-height: 420px;
+  overflow: auto;
+}
+
+.form-action-end {
+  display: flex;
+  align-items: end;
+}
+
+.ant-card {
+  border-radius: 14px !important;
+  border: 1px solid var(--merchant-card-border) !important;
+  box-shadow: var(--merchant-card-shadow);
+  background: var(--merchant-card-bg);
+}
+
+.ant-card .ant-card-head {
+  border-bottom: 1px solid #eef2f7;
+}
+
+.ant-card .ant-card-head-title {
+  color: var(--merchant-title);
+  font-weight: 650;
+  letter-spacing: 0.2px;
+}
+
+.ant-card .ant-card-body {
+  padding: 18px 20px;
+}
+
+.ant-form-item .ant-form-item-label > label {
+  color: var(--merchant-muted);
+  font-weight: 600;
+}
+
+.ant-btn-primary {
+  background: var(--merchant-brand) !important;
+  box-shadow: 0 6px 16px rgba(11, 87, 208, 0.22);
+}
+
+.ant-table-wrapper .ant-table-thead > tr > th {
+  background: #f8fafc !important;
+  color: #0f172a !important;
+  font-weight: 650;
+  border-bottom: 1px solid #e2e8f0 !important;
+}
+
+.ant-table-wrapper .ant-table {
+  font-size: 13px;
+}
+
+.ant-table-wrapper .ant-table-tbody > tr > td {
+  padding-top: 12px !important;
+  padding-bottom: 12px !important;
+}
+
+.ant-table-wrapper .ant-table-tbody > tr:hover > td {
+  background: #f7faff !important;
+}
+
+.stat-card {
+  border-radius: 14px;
+  min-height: 118px;
+  border: 1px solid #e9eef6;
+}
+
+.stat-card .ant-card-body {
+  padding: 18px;
+}
+
+.stat-title {
+  font-size: 13px;
+  color: var(--merchant-muted);
+  font-weight: 600;
+}
+
+.stat-value {
+  margin-top: 12px;
+  font-size: 34px;
+  line-height: 1;
+  font-weight: 700;
+  color: var(--merchant-title);
+}
+
+.stat-suffix {
+  font-size: 16px;
+  margin-left: 4px;
+  color: var(--merchant-muted);
+}
+
+.tone-default {
+  background: linear-gradient(155deg, #ffffff 0%, #f7fbff 100%);
+  border-top: 3px solid #dbeafe;
+}
+
+.tone-ok {
+  background: linear-gradient(155deg, #effcf3 0%, #f8fffc 100%);
+  border-top: 3px solid #86efac;
+}
+
+.tone-warm {
+  background: linear-gradient(155deg, #fff8ec 0%, #fffcf3 100%);
+  border-top: 3px solid #fcd34d;
+}
+
+.tone-warn {
+  background: linear-gradient(155deg, #fff3f0 0%, #fff9f8 100%);
+  border-top: 3px solid #fca5a5;
+}
+
+.form-grid .ant-form-item {
+  margin-bottom: 12px;
+}
+
+.helper-text {
+  margin: 0 0 12px;
+  color: #64748b;
+  font-size: 12px;
+}
+
+.qt-query-bar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid #e6edf7;
+  background: #f8fbff;
+  margin-bottom: 14px;
+}
+
+.qt-query-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  flex: 1;
+  min-width: 0;
+}
+
+.qt-query-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.qt-query-fields .ant-form-item {
+  margin-bottom: 0;
+}
+
+@media (max-width: 992px) {
+  .page {
+    padding: 10px 10px 16px;
+  }
+
+  .page-hero {
+    border-radius: 12px;
+    padding: 14px 16px;
+  }
+
+  .page-hero-title {
+    font-size: 19px;
+  }
+
+  .qt-query-bar {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 10px 12px;
+  }
+
+  .qt-query-actions {
+    justify-content: flex-start;
+  }
+
+  .ant-card {
+    border-radius: 12px !important;
+  }
+}

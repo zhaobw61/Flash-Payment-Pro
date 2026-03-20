@@ -5,12 +5,13 @@
 1. `docs/common/product-overview.md`：产品范围与角色职责（Shared V1）
 2. `docs/common/system-architecture.md`：系统架构草案
 3. `docs/common/vercel-github-auto-deploy.md`：apps/* 的 Vercel + GitHub 自动部署说明
+4. `docs/common/admin-console.md`：管理端（apps/admin）登录与功能说明
 
 ## B. Step 1 文档
 
 1. `docs/step1/contract-design.md`：合约设计（SharedPayment 当前版）
 2. `docs/step1/sharedpayment-method-guide.md`：SharedPayment 方法参数/返回/示例
-3. `scripts/sync-tron-artifacts.mjs`：合约编译产物 ABI 同步脚本（api/web/merchant 三端）
+3. `scripts/sync-tron-artifacts.mjs`：合约编译产物 ABI 同步脚本（api/web/merchant/admin 四端）
 
 ## C. Step 2 / Step 3 文档
 

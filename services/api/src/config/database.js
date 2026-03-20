@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import {
+  AdminUserModel,
   ChallengeModel,
   CredentialModel,
   MerchantModel,
@@ -42,6 +43,7 @@ function resolveDbName(uri) {
 async function ensureIndexes() {
   await Promise.all([
     MerchantModel.createIndexes(),
+    AdminUserModel.createIndexes(),
     ChallengeModel.createIndexes(),
     ProjectModel.createIndexes(),
     OrderModel.createIndexes(),
