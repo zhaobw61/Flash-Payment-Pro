@@ -10,6 +10,13 @@
 - 资金托管 + 商户手动提款
 - 两种收款模式：`order`（按单支付）与 `fixed`（固定收款）
 
+金额口径（重要）：
+
+- 所有业务入参 `amount` 均视为“人类可读金额字符串”，例如 `1`、`1.5`、`12.3456`。
+- 后端在创建订单、创建固定收款码、发起提现记录时，统一以数据库 `tokens.decimals` 配置为唯一标准，将 `amount` 转换为最小单位。
+- 不再使用固定 `6` 位小数规则推导所有代币金额。
+- 若传入小数位数超过该代币配置的 `decimals`，接口返回 `3006 invalid amount`。
+
 ### 1.1 术语口径（与产品概览一致）
 
 - `shared`：共享合约模式。
@@ -126,6 +133,11 @@ x-merchant-chain
 - `payParams`
 - `paymentUrl`
 
+金额说明：
+
+- `amount`：标准化后的展示金额字符串。
+- `amountSun`：按数据库代币配置 `decimals` 计算出的最小单位金额；命名沿用历史字段名，不代表所有币种都必须是 `sun` 精度。
+
 ### 6.1.1 查询订单列表
 - `GET /api/orders`
 - 常用 query：`projectId/status/merchantOrderNo/dateFrom/dateTo/page/pageSize`
@@ -171,6 +183,11 @@ x-merchant-chain
 - `paymentLinkId`
 - `checkoutUrl`（固定入口，可长期复用）
 - `paymentUrl`（当前等同于 `checkoutUrl`）
+
+金额说明：
+
+- `amount` 为商户输入的标准化展示金额。
+- `amountSun` 为按当前代币 `decimals` 换算后的最小单位金额。
 
 ### 7.2 商户查询固定收款码列表
 - `GET /api/payment-links?projectId=...`
@@ -267,7 +284,11 @@ x-merchant-chain
 ### 9.3 买家查询自己的支付历史（公开）
 - `POST /api/public/payments/history/challenge`
 - `POST /api/public/payments/history/query`
-- 兼容兜底：`GET /api/public/payments/history?payer=T...`
+
+说明：
+
+- 当前支付历史已收口为“签名查询”模式。
+- `GET /api/public/payments/history?payer=...` 不再作为可用查询方式，应返回拒绝。
 
 `challenge` 请求示例：
 
@@ -314,6 +335,7 @@ x-merchant-chain
 1. 当前签名用途为 `payment_history`，与登录 challenge 分离。
 2. 查询兼容 `Base58(T...) / 41... / 0x...` 三种 Tron 地址格式。
 3. 签名 challenge 为一次性消息，验签成功后立即失效，防止重放。
+4. 未签名的公共查询已禁用，避免仅凭钱包地址枚举买家历史记录。
 
 ## 10. Webhook 接口
 

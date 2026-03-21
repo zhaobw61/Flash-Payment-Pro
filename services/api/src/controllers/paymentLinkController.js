@@ -26,17 +26,16 @@ export async function postPaymentLink(req, res) {
   if (project === null) return fail(res, 2001, "project not found");
   if (project === false) return fail(res, 2004, "project is not owned by current merchant");
 
-  const amount = parseDisplayAmount(payload.amount);
-  if (!amount) return fail(res, 3006, "invalid amount");
-  const amountSun = toSun(payload.amount);
-  if (!amountSun) return fail(res, 3006, "invalid amount");
-
   let selectedToken;
   try {
     selectedToken = await resolveSupportedToken({ token: payload.token, tokenAddress: payload.tokenAddress });
   } catch (error) {
     return fail(res, 3008, error.message || "unsupported token");
   }
+
+  const amount = parseDisplayAmount(payload.amount, selectedToken.decimals);
+  const amountSun = toSun(payload.amount, selectedToken.decimals);
+  if (!amount || !amountSun) return fail(res, 3006, "invalid amount");
 
   try {
     return ok(
@@ -86,6 +85,19 @@ export async function patchPaymentLink(req, res) {
   if (!link || link.merchantId !== req.merchant.merchantId) return fail(res, 3004, "payment link not found");
 
   const patch = {};
+  let selectedToken = null;
+
+  try {
+    selectedToken = await resolveSupportedToken({
+      token: payload.token !== undefined ? payload.token : link.token,
+      tokenAddress: payload.tokenAddress !== undefined ? payload.tokenAddress : link.tokenAddress,
+    });
+  } catch (error) {
+    if (payload.token !== undefined || payload.tokenAddress !== undefined) {
+      return fail(res, 3008, error.message || "unsupported token");
+    }
+  }
+
   if (payload.name !== undefined) {
     const name = String(payload.name || "").trim();
     if (!name) return fail(res, 3004, "name cannot be empty");
@@ -93,8 +105,8 @@ export async function patchPaymentLink(req, res) {
   }
 
   if (payload.amount !== undefined) {
-    const amount = parseDisplayAmount(payload.amount);
-    const amountSun = toSun(payload.amount);
+    const amount = parseDisplayAmount(payload.amount, selectedToken?.decimals);
+    const amountSun = toSun(payload.amount, selectedToken?.decimals);
     if (!amount || !amountSun) return fail(res, 3006, "invalid amount");
     patch.amount = amount;
     patch.amountSun = amountSun;
@@ -102,15 +114,6 @@ export async function patchPaymentLink(req, res) {
 
   const hasTokenPatch = payload.token !== undefined || payload.tokenAddress !== undefined;
   if (hasTokenPatch) {
-    let selectedToken;
-    try {
-      selectedToken = await resolveSupportedToken({
-        token: payload.token !== undefined ? payload.token : link.token,
-        tokenAddress: payload.tokenAddress !== undefined ? payload.tokenAddress : link.tokenAddress,
-      });
-    } catch (error) {
-      return fail(res, 3008, error.message || "unsupported token");
-    }
     patch.token = selectedToken.code;
     patch.tokenAddress = selectedToken.contractAddress;
   }

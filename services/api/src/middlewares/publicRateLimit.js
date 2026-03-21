@@ -13,7 +13,10 @@ export function createPublicRateLimit({ windowMs = 60_000, max = 30 } = {}) {
     const now = Date.now();
     cleanup(now);
     const payer = String(req.query?.payer || req.body?.payer || "").trim().toLowerCase();
-    const ip = String(req.ip || req.headers["x-forwarded-for"] || "unknown");
+    const forwarded = String(req.headers["x-forwarded-for"] || "")
+      .split(",")[0]
+      .trim();
+    const ip = String(req.ip || forwarded || req.socket?.remoteAddress || "unknown").trim();
     const key = `${ip}:${payer || "anonymous"}`;
     const current = buckets.get(key);
     if (!current || current.expiresAt <= now) {

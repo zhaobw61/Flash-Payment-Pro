@@ -2,6 +2,7 @@ import { PaymentModel } from "../models/index.js";
 import { newId } from "../utils/id.js";
 import { normalizeDateRange, packPage, parsePagination } from "../utils/pagination.js";
 import { getTronWeb } from "../integrations/tron/tronClient.js";
+import { resolveSupportedToken } from "./TokenService.js";
 
 function normalizeAddress(value) {
   const input = String(value || "").trim();
@@ -62,6 +63,43 @@ function buildAddressCandidates(value) {
   return [...candidates].filter(Boolean);
 }
 
+async function normalizeStoredToken(value) {
+  const raw = String(value || "").trim();
+  if (!raw) return "";
+  try {
+    const token = await resolveSupportedToken({ token: raw, tokenAddress: raw });
+    return String(token.code || raw).trim().toUpperCase();
+  } catch {
+    return raw;
+  }
+}
+
+async function buildTokenCandidates(value) {
+  const raw = String(value || "").trim();
+  if (!raw) return [];
+  const candidates = new Set([raw, raw.toLowerCase(), raw.toUpperCase()]);
+  try {
+    const token = await resolveSupportedToken({ token: raw, tokenAddress: raw });
+    const code = String(token.code || "").trim();
+    const contractAddress = String(token.contractAddress || "").trim();
+    if (code) {
+      candidates.add(code);
+      candidates.add(code.toUpperCase());
+      candidates.add(code.toLowerCase());
+    }
+    for (const item of buildAddressCandidates(contractAddress)) {
+      candidates.add(item);
+      candidates.add(item.toLowerCase());
+    }
+  } catch {
+    for (const item of buildAddressCandidates(raw)) {
+      candidates.add(item);
+      candidates.add(item.toLowerCase());
+    }
+  }
+  return [...candidates].filter(Boolean);
+}
+
 /**
  * 查询支付记录列表。
  * @param {object} filters 过滤条件。
@@ -73,7 +111,7 @@ export async function listPayments(filters = {}, merchantId) {
   if (filters.projectId) query.projectId = filters.projectId;
   if (filters.txHash) query.txHash = filters.txHash;
   if (filters.status) query.status = filters.status;
-  if (filters.token) query.token = String(filters.token).trim().toUpperCase();
+  if (filters.token) query.token = { $in: await buildTokenCandidates(filters.token) };
   if (filters.orderId) query.orderId = String(filters.orderId).trim();
   if (filters.merchantOrderNo) query.merchantOrderNo = String(filters.merchantOrderNo).trim();
   if (filters.payer) query.payerKey = String(filters.payer).trim().toLowerCase();
@@ -123,6 +161,7 @@ export async function upsertPaymentFromTronEvent(payload) {
 
   const normalizedPayer = normalizeAddress(payload.payer);
   const normalizedRecipient = normalizeAddress(payload.recipient);
+  const normalizedToken = await normalizeStoredToken(payload.token);
   const payment = {
     paymentId: newId("pay"),
     eventKey,
@@ -135,7 +174,7 @@ export async function upsertPaymentFromTronEvent(payload) {
     confirmations: payload.confirmations ?? 0,
     fee: payload.fee ?? "0",
     amount: payload.amount ?? "0",
-    token: payload.token ?? "",
+    token: normalizedToken,
     payer: normalizedPayer,
     payerKey: normalizedPayer.toLowerCase(),
     recipient: normalizedRecipient,
@@ -172,7 +211,7 @@ export async function listPublicPaymentsByPayer(filters = {}) {
 
   if (filters.projectId) query.projectId = String(filters.projectId).trim();
   if (filters.status) query.status = String(filters.status).trim();
-  if (filters.token) query.token = String(filters.token).trim().toUpperCase();
+  if (filters.token) query.token = { $in: await buildTokenCandidates(filters.token) };
   if (filters.txHash) query.txHash = String(filters.txHash).trim();
 
   const createdAtRange = normalizeDateRange(filters);
@@ -205,18 +244,20 @@ export async function listPublicPaymentsByPayer(filters = {}) {
     PaymentModel.countDocuments(query).exec(),
   ]);
 
-  const normalizedItems = (items || []).map((item) => {
-    const rawResult = item?.rawEvent?.result || {};
-    const fallbackPayer = normalizeAddress(rawResult?.result?.payer || rawResult?.payer || "");
-    const fallbackRecipient = normalizeAddress(rawResult?.result?.recipient || rawResult?.recipient || "");
-    const fallbackToken = String(rawResult?.result?.token || rawResult?.token || "").trim();
-    return {
-      ...item,
-      payer: normalizeAddress(item?.payer || fallbackPayer || ""),
-      recipient: normalizeAddress(item?.recipient || fallbackRecipient || ""),
-      token: String(item?.token || fallbackToken || "").trim(),
-    };
-  });
+  const normalizedItems = await Promise.all(
+    (items || []).map(async (item) => {
+      const rawResult = item?.rawEvent?.result || {};
+      const fallbackPayer = normalizeAddress(rawResult?.result?.payer || rawResult?.payer || "");
+      const fallbackRecipient = normalizeAddress(rawResult?.result?.recipient || rawResult?.recipient || "");
+      const fallbackToken = String(rawResult?.result?.token || rawResult?.token || "").trim();
+      return {
+        ...item,
+        payer: normalizeAddress(item?.payer || fallbackPayer || ""),
+        recipient: normalizeAddress(item?.recipient || fallbackRecipient || ""),
+        token: await normalizeStoredToken(item?.token || fallbackToken || ""),
+      };
+    }),
+  );
 
   return packPage(normalizedItems, total, page, pageSize);
 }

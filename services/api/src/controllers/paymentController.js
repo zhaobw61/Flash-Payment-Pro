@@ -22,29 +22,7 @@ export async function getPaymentDetail(req, res) {
 }
 
 export async function getPublicPaymentHistory(req, res) {
-  const payer = String(req.query?.payer || "").trim();
-  if (!payer) return fail(res, 3001, "payer is required");
-
-  const pageData = await listPublicPaymentsByPayer(req.query || {});
-  const projectIds = [...new Set((pageData.items || []).map((item) => item.projectId).filter(Boolean))];
-  const projects = await Promise.all(projectIds.map((projectId) => getProject(projectId)));
-  const projectMap = new Map(projects.filter(Boolean).map((item) => [item.projectId, item]));
-  const platformSupport = await getPlatformSupportSettings();
-
-  return ok(res, {
-    ...pageData,
-    items: (pageData.items || []).map((item) => {
-      const project = projectMap.get(item.projectId);
-      return {
-        ...item,
-        merchantSupport: {
-          email: String(project?.supportEmail || ""),
-          telegram: String(project?.supportTelegram || ""),
-        },
-        platformSupport,
-      };
-    }),
-  });
+  return fail(res, 3003, "public payment history requires signed query", {}, 403);
 }
 
 export async function postPublicPaymentHistoryChallenge(req, res) {

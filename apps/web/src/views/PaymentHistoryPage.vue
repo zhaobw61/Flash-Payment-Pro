@@ -122,36 +122,9 @@ async function loadHistory(forceSign = false) {
     remoteHistory.value = data?.data?.items || [];
     queryMode.value = "signed";
   } catch (error) {
-    if (forceSign) {
-      remoteHistory.value = [];
-      loadError.value = String(error?.response?.data?.message || error?.message || "签名查询失败");
-    } else {
-      try {
-        authState.value = "querying";
-        const apiBase = import.meta.env.VITE_API_BASE_URL || "http://localhost:3000";
-        const { data } = await axios.get(`${apiBase}/api/public/payments/history`, {
-          params: {
-            payer: walletStore.address,
-            page: 1,
-            pageSize: 50,
-          },
-          timeout: 10000,
-        });
-        remoteHistory.value = data?.data?.items || [];
-        queryMode.value = "fallback";
-        loadError.value = "签名查询暂时失败，已切换为兼容模式展示支付记录。";
-      } catch (fallbackError) {
-        remoteHistory.value = [];
-        queryMode.value = "signed";
-        loadError.value = String(
-          fallbackError?.response?.data?.message ||
-            error?.response?.data?.message ||
-            fallbackError?.message ||
-            error?.message ||
-            "支付记录加载失败",
-        );
-      }
-    }
+    remoteHistory.value = [];
+    queryMode.value = "signed";
+    loadError.value = String(error?.response?.data?.message || error?.message || "签名查询失败");
   } finally {
     authState.value = "idle";
     loading.value = false;
@@ -195,9 +168,6 @@ watch(() => walletStore.address, loadHistory);
       </div>
       <p v-if="loadError" class="history-inline-note">
         {{ loadError }}
-      </p>
-      <p v-else-if="history.length && queryMode === 'fallback'" class="history-inline-note">
-        当前为兼容查询模式，记录已按钱包地址从公共支付历史服务返回。
       </p>
     </header>
 

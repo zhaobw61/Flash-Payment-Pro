@@ -151,18 +151,21 @@ export async function createSettlementWithdrawalRecord({ merchant, payload }) {
   const merchantWallet = resolveMerchantWallet(merchant, project);
   if (!merchantWallet) throw new Error("merchant wallet address is missing");
 
-  const amount = payload.amount ? parseDisplayAmount(payload.amount) : null;
-  const amountSun = payload.amountSun ? String(payload.amountSun) : (payload.amount ? toSun(payload.amount) : null);
+  const selectedToken = await resolveSupportedToken({
+    token: payload.token,
+    tokenAddress: payload.tokenAddress,
+  });
+  const amount = payload.amount ? parseDisplayAmount(payload.amount, selectedToken.decimals) : null;
+  const amountSun = payload.amountSun
+    ? String(payload.amountSun)
+    : payload.amount
+      ? toSun(payload.amount, selectedToken.decimals)
+      : null;
   if (!amount || !amountSun) {
     const err = new Error("invalid amount");
     err.code = 3006;
     throw err;
   }
-
-  const selectedToken = await resolveSupportedToken({
-    token: payload.token,
-    tokenAddress: payload.tokenAddress,
-  });
   const tokenAddress = normalizeTokenAddress(selectedToken);
   const toAddress = String(payload.toAddress || merchant.walletAddress || "").trim();
   if (!toAddress) throw new Error("toAddress is required");

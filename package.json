@@ -5,6 +5,7 @@
   "workspaces": [
     "services/*",
     "apps/admin",
+    "apps/merchant",
     "apps/web",
     "contracts/*"
   ],

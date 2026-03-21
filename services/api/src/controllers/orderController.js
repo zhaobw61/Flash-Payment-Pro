@@ -55,19 +55,24 @@ export async function postOrder(req, res) {
     return fail(res, 3002, "duplicate merchantOrderNo in project");
   }
 
-  const normalizedAmount = parseDisplayAmount(payload.amount);
-  const amountSun = toSun(payload.amount);
-  if (!normalizedAmount || !amountSun) {
-    warn("order.create", "invalid amount", { traceId, amount: payload.amount });
-    return fail(res, 3006, "invalid amount");
-  }
-
   let selectedToken;
   try {
     selectedToken = await resolveSupportedToken({ token: payload.token, tokenAddress: payload.tokenAddress });
   } catch (err) {
     warn("order.create", "unsupported token", { traceId, token: payload.token, tokenAddress: payload.tokenAddress });
     return fail(res, 3008, err.message || "unsupported token");
+  }
+
+  const normalizedAmount = parseDisplayAmount(payload.amount, selectedToken.decimals);
+  const amountSun = toSun(payload.amount, selectedToken.decimals);
+  if (!normalizedAmount || !amountSun) {
+    warn("order.create", "invalid amount", {
+      traceId,
+      amount: payload.amount,
+      token: selectedToken.code,
+      decimals: selectedToken.decimals,
+    });
+    return fail(res, 3006, "invalid amount");
   }
 
   const order = await createOrder(
