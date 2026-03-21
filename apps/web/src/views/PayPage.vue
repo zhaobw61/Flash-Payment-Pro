@@ -69,10 +69,8 @@ const amountDisplay = computed(() => {
 
   const amountRaw = String(query.value.amount || "0");
   const token = tokenName.value;
-  const n = Number(amountRaw);
-  if (!Number.isFinite(n)) return `${amountRaw} ${token}`;
-  if (token === "TRX") return `${(n / 1e6).toString()} ${token}`;
-  const tokenDecimals = Number(query.value.tokenDecimals ?? 6);
+  const tokenDecimals = Number(query.value.tokenDecimals ?? (token === "TRX" ? 6 : 6));
+  if (!/^\d+$/.test(amountRaw)) return `${amountRaw} ${token}`;
   return `${formatUnits(amountRaw, tokenDecimals)} ${token}`;
 });
 

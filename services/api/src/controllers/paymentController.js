@@ -8,7 +8,7 @@ import {
 } from "../services/PaymentRecordService.js";
 import { listDeliveries } from "../services/WebhookService.js";
 import { getPlatformSupportSettings } from "../services/SystemSettingService.js";
-import { getProject } from "../services/ProjectService.js";
+import { getProjectsByIds } from "../services/ProjectService.js";
 import { createChallenge, verifyTronSignature } from "../services/AuthService.js";
 
 export async function getPaymentList(req, res) {
@@ -49,7 +49,7 @@ export async function postSignedPaymentHistory(req, res) {
 
   const pageData = await listPublicPaymentsByPayer({ ...(req.body || {}), payer: walletAddress });
   const projectIds = [...new Set((pageData.items || []).map((item) => item.projectId).filter(Boolean))];
-  const projects = await Promise.all(projectIds.map((projectId) => getProject(projectId)));
+  const projects = await getProjectsByIds(projectIds);
   const projectMap = new Map(projects.filter(Boolean).map((item) => [item.projectId, item]));
   const platformSupport = await getPlatformSupportSettings();
 

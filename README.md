@@ -10,13 +10,30 @@
 npm install
 ```
 
-2. 启动后端 API（开发模式）
+2. 准备 API 环境变量
+
+```bash
+cp services/api/.env.example services/api/.env
+```
+
+需要重点确认这些值：
+
+- `MONGODB_URI`：MongoDB 连接串
+- `TRON_FULL_HOST`：Tron 节点地址，当前默认 Nile
+- `TRON_PRIVATE_KEY`：后端链上写操作私钥
+- `TRON_SIGNER_PRIVATE_KEY`：支付签名私钥，未单独配置时可与上面一致
+- `TRON_SHARED_CONTRACT_ADDRESS`：当前共享收款合约地址
+- `WEBHOOK_DELIVERY_*`：Webhook 多进程 worker / 超时 / 领取失效参数
+- `TRON_SCANNER_*`：扫块轮询、批次大小、锁超时参数
+- `ADMIN_JWT_SECRET` / `ADMIN_REGISTER_KEY`：管理端认证相关密钥
+
+3. 启动后端 API（开发模式）
 
 ```bash
 npm run dev:api
 ```
 
-3. 执行端到端演示流程（需先启动 API）
+4. 执行端到端演示流程（需先启动 API）
 
 ```bash
 npm run demo:api
@@ -47,6 +64,8 @@ npm run migrate:shared-contract -- --from <旧地址1,旧地址2>
 - 监听器主循环已从 `setInterval` 改为串行 `loop + sleep + backoff`，并新增 `nextRunAt / lastTickDurationMs / consecutiveFailures` 运行指标。
 - Webhook 投递已从扫块热路径中解耦：监听器只写 delivery 记录并异步触发投递，不再同步阻塞扫块推进。
 - 公共限流已改为 Mongo 共享窗口，适配 PM2 多进程部署；Webhook delivery 也已支持数据库领取执行，避免多 worker 重复投递。
+- 买家支付历史里的项目补充信息已改成批量查询，避免单页记录逐条查询项目产生 N+1 开销。
+- 管理端概览与商户详情统计已加入短缓存，降低高频打开页面时的 `countDocuments` 压力。
 - 项目支持录入商户联系方式：`supportEmail`、`supportTelegram`。
 - 平台支持联系方式改为系统配置项，管理端可维护；商户端与 Web 端通过右下角浮动入口统一展示。
 - 管理端与商户端扩展了支付、提现、项目等列表的查询条件，支持更细的检索。

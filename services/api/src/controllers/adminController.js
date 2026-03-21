@@ -17,6 +17,9 @@ import { tronConfig } from "../config/tron.js";
 import { newId } from "../utils/id.js";
 import { getPlatformSupportSettings, updatePlatformSupportSettings } from "../services/SystemSettingService.js";
 
+const ADMIN_STATS_CACHE_TTL_MS = 10_000;
+const adminStatsCache = new Map();
+
 function buildDateQuery(filters = {}) {
   const dateFrom = String(filters.dateFrom || "").trim();
   const dateTo = String(filters.dateTo || "").trim();
@@ -45,6 +48,25 @@ function pickAuditPayload(body = {}, keys = []) {
     if (body[key] !== undefined) acc[key] = body[key];
     return acc;
   }, {});
+}
+
+async function getCachedAdminStats(cacheKey, loader, ttlMs = ADMIN_STATS_CACHE_TTL_MS) {
+  const now = Date.now();
+  const cached = adminStatsCache.get(cacheKey);
+  if (cached && cached.expiresAt > now) return cached.value;
+  const value = await loader();
+  adminStatsCache.set(cacheKey, {
+    value,
+    expiresAt: now + ttlMs,
+  });
+  if (adminStatsCache.size > 100) {
+    for (const [key, entry] of adminStatsCache.entries()) {
+      if (!entry || entry.expiresAt <= now) {
+        adminStatsCache.delete(key);
+      }
+    }
+  }
+  return value;
 }
 
 async function logAdminAction(req, action, targetType, targetId, status, payload = {}, result = {}) {
@@ -86,28 +108,33 @@ async function enrichWithMerchant(items, merchantIdField = "merchantId") {
 }
 
 export async function getAdminDashboard(req, res) {
-  const [merchantTotal, projectTotal, orderTotal, paymentTotal, pendingOrderTotal, withdrawalTotal] =
-    await Promise.all([
-      MerchantModel.countDocuments({}),
-      ProjectModel.countDocuments({}),
-      OrderModel.countDocuments({}),
-      PaymentModel.countDocuments({}),
-      OrderModel.countDocuments({ status: "pending" }),
-      SettlementWithdrawalModel.countDocuments({}),
-    ]);
-
-  const latestBatch = await ScannerBatchModel.findOne({ recordType: "batch" })
-    .sort({ createdAt: -1 })
-    .lean()
-    .exec();
+  const [stats, latestBatch] = await Promise.all([
+    getCachedAdminStats("dashboard:overview", async () => {
+      const [merchantTotal, projectTotal, orderTotal, paymentTotal, pendingOrderTotal, withdrawalTotal] =
+        await Promise.all([
+          MerchantModel.countDocuments({}),
+          ProjectModel.countDocuments({}),
+          OrderModel.countDocuments({}),
+          PaymentModel.countDocuments({}),
+          OrderModel.countDocuments({ status: "pending" }),
+          SettlementWithdrawalModel.countDocuments({}),
+        ]);
+      return {
+        merchantTotal,
+        projectTotal,
+        orderTotal,
+        paymentTotal,
+        pendingOrderTotal,
+        withdrawalTotal,
+      };
+    }),
+    getCachedAdminStats("dashboard:latest-batch", async () => {
+      return ScannerBatchModel.findOne({ recordType: "batch" }).sort({ createdAt: -1 }).lean().exec();
+    }),
+  ]);
 
   return ok(res, {
-    merchantTotal,
-    projectTotal,
-    orderTotal,
-    paymentTotal,
-    pendingOrderTotal,
-    withdrawalTotal,
+    ...stats,
     scanner: latestBatch
       ? {
           status: latestBatch.status,
@@ -145,23 +172,26 @@ export async function getAdminMerchantDetail(req, res) {
   const merchant = await MerchantModel.findOne({ merchantId }).lean().exec();
   if (!merchant) return fail(res, 2001, "merchant not found");
 
-  const [projectTotal, activeProjectTotal, orderTotal, paymentTotal, withdrawalTotal] = await Promise.all([
-    ProjectModel.countDocuments({ merchantId }),
-    ProjectModel.countDocuments({ merchantId, status: "active" }),
-    OrderModel.countDocuments({ merchantId }),
-    PaymentModel.countDocuments({ merchantId }),
-    SettlementWithdrawalModel.countDocuments({ merchantId }),
-  ]);
-
-  return ok(res, {
-    ...merchant,
-    stats: {
+  const stats = await getCachedAdminStats(`merchant-detail:${merchantId}`, async () => {
+    const [projectTotal, activeProjectTotal, orderTotal, paymentTotal, withdrawalTotal] = await Promise.all([
+      ProjectModel.countDocuments({ merchantId }),
+      ProjectModel.countDocuments({ merchantId, status: "active" }),
+      OrderModel.countDocuments({ merchantId }),
+      PaymentModel.countDocuments({ merchantId }),
+      SettlementWithdrawalModel.countDocuments({ merchantId }),
+    ]);
+    return {
       projectTotal,
       activeProjectTotal,
       orderTotal,
       paymentTotal,
       withdrawalTotal,
-    },
+    };
+  });
+
+  return ok(res, {
+    ...merchant,
+    stats,
   });
 }
 

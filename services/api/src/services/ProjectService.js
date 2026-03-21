@@ -190,6 +190,17 @@ export async function getProject(projectId) {
 }
 
 /**
+ * 批量查询项目。
+ * @param {string[]} projectIds 项目ID列表。
+ * @returns {Promise<object[]>}
+ */
+export async function getProjectsByIds(projectIds = []) {
+  const normalized = [...new Set((projectIds || []).map((item) => String(item || "").trim()).filter(Boolean))];
+  if (normalized.length === 0) return [];
+  return ProjectModel.find({ projectId: { $in: normalized } }).lean().exec();
+}
+
+/**
  * 校验项目归属关系。
  * @param {string} projectId 项目ID。
  * @param {string} merchantId 商户ID。

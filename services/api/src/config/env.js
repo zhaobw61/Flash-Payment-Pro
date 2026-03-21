@@ -52,6 +52,15 @@ export const env = {
   // 扫描锁过期时间（毫秒）
   tronScannerLockStaleMs: Number(process.env.TRON_SCANNER_LOCK_STALE_MS || 15000),
 
+  // Webhook delivery worker 轮询间隔（毫秒）
+  webhookDeliveryWorkerIntervalMs: Number(process.env.WEBHOOK_DELIVERY_WORKER_INTERVAL_MS || 2000),
+  // Webhook 单次 HTTP 投递超时（毫秒）
+  webhookDeliveryTimeoutMs: Number(process.env.WEBHOOK_DELIVERY_TIMEOUT_MS || 15000),
+  // Webhook 领取过期时间（毫秒）
+  webhookDeliveryClaimStaleMs: Number(process.env.WEBHOOK_DELIVERY_CLAIM_STALE_MS || 35000),
+  // Webhook worker 每轮最多处理任务数
+  webhookDeliveryWorkerBatchSize: Number(process.env.WEBHOOK_DELIVERY_WORKER_BATCH_SIZE || 10),
+
   // 商户默认可创建项目上限（可在 merchants 表按商户覆盖）
   merchantDefaultProjectLimit: Number(process.env.MERCHANT_DEFAULT_PROJECT_LIMIT || 2),
   // 创建项目频控窗口（秒）

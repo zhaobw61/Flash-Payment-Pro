@@ -55,7 +55,8 @@ node services/api/src/scanner.js
 2. 扫块游标与批次审计分别落在 `scanner_cursors / scanner_batches`，跨进程共享。
 3. 公共限流使用 Mongo 集合 `public_rate_limits` 保存窗口计数，多个 PM2 worker 共用同一份限流状态。
 4. Webhook delivery 支持数据库领取执行：同一条 delivery 只有一个 worker 能抢到并发起 HTTP 投递。
-5. 领取超时后允许其他 worker 重新接手，避免投递进程异常退出后任务永久卡死。
+5. API 与 scanner 进程都会启动 delivery worker，持续领取 `pending / retrying / stale delivering` 任务，避免 delivery 仅依赖创建它的那个进程。
+6. 领取超时后允许其他 worker 重新接手，避免投递进程异常退出后任务永久卡死。
 
 ## 4. 关键数据域
 
@@ -71,9 +72,10 @@ node services/api/src/scanner.js
 1. 订单与支付记录必须幂等。
 2. Webhook 必须可追踪、可重试、可验签。
 3. Webhook 不应阻塞扫块主路径；监听器当前仅负责入库与异步触发 delivery。
-4. 扫块必须可续扫、可审计、可核对业务字段。
-4. 商户提现交易不走后端代发，降低私钥托管风险。
-5. 金额换算统一以数据库 `tokens.decimals` 配置为唯一标准，不使用固定 6 位精度假设。
+4. Webhook 投递需要请求超时与领取超时协同配置，避免慢回调造成重复投递窗口。
+5. 扫块必须可续扫、可审计、可核对业务字段。
+6. 商户提现交易不走后端代发，降低私钥托管风险。
+7. 金额换算统一以数据库 `tokens.decimals` 配置为唯一标准，不使用固定 6 位精度假设。
 
 ## 6. 演进建议（非当前范围）
 

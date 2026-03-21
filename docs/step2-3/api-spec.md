@@ -21,8 +21,10 @@
 
 - 监听器当前采用串行 `loop + sleep + backoff` 模式执行扫块，不再依赖固定 `setInterval`。
 - Webhook delivery 在订单确认后先写入 `webhook_deliveries`，再异步触发投递，不阻塞扫块主路径。
+- Webhook delivery 由后台 worker 持续领取 `pending / retrying / stale delivering` 任务；即使创建 delivery 的进程退出，其他 worker 也会继续消费。
 - 公共接口限流状态存储在 Mongo，可适配 PM2 多进程部署。
 - Webhook delivery 支持数据库领取执行，避免多进程环境重复投递同一条回调。
+- 买家支付历史在返回页内项目补充信息时使用批量项目查询，不再逐条读取项目详情。
 
 ### 1.1 术语口径（与产品概览一致）
 

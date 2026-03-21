@@ -5,7 +5,23 @@ import { getTronWeb } from "../integrations/tron/tronClient.js";
 import { resolveSupportedToken } from "./TokenService.js";
 
 const TOKEN_CACHE_TTL_MS = 5 * 60 * 1000;
+const TOKEN_CACHE_MAX_SIZE = 500;
 const tokenResolutionCache = new Map();
+
+function pruneTokenResolutionCache() {
+  const now = Date.now();
+  for (const [key, entry] of tokenResolutionCache.entries()) {
+    if (!entry || entry.expiresAt <= now) {
+      tokenResolutionCache.delete(key);
+    }
+  }
+  if (tokenResolutionCache.size <= TOKEN_CACHE_MAX_SIZE) return;
+  const overflow = tokenResolutionCache.size - TOKEN_CACHE_MAX_SIZE;
+  const keys = [...tokenResolutionCache.keys()];
+  for (let index = 0; index < overflow; index += 1) {
+    tokenResolutionCache.delete(keys[index]);
+  }
+}
 
 function normalizeAddress(value) {
   const input = String(value || "").trim();
@@ -69,6 +85,7 @@ function buildAddressCandidates(value) {
 async function getResolvedTokenCacheEntry(value) {
   const raw = String(value || "").trim();
   if (!raw) return null;
+  pruneTokenResolutionCache();
   const key = raw.toLowerCase();
   const cached = tokenResolutionCache.get(key);
   if (cached && cached.expiresAt > Date.now()) {

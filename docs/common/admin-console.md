@@ -55,6 +55,10 @@
 - `ADMIN_JWT_SECRET`
 - `ADMIN_JWT_EXPIRES_SEC`
 - `ADMIN_REGISTER_KEY`
+- `WEBHOOK_DELIVERY_WORKER_INTERVAL_MS`
+- `WEBHOOK_DELIVERY_TIMEOUT_MS`
+- `WEBHOOK_DELIVERY_CLAIM_STALE_MS`
+- `WEBHOOK_DELIVERY_WORKER_BATCH_SIZE`
 
 说明：
 
@@ -130,6 +134,7 @@
 2. `txHash / paymentId / orderId / projectId / deliveryId / withdrawalId` 等长文本统一支持缩略显示与复制。
 3. 管理端详情弹窗默认展示结构化字段；原始 JSON 仅作为辅助展开项，不作为默认阅读视图。
 4. 监听器状态页当前会额外显示 `nextRunAt / lastTickDurationMs / consecutiveFailures`，用于判断 scanner 是否处于退避重试中。
+5. 管理端概览与商户详情统计当前使用短缓存（默认 10 秒），用于降低高频打开页面时的 Mongo 计数压力。
 
 ## 4. 运行方式
 
