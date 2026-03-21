@@ -15,6 +15,7 @@
  *   webhooks: string,
  *   webhookDeliveries: string,
  *   systemSettings: string,
+ *   publicRateLimits: string,
  *   scannerCursors: string,
  *   scannerLocks: string,
  *   scannerBatches: string
@@ -35,6 +36,7 @@ export const COLLECTIONS = {
   webhooks: "webhooks",
   webhookDeliveries: "webhook_deliveries",
   systemSettings: "system_settings",
+  publicRateLimits: "public_rate_limits",
   scannerCursors: "scanner_cursors",
   scannerLocks: "scanner_locks",
   scannerBatches: "scanner_batches",

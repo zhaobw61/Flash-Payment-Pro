@@ -4,6 +4,9 @@ import { newId } from "../utils/id.js";
 import { error, errorMeta, info, warn } from "../utils/logger.js";
 import { normalizeDateRange, packPage, parsePagination } from "../utils/pagination.js";
 
+const DELIVERY_CLAIM_STALE_MS = 30_000;
+const DELIVERY_WORKER_ID = `pid-${process.pid}-${Date.now()}`;
+
 /**
  * 创建或更新项目 Webhook 配置。
  * @param {string} projectId 项目ID。
@@ -78,6 +81,7 @@ export async function pushDelivery(projectId, eventType, payload) {
     status: "pending",
     responseCode: null,
     createdAt: new Date().toISOString(),
+    claimOwner: "",
   };
   await WebhookDeliveryModel.create(delivery);
   return delivery;
@@ -90,9 +94,20 @@ export async function pushDelivery(projectId, eventType, payload) {
  * @returns {Promise<object|null>}
  */
 export async function markDeliverySuccess(deliveryId, responseCode = 200) {
+  const deliveredAt = new Date().toISOString();
   await WebhookDeliveryModel.updateOne(
     { deliveryId },
-    { $set: { status: "success", responseCode, deliveredAt: new Date().toISOString() } },
+    {
+      $set: {
+        status: "success",
+        responseCode,
+        deliveredAt,
+        errorMessage: "",
+        claimOwner: "",
+        claimedAt: "",
+        claimExpiresAt: null,
+      },
+    },
   );
   return WebhookDeliveryModel.findOne({ deliveryId }).lean().exec();
 }
@@ -105,6 +120,7 @@ export async function markDeliverySuccess(deliveryId, responseCode = 200) {
  * @returns {Promise<object|null>}
  */
 export async function markDeliveryFailed(deliveryId, responseCode = null, errorMessage = "delivery failed") {
+  const failedAt = new Date().toISOString();
   await WebhookDeliveryModel.updateOne(
     { deliveryId },
     {
@@ -112,7 +128,10 @@ export async function markDeliveryFailed(deliveryId, responseCode = null, errorM
         status: "failed",
         responseCode,
         errorMessage,
-        failedAt: new Date().toISOString(),
+        failedAt,
+        claimOwner: "",
+        claimedAt: "",
+        claimExpiresAt: null,
       },
     },
   );
@@ -134,10 +153,36 @@ export async function retryDelivery(deliveryId) {
         attempt: (old.attempt || 0) + 1,
         status: "retrying",
         retriedAt: new Date().toISOString(),
+        claimOwner: "",
+        claimedAt: "",
+        claimExpiresAt: null,
       },
     },
   );
   return WebhookDeliveryModel.findOne({ deliveryId }).lean().exec();
+}
+
+async function claimDelivery(deliveryId) {
+  const now = new Date();
+  const claimExpiresAt = new Date(now.getTime() + DELIVERY_CLAIM_STALE_MS);
+  return WebhookDeliveryModel.findOneAndUpdate(
+    {
+      deliveryId,
+      $or: [
+        { status: { $in: ["pending", "retrying"] } },
+        { status: "delivering", claimExpiresAt: { $lte: now } },
+      ],
+    },
+    {
+      $set: {
+        status: "delivering",
+        claimOwner: DELIVERY_WORKER_ID,
+        claimedAt: now.toISOString(),
+        claimExpiresAt,
+      },
+    },
+    { new: true, lean: true },
+  ).exec();
 }
 
 /**
@@ -156,8 +201,12 @@ export function signPayload(payload, secret) {
  * @returns {Promise<object|null>}
  */
 export async function deliverEvent(deliveryId) {
-  const delivery = await WebhookDeliveryModel.findOne({ deliveryId }).lean().exec();
-  if (!delivery) throw new Error("delivery not found");
+  const delivery = await claimDelivery(deliveryId);
+  if (!delivery) {
+    const current = await WebhookDeliveryModel.findOne({ deliveryId }).lean().exec();
+    if (!current) throw new Error("delivery not found");
+    return current;
+  }
 
   const config = await getConfig(delivery.projectId);
   if (!config?.enabled || !config.url) {
@@ -165,7 +214,7 @@ export async function deliverEvent(deliveryId) {
       deliveryId,
       projectId: delivery.projectId,
     });
-    throw new Error("webhook is not enabled");
+    return markDeliveryFailed(deliveryId, null, "webhook is not enabled");
   }
 
   info("webhook.deliver", "start delivery", {
@@ -223,4 +272,19 @@ export async function deliverEvent(deliveryId) {
     error("webhook.deliver", "delivery exception", errorMeta(err, { deliveryId, projectId: delivery.projectId }));
     return markDeliveryFailed(deliveryId, null, err.message);
   }
+}
+
+/**
+ * 异步触发 Webhook 投递，不阻塞主业务链路。
+ * @param {string} deliveryId 投递ID。
+ * @returns {void}
+ */
+export function triggerDeliveryAsync(deliveryId) {
+  const normalizedId = String(deliveryId || "").trim();
+  if (!normalizedId) return;
+  setTimeout(() => {
+    deliverEvent(normalizedId).catch((err) => {
+      error("webhook.deliver", "async delivery exception", errorMeta(err, { deliveryId: normalizedId }));
+    });
+  }, 0);
 }

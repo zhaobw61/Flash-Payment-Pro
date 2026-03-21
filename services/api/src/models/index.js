@@ -8,6 +8,7 @@ import { SettlementWithdrawalModel } from "./settlementModels.js";
 import { WebhookDeliveryModel, WebhookModel } from "./webhookModels.js";
 import { ScannerBatchModel, ScannerCursorModel, ScannerLockModel } from "./scannerModels.js";
 import { SystemSettingModel } from "./systemModels.js";
+import { PublicRateLimitModel } from "./rateLimitModels.js";
 
 export { COLLECTIONS };
 export { MerchantModel, ChallengeModel };
@@ -19,3 +20,4 @@ export { SettlementWithdrawalModel };
 export { WebhookModel, WebhookDeliveryModel };
 export { ScannerCursorModel, ScannerLockModel, ScannerBatchModel };
 export { SystemSettingModel };
+export { PublicRateLimitModel };

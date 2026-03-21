@@ -94,6 +94,7 @@
 7. 提现记录：查看商户提现记录（含接口记录与扫块补偿结果），支持按 `merchantId / projectId / token / source / txid / toAddress / status / dateRange` 过滤。
 8. 回调投递：查看 Webhook 投递历史，支持按 `projectId / eventType / status` 过滤，失败记录可重试。
 9. 扫块审计：查看 `scanner_batches` 的生命周期与批次记录，支持按 `contractAddress / recordType / status` 过滤。
+9.1 监听器状态卡：展示运行状态、最近调度间隔、下一次计划执行时间、最近 Tick 耗时、连续失败次数、最新错误、最新扫描区块等。
 10. 代币管理：维护可用代币配置（启用/停用、排序、图标、精度、地址等）。
 11. 操作审计：查看管理员关键操作日志（谁在什么时候做了什么）。
 12. 合约管理（TronLink）：owner 才可执行暂停/恢复、设置全局费率、owner 手续费提现。
@@ -128,6 +129,7 @@
 1. 地址类字段默认显示 `Base58`，旁边提供复制按钮和翻转按钮。
 2. `txHash / paymentId / orderId / projectId / deliveryId / withdrawalId` 等长文本统一支持缩略显示与复制。
 3. 管理端详情弹窗默认展示结构化字段；原始 JSON 仅作为辅助展开项，不作为默认阅读视图。
+4. 监听器状态页当前会额外显示 `nextRunAt / lastTickDurationMs / consecutiveFailures`，用于判断 scanner 是否处于退避重试中。
 
 ## 4. 运行方式
 

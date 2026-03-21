@@ -32,7 +32,7 @@ const webhookDeliverySchema = new Schema(
     payload: { type: Schema.Types.Mixed, required: true },
     /** 当前尝试次数。 */
     attempt: { type: Number, required: true },
-    /** 投递状态（pending/success/failed/retrying）。 */
+    /** 投递状态（pending/delivering/success/failed/retrying）。 */
     status: { type: String, required: true },
     /** HTTP 响应码。 */
     responseCode: { type: Number, default: null },
@@ -46,11 +46,18 @@ const webhookDeliverySchema = new Schema(
     failedAt: { type: String },
     /** 最近重试时间（ISO 字符串）。 */
     retriedAt: { type: String },
+    /** 当前领取者标识。 */
+    claimOwner: { type: String, default: "" },
+    /** 当前领取时间（ISO 字符串）。 */
+    claimedAt: { type: String },
+    /** 当前领取过期时间。 */
+    claimExpiresAt: { type: Date },
   },
   BASE_SCHEMA_OPTIONS,
 );
 webhookDeliverySchema.index({ deliveryId: 1 }, { unique: true });
 webhookDeliverySchema.index({ projectId: 1, createdAt: -1 });
+webhookDeliverySchema.index({ status: 1, claimExpiresAt: 1 });
 
 // Mongoose Model：Webhook 配置。
 export const WebhookModel = createModel("Webhook", webhookSchema, COLLECTIONS.webhooks);

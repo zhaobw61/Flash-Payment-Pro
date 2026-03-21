@@ -7,6 +7,7 @@ import {
   OrderModel,
   PaymentLinkModel,
   PaymentModel,
+  PublicRateLimitModel,
   ProjectModel,
   ScannerBatchModel,
   ScannerCursorModel,
@@ -51,6 +52,7 @@ async function ensureIndexes() {
     CredentialModel.createIndexes(),
     TokenOptionModel.createIndexes(),
     PaymentModel.createIndexes(),
+    PublicRateLimitModel.createIndexes(),
     WebhookModel.createIndexes(),
     WebhookDeliveryModel.createIndexes(),
     ScannerCursorModel.createIndexes(),
@@ -100,4 +102,3 @@ export async function connectDatabase(uri) {
     connectingPromise = null;
   }
 }
-

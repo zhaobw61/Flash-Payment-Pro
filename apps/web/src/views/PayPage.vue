@@ -25,6 +25,7 @@ const pollInfo = ref({
 let pollTimer = null;
 let redirectTimer = null;
 const paymentRecorded = ref(false);
+const statusHint = ref("");
 
 const query = computed(() => route.query || {});
 const apiBase = computed(() => String(route.query.apiBase || "http://localhost:3000").replace(/\/+$/, ""));
@@ -104,6 +105,23 @@ function toBigIntSafe(value) {
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function isWalletRejected(error) {
+  const code = Number(error?.code);
+  if (code === 4001) return true;
+  const message = String(error?.message || error?.error || "").toLowerCase();
+  return ["rejected", "reject", "denied", "cancel", "declined", "user rejected"].some((item) => message.includes(item));
+}
+
+function resetToPending(hint = "") {
+  stopPolling();
+  payTxid.value = "";
+  pollInfo.value = {
+    serialUsed: false,
+    txSuccess: false,
+  };
+  statusHint.value = hint;
 }
 
 async function waitTxSuccess(tronWeb, txid, { retries = 20, intervalMs = 1500 } = {}) {
@@ -227,6 +245,7 @@ async function payNow() {
   }
 
   paying.value = true;
+  statusHint.value = "";
   try {
     if (typeof tronLink.request === "function") {
       await tronLink.request({ method: "tron_requestAccounts" });
@@ -284,6 +303,7 @@ async function payNow() {
       const allowanceRaw = await tokenContract.allowance(ownerAddress, contractAddress).call();
       const allowance = toBigIntSafe(allowanceRaw);
       if (allowance < required) {
+        statusHint.value = "正在请求授权，请在钱包中确认授权额度";
         toast.info("检测到额度不足，正在发起授权并等待额度生效");
         let approveError = "";
         try {
@@ -292,6 +312,11 @@ async function payNow() {
             shouldPollResponse: false,
           });
         } catch (error) {
+          if (isWalletRejected(error)) {
+            resetToPending("你已取消授权，订单仍保持待支付状态，可稍后重新发起支付");
+            toast.info("你已取消授权，订单仍保持待支付状态");
+            return;
+          }
           approveError = error?.message || "授权发起失败";
         }
 
@@ -303,11 +328,13 @@ async function payNow() {
           { intervalMs: 2000, timeoutMs: 30000 },
         );
         if (!allowanceReady) {
+          resetToPending();
           throw new Error(approveError || "30 秒内未检测到授权额度生效，请在钱包确认授权后重试");
         }
         approvedJustNow = true;
       }
       if (approvedJustNow) {
+        statusHint.value = "授权已生效，正在重新拉起钱包发起支付";
         toast.info("授权成功，正在重新拉起钱包并发起支付");
         if (typeof tronLink.request === "function") {
           await tronLink.request({ method: "tron_requestAccounts" });
@@ -331,8 +358,14 @@ async function payNow() {
     let txid = "";
     if (typeof contract.pay === "function") {
       try {
+        statusHint.value = "正在唤起钱包，请确认支付";
         txid = await contract.pay(requestArray, signature).send(sendOptions);
-      } catch (_error) {
+      } catch (error) {
+        if (isWalletRejected(error)) {
+          resetToPending("你已取消本次支付，订单仍保持待支付状态");
+          toast.info("你已取消本次支付，订单仍保持待支付状态");
+          return;
+        }
         txid = await contract.pay({
           projectId: String(query.value.projectId),
           recipient,
@@ -346,9 +379,16 @@ async function payNow() {
       throw new Error("钱包未识别 pay 方法");
     }
     payTxid.value = txid;
+    statusHint.value = "交易已提交，等待链上确认";
     toast.success("交易已提交");
     startPolling();
   } catch (error) {
+    if (isWalletRejected(error)) {
+      resetToPending("你已取消本次支付，订单仍保持待支付状态");
+      toast.info("你已取消本次支付，订单仍保持待支付状态");
+      return;
+    }
+    resetToPending();
     toast.error(error?.message || "支付失败");
   } finally {
     paying.value = false;
@@ -367,6 +407,7 @@ onMounted(async () => {
 watch(paidDone, (done) => {
   if (!done) return;
   stopPolling();
+  statusHint.value = "";
   if (!paymentRecorded.value) {
     walletStore.recordPayment({
       title: productTitle.value,
@@ -436,7 +477,8 @@ onBeforeUnmount(() => {
             </button>
           </div>
           <div v-else class="checkout-status">
-            <p v-if="autoPay && paying">正在唤起钱包，请在钱包内完成支付确认</p>
+            <p v-if="statusHint">{{ statusHint }}</p>
+            <p v-else-if="autoPay && paying">正在唤起钱包，请在钱包内完成支付确认</p>
             <p v-else-if="txSubmitted">交易已提交，等待链上确认</p>
             <p v-else>请扫码支付，或点击下方按钮唤起钱包</p>
           </div>

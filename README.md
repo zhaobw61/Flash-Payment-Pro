@@ -44,6 +44,9 @@ npm run migrate:shared-contract -- --from <旧地址1,旧地址2>
 - 公共历史查询已兼容 Tron 地址三种常见格式：`Base58(T...)`、`41...`、`0x...`。
 - 下单、固定收款、提现金额换算统一改为以数据库中的代币配置 `decimals` 为准，不再固定按 `6` 位处理。
 - 支付记录入库时会优先将代币归一为币种代码；支付列表与历史列表按币种筛选时同时兼容 `code / Base58 / 41 / 0x` 四类输入。
+- 监听器主循环已从 `setInterval` 改为串行 `loop + sleep + backoff`，并新增 `nextRunAt / lastTickDurationMs / consecutiveFailures` 运行指标。
+- Webhook 投递已从扫块热路径中解耦：监听器只写 delivery 记录并异步触发投递，不再同步阻塞扫块推进。
+- 公共限流已改为 Mongo 共享窗口，适配 PM2 多进程部署；Webhook delivery 也已支持数据库领取执行，避免多 worker 重复投递。
 - 项目支持录入商户联系方式：`supportEmail`、`supportTelegram`。
 - 平台支持联系方式改为系统配置项，管理端可维护；商户端与 Web 端通过右下角浮动入口统一展示。
 - 管理端与商户端扩展了支付、提现、项目等列表的查询条件，支持更细的检索。

@@ -17,6 +17,13 @@
 - 不再使用固定 `6` 位小数规则推导所有代币金额。
 - 若传入小数位数超过该代币配置的 `decimals`，接口返回 `3006 invalid amount`。
 
+运行口径（性能 / 多进程）：
+
+- 监听器当前采用串行 `loop + sleep + backoff` 模式执行扫块，不再依赖固定 `setInterval`。
+- Webhook delivery 在订单确认后先写入 `webhook_deliveries`，再异步触发投递，不阻塞扫块主路径。
+- 公共接口限流状态存储在 Mongo，可适配 PM2 多进程部署。
+- Webhook delivery 支持数据库领取执行，避免多进程环境重复投递同一条回调。
+
 ### 1.1 术语口径（与产品概览一致）
 
 - `shared`：共享合约模式。
@@ -253,6 +260,15 @@ x-merchant-chain
 ### 8.3 查询监听状态
 - `GET /api/tron/listener/status`
 
+返回补充字段：
+
+- `lastDelayMs`
+- `nextRunAt`
+- `lastTickStartedAt`
+- `lastTickEndedAt`
+- `lastTickDurationMs`
+- `consecutiveFailures`
+
 ### 8.4 查询扫块批次审计记录
 - `GET /api/tron/listener/batches?contractAddress=...&limit=100`
 
@@ -336,6 +352,7 @@ x-merchant-chain
 2. 查询兼容 `Base58(T...) / 41... / 0x...` 三种 Tron 地址格式。
 3. 签名 challenge 为一次性消息，验签成功后立即失效，防止重放。
 4. 未签名的公共查询已禁用，避免仅凭钱包地址枚举买家历史记录。
+5. 公共查询限流按 `IP + payer` 共享窗口计数，状态存于 Mongo，适配 PM2 多进程。
 
 ## 10. Webhook 接口
 
@@ -363,6 +380,13 @@ x-merchant-chain
 - `x-flash-payment-delivery-id`：投递ID，用于幂等与追踪。
 - `x-flash-payment-signature`：签名（HMAC-SHA256，对 `${timestamp}.${body}` 计算）。
 - `x-flash-payment-timestamp`：毫秒时间戳（配合 `signature` 防重放）。
+
+Webhook 执行口径补充：
+
+1. 监听器在确认订单后仅负责写 delivery 记录并异步触发投递。
+2. delivery 执行前需先在数据库领取，状态会进入 `delivering`。
+3. 同一条 delivery 在多进程环境下只允许一个 worker 领取执行。
+4. 若执行进程异常退出，领取超时后允许其他 worker 接手。
 
 ## 11. 提现与对账接口（当前执行口径）
 

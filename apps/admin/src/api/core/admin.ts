@@ -4,6 +4,9 @@ export const adminApi = {
   getTronConfig() {
     return requestClient.get('/tron/config');
   },
+  getListenerStatus() {
+    return requestClient.get('/tron/listener/status');
+  },
   getDashboardOverview() {
     return requestClient.get('/admin/dashboard/overview');
   },

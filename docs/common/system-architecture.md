@@ -27,7 +27,7 @@
 1. 商户创建项目/订单/固定收款码（API）。
 2. 买家通过 `/pay` 或 `/fixed-pay/:paymentLinkId` 支付。
 3. 链上事件由 scanner 处理，写入支付记录并确认订单。
-4. 触发 Webhook 投递并记录 delivery。
+4. 写入 Webhook delivery 记录，并异步触发回调投递。
 5. 商户在钱包侧发起提现，后端记录并由扫块补偿。
 
 ## 3. 进程模型（建议生产口径）
@@ -46,6 +46,16 @@ node services/api/src/scanner.js
 
 1. 开发阶段可单机运行，但生产建议 API 与 scanner 分离。
 2. 扫块完整性以 `scanner_batches` 与游标状态为准。
+3. scanner 主循环当前采用串行 `loop + sleep + backoff`，不再使用固定 `setInterval` 触发。
+4. 监听器运行状态额外暴露 `lastDelayMs / nextRunAt / lastTickDurationMs / consecutiveFailures`，便于管理端观测退避与故障恢复。
+
+## 3.1 PM2 多进程执行口径（当前实现）
+
+1. 扫块由 `scanner_locks` 控制数据库锁，同一时刻仅一个 worker 持有某合约扫描权限。
+2. 扫块游标与批次审计分别落在 `scanner_cursors / scanner_batches`，跨进程共享。
+3. 公共限流使用 Mongo 集合 `public_rate_limits` 保存窗口计数，多个 PM2 worker 共用同一份限流状态。
+4. Webhook delivery 支持数据库领取执行：同一条 delivery 只有一个 worker 能抢到并发起 HTTP 投递。
+5. 领取超时后允许其他 worker 重新接手，避免投递进程异常退出后任务永久卡死。
 
 ## 4. 关键数据域
 
@@ -53,17 +63,20 @@ node services/api/src/scanner.js
 2. 交易域：`orders`、`payments`、`payment_links`
 3. 回调域：`webhooks`、`webhook_deliveries`
 4. 提现域：`settlement_withdrawals`
-5. 扫块域：`scanner_cursors`、`scanner_locks`、`scanner_batches`
+5. 限流域：`public_rate_limits`
+6. 扫块域：`scanner_cursors`、`scanner_locks`、`scanner_batches`
 
 ## 5. 安全与稳定性原则
 
 1. 订单与支付记录必须幂等。
 2. Webhook 必须可追踪、可重试、可验签。
-3. 扫块必须可续扫、可审计、可核对业务字段。
+3. Webhook 不应阻塞扫块主路径；监听器当前仅负责入库与异步触发 delivery。
+4. 扫块必须可续扫、可审计、可核对业务字段。
 4. 商户提现交易不走后端代发，降低私钥托管风险。
+5. 金额换算统一以数据库 `tokens.decimals` 配置为唯一标准，不使用固定 6 位精度假设。
 
 ## 6. 演进建议（非当前范围）
 
 1. 多链扩展（主网与其他链）按适配器拆分 scanner。
-2. Webhook 自动重试队列与退避策略可后续加入。
+2. Webhook 自动重试队列与退避策略可后续加入；当前仅实现 delivery 领取执行与手动重试。
 3. 指标与告警系统接入（扫块失败率、回调失败率、堆积量）。

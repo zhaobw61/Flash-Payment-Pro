@@ -64,3 +64,4 @@ Step 4（Webhook）：
 2. 商户/平台联系方式：见 `docs/common/product-overview.md` 与 `docs/step2-3/api-spec.md`。
 3. 管理端与商户端查询条件扩展、地址展示规则：见 `docs/common/admin-console.md`。
 4. 三端地址组件与长文本复制组件显示口径：见 `docs/common/product-overview.md`。
+5. 性能与 PM2 多进程口径：见 `docs/common/system-architecture.md`、`docs/common/admin-console.md` 与 `docs/step2-3/api-spec.md`。

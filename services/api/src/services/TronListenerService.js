@@ -3,7 +3,7 @@ import { MerchantModel, ScannerBatchModel, ScannerCursorModel, ScannerLockModel 
 import { getTronWeb } from "../integrations/tron/tronClient.js";
 import { findOrderByProjectAndSerialNo, markOrderConfirmed } from "./OrderService.js";
 import { upsertPaymentFromTronEvent } from "./PaymentRecordService.js";
-import { deliverEvent, getConfig, pushDelivery } from "./WebhookService.js";
+import { getConfig, pushDelivery, triggerDeliveryAsync } from "./WebhookService.js";
 import { upsertSettlementWithdrawalFromTronEvent } from "./SettlementService.js";
 import { error, errorMeta, info } from "../utils/logger.js";
 
@@ -12,6 +12,12 @@ const state = {
   running: false,
   ticking: false,
   timer: null,
+  loopPromise: null,
+  nextRunAt: 0,
+  lastTickStartedAt: "",
+  lastTickEndedAt: "",
+  lastTickDurationMs: 0,
+  consecutiveFailures: 0,
   scannedEvents: 0,
   latestError: null,
   lastTimestamp: tronConfig.listener.fromTimestamp || 0,
@@ -19,6 +25,7 @@ const state = {
   lastScannedBlock: 0,
   lockOwner: `pid-${process.pid}-${Date.now()}`,
   hasLock: false,
+  lastDelayMs: Number(tronConfig.scanner.intervalMs || 3000),
 };
 
 const BATCH_EXAMPLE_LIMIT = 20;
@@ -34,6 +41,10 @@ function scannerKey(contractAddress) {
 
 function nowIso() {
   return new Date().toISOString();
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 function pushUnique(arr, value, limit = BATCH_EXAMPLE_LIMIT) {
@@ -533,7 +544,7 @@ async function processEvent(event) {
       token: payment.token,
       txHash: payment.txHash,
     });
-    await deliverEvent(delivery.deliveryId);
+    triggerDeliveryAsync(delivery.deliveryId);
   }
 
   return stats;
@@ -678,13 +689,74 @@ export function getListenerStatus() {
     running: state.running,
     contractAddress: state.contractAddress,
     intervalMs: tronConfig.scanner.intervalMs,
+    lastDelayMs: state.lastDelayMs,
+    nextRunAt: state.nextRunAt ? new Date(state.nextRunAt).toISOString() : "",
     confirmations: tronConfig.listener.confirmations,
     lastTimestamp: state.lastTimestamp,
     lastScannedBlock: state.lastScannedBlock,
     scannedEvents: state.scannedEvents,
     hasLock: state.hasLock,
+    lastTickStartedAt: state.lastTickStartedAt,
+    lastTickEndedAt: state.lastTickEndedAt,
+    lastTickDurationMs: state.lastTickDurationMs,
+    consecutiveFailures: state.consecutiveFailures,
     latestError: state.latestError,
   };
+}
+
+function clearScheduledTick() {
+  if (state.timer) {
+    clearTimeout(state.timer);
+    state.timer = null;
+  }
+}
+
+function scheduleNextLoop(delayMs) {
+  clearScheduledTick();
+  if (!state.running) return;
+  state.lastDelayMs = delayMs;
+  state.nextRunAt = Date.now() + delayMs;
+  state.timer = setTimeout(() => {
+    state.nextRunAt = 0;
+    state.loopPromise = runListenerLoop().catch((err) => {
+      state.latestError = err?.message || "listener loop failed";
+      error("tron.listener", "listener loop crashed", errorMeta(err, { contractAddress: state.contractAddress }));
+    });
+  }, delayMs);
+}
+
+async function runListenerLoop() {
+  if (!state.running) return;
+  const baseIntervalMs = Math.max(500, Number(tronConfig.scanner.intervalMs || 3000));
+  const baseErrorIntervalMs = Math.max(baseIntervalMs, Number(tronConfig.scanner.errorBackoffMs || baseIntervalMs * 3));
+  const maxErrorIntervalMs = Math.max(baseErrorIntervalMs, Number(tronConfig.scanner.errorBackoffMaxMs || baseIntervalMs * 10));
+
+  try {
+    const startedAt = Date.now();
+    state.lastTickStartedAt = new Date(startedAt).toISOString();
+    await tick();
+    const endedAt = Date.now();
+    state.lastTickEndedAt = new Date(endedAt).toISOString();
+    state.lastTickDurationMs = Math.max(0, endedAt - startedAt);
+    state.consecutiveFailures = 0;
+    if (!state.running) return;
+    scheduleNextLoop(baseIntervalMs);
+  } catch (err) {
+    const endedAt = Date.now();
+    if (state.lastTickStartedAt) {
+      state.lastTickEndedAt = new Date(endedAt).toISOString();
+      state.lastTickDurationMs = Math.max(0, endedAt - Date.parse(state.lastTickStartedAt));
+    }
+    state.consecutiveFailures += 1;
+    state.latestError = err?.message || "tick failed";
+    error("tron.listener", "tick failed", errorMeta(err, { contractAddress: state.contractAddress }));
+    if (!state.running) return;
+    const errorIntervalMs = Math.min(
+      maxErrorIntervalMs,
+      baseErrorIntervalMs * 2 ** Math.max(0, state.consecutiveFailures - 1),
+    );
+    scheduleNextLoop(errorIntervalMs);
+  }
 }
 
 /**
@@ -720,6 +792,12 @@ export async function startListener(contractAddress) {
   state.lastScannedBlock = await loadLastScannedBlock(state.contractAddress);
   state.running = true;
   state.latestError = null;
+  state.lastDelayMs = 0;
+  state.nextRunAt = 0;
+  state.lastTickStartedAt = "";
+  state.lastTickEndedAt = "";
+  state.lastTickDurationMs = 0;
+  state.consecutiveFailures = 0;
   await saveScannerBatchRecord({
     contractAddress: state.contractAddress,
     recordType: "lifecycle",
@@ -733,16 +811,8 @@ export async function startListener(contractAddress) {
     endedAt: nowIso(),
   });
 
-  state.timer = setInterval(async () => {
-    try {
-      await tick();
-    } catch (err) {
-      state.latestError = err.message;
-      error("tron.listener", "tick failed", errorMeta(err, { contractAddress: state.contractAddress }));
-    }
-  }, tronConfig.scanner.intervalMs);
-
-  await tick();
+  clearScheduledTick();
+  state.loopPromise = runListenerLoop();
   info("tron.listener", "listener started", {
     contractAddress: state.contractAddress,
     intervalMs: tronConfig.scanner.intervalMs,
@@ -757,9 +827,12 @@ export async function startListener(contractAddress) {
  * @returns {Promise<object>}
  */
 export async function stopListener() {
-  if (state.timer) clearInterval(state.timer);
-  state.timer = null;
+  clearScheduledTick();
   state.running = false;
+  state.nextRunAt = 0;
+  for (let i = 0; i < 40 && state.ticking; i += 1) {
+    await sleep(50);
+  }
   await saveScannerBatchRecord({
     contractAddress: state.contractAddress,
     recordType: "lifecycle",
@@ -773,6 +846,9 @@ export async function stopListener() {
     endedAt: nowIso(),
   });
   await releaseScanLock();
+  state.loopPromise = null;
+  state.lastDelayMs = Number(tronConfig.scanner.intervalMs || 3000);
+  state.consecutiveFailures = 0;
   info("tron.listener", "listener stopped", { contractAddress: state.contractAddress });
   return getListenerStatus();
 }
