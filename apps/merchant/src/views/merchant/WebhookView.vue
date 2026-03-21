@@ -3,6 +3,7 @@ import { message } from "ant-design-vue";
 import { onMounted, reactive, ref } from "vue";
 import { merchantApi } from "#/api/core/merchant";
 import { fmtDate, fmtJson } from "#/utils/format";
+import CopyTextValue from "#/views/merchant/components/CopyTextValue.vue";
 
 const projects = ref([]);
 const deliveries = ref([]);
@@ -156,7 +157,7 @@ onMounted(async () => {
         <a-table :columns="columns" :data-source="deliveries" row-key="deliveryId" :scroll="{ x: 1560 }">
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'deliveryId'">
-              <span class="mono">{{ record.deliveryId }}</span>
+              <CopyTextValue :value="record.deliveryId" />
             </template>
             <template v-else-if="column.key === 'status'">
               <a-tag :color="record.status === 'success' ? 'green' : 'red'">{{ record.status }}</a-tag>

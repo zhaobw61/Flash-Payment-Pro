@@ -39,10 +39,14 @@ const challengeSchema = new Schema(
     walletAddress: { type: String, required: true },
     /** 链标识。 */
     chain: { type: String, required: true },
+    /** 挑战用途。 */
+    purpose: { type: String, required: true, default: "login" },
     /** 待签名挑战消息文本。 */
     challenge: { type: String, required: true },
     /** 挑战创建时间（秒级时间戳）。 */
     createdAt: { type: Number, required: true },
+    /** 挑战使用时间（秒级时间戳，0 表示未使用）。 */
+    usedAt: { type: Number, default: 0 },
     /** 挑战过期时间（Date）。 */
     expiresAt: { type: Date, required: true },
   },

@@ -4,6 +4,8 @@ import { Button, Space, Tag } from 'ant-design-vue';
 import { adminApi } from '#/api';
 import QueryTableSection from './components/QueryTableSection.vue';
 import JsonDetailModal from './components/JsonDetailModal.vue';
+import AddressToggleValue from './components/AddressToggleValue.vue';
+import CopyTextValue from './components/CopyTextValue.vue';
 
 const loading = ref(false);
 const items = ref<any[]>([]);
@@ -15,6 +17,8 @@ const query = reactive({
   merchantId: '',
   keyword: '',
   status: '',
+  chain: '',
+  network: '',
   page: 1,
   pageSize: 20,
 });
@@ -24,6 +28,8 @@ const columns = [
   { title: '名称', dataIndex: 'name', width: 180 },
   { title: '商户', dataIndex: ['merchant', 'merchantId'], width: 180 },
   { title: '模式', dataIndex: 'mode', width: 90 },
+  { title: '链', dataIndex: 'chain', width: 100 },
+  { title: '网络', dataIndex: 'network', width: 100 },
   {
     title: '状态',
     dataIndex: 'status',
@@ -31,6 +37,8 @@ const columns = [
     customRender: ({ text }: any) => h(Tag, { color: text === 'active' ? 'green' : 'red' }, () => text),
   },
   { title: '合约地址', dataIndex: 'contractAddress', ellipsis: true },
+  { title: '支持邮箱', dataIndex: 'supportEmail', width: 220 },
+  { title: '支持TG', dataIndex: 'supportTelegram', width: 180 },
   { title: '创建时间', dataIndex: 'createdAt', width: 180 },
   {
     title: '操作',
@@ -94,6 +102,8 @@ function resetQuery() {
   query.merchantId = '';
   query.keyword = '';
   query.status = '';
+  query.chain = '';
+  query.network = '';
   query.page = 1;
   fetchList();
 }
@@ -111,6 +121,13 @@ onMounted(fetchList);
           <a-select v-model:value="query.status" placeholder="状态" allow-clear style="width: 120px">
             <a-select-option value="active">active</a-select-option>
             <a-select-option value="disabled">disabled</a-select-option>
+          </a-select>
+          <a-select v-model:value="query.chain" placeholder="链" allow-clear style="width: 120px">
+            <a-select-option value="tron">tron</a-select-option>
+          </a-select>
+          <a-select v-model:value="query.network" placeholder="网络" allow-clear style="width: 140px">
+            <a-select-option value="nile">nile</a-select-option>
+            <a-select-option value="mainnet">mainnet</a-select-option>
           </a-select>
         </a-space>
       </template>
@@ -133,8 +150,17 @@ onMounted(fetchList);
           showSizeChanger: true,
           onChange: (page:number, pageSize:number) => { query.page = page; query.pageSize = pageSize; fetchList(); },
         }"
-        :scroll="{ x: 1200 }"
-      />
+        :scroll="{ x: 1600 }"
+      >
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.dataIndex === 'projectId'">
+            <CopyTextValue :value="record.projectId" />
+          </template>
+          <template v-else-if="column.dataIndex === 'contractAddress'">
+            <AddressToggleValue :value="record.contractAddress || ''" short />
+          </template>
+        </template>
+      </a-table>
     </QueryTableSection>
 
     <JsonDetailModal v-model:open="detailOpen" title="项目详情" :value="currentDetail" />

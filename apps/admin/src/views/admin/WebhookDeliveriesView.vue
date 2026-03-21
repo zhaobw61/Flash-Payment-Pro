@@ -4,6 +4,7 @@ import { Button, message } from 'ant-design-vue';
 import { adminApi } from '#/api';
 import QueryTableSection from './components/QueryTableSection.vue';
 import JsonDetailModal from './components/JsonDetailModal.vue';
+import CopyTextValue from './components/CopyTextValue.vue';
 
 const loading = ref(false);
 const items = ref<any[]>([]);
@@ -104,7 +105,13 @@ onMounted(fetchList);
           onChange: (page:number, pageSize:number) => { query.page = page; query.pageSize = pageSize; fetchList(); },
         }"
         :scroll="{ x: 1300 }"
-      />
+      >
+        <template #bodyCell="{ column, record }">
+          <template v-if="['deliveryId', 'projectId'].includes(String(column.dataIndex || ''))">
+            <CopyTextValue :value="record[column.dataIndex]" />
+          </template>
+        </template>
+      </a-table>
     </QueryTableSection>
 
     <JsonDetailModal v-model:open="detailOpen" title="投递详情" :value="currentDetail" />

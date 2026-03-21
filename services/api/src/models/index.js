@@ -7,6 +7,7 @@ import { OrderModel, PaymentLinkModel, PaymentModel } from "./paymentModels.js";
 import { SettlementWithdrawalModel } from "./settlementModels.js";
 import { WebhookDeliveryModel, WebhookModel } from "./webhookModels.js";
 import { ScannerBatchModel, ScannerCursorModel, ScannerLockModel } from "./scannerModels.js";
+import { SystemSettingModel } from "./systemModels.js";
 
 export { COLLECTIONS };
 export { MerchantModel, ChallengeModel };
@@ -17,3 +18,4 @@ export { OrderModel, PaymentLinkModel, PaymentModel };
 export { SettlementWithdrawalModel };
 export { WebhookModel, WebhookDeliveryModel };
 export { ScannerCursorModel, ScannerLockModel, ScannerBatchModel };
+export { SystemSettingModel };

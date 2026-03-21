@@ -72,7 +72,9 @@ x-merchant-chain
   "name": "demo project",
   "mode": "shared",
   "chain": "tron",
-  "network": "nile"
+  "network": "nile",
+  "supportEmail": "support@example.com",
+  "supportTelegram": "@flashpay_support"
 }
 ```
 
@@ -90,6 +92,7 @@ x-merchant-chain
 
 ### 5.4 更新项目
 - `PATCH /api/projects/:projectId`
+- 可更新字段补充：`name / brandName / recipientAddress / supportEmail / supportTelegram`
 
 ### 5.5 禁用项目
 - `POST /api/projects/:projectId/disable`
@@ -184,6 +187,8 @@ x-merchant-chain
 - `amount`
 - `token`
 - `checkoutUrl`
+- `merchantSupport`
+- `platformSupport`
 
 ### 7.4 买家侧基于固定收款码创建新订单（公开）
 - `POST /api/public/payment-links/:paymentLinkId/orders`
@@ -195,6 +200,8 @@ x-merchant-chain
 - `merchantOrderNo`（系统自动生成，固定前缀 `FL-...`）
 - `paymentUrl`（本次支付的一次性链接）
 - `fixedLinkId`
+- `merchantSupport`
+- `platformSupport`
 
 ### 7.5 禁用固定收款码
 - `POST /api/payment-links/:paymentLinkId/disable`
@@ -252,10 +259,61 @@ x-merchant-chain
 
 ### 9.1 查询支付记录列表
 - `GET /api/payments`
-- 常用 query：`projectId/status/token/merchantOrderNo/dateFrom/dateTo/page/pageSize`
+- 常用 query：`projectId/status/token/merchantOrderNo/payer/dateFrom/dateTo/page/pageSize`
 
 ### 9.2 查询支付记录详情
 - `GET /api/payments/:paymentId`
+
+### 9.3 买家查询自己的支付历史（公开）
+- `POST /api/public/payments/history/challenge`
+- `POST /api/public/payments/history/query`
+- 兼容兜底：`GET /api/public/payments/history?payer=T...`
+
+`challenge` 请求示例：
+
+```json
+{
+  "walletAddress": "TKdQiH76JBQuUnhA8Ak8D8w2YWhR7xeWdj",
+  "chain": "tron"
+}
+```
+
+`challenge` 返回重点字段：
+
+- `challenge`
+
+`query` 请求示例：
+
+```json
+{
+  "walletAddress": "TKdQiH76JBQuUnhA8Ak8D8w2YWhR7xeWdj",
+  "chain": "tron",
+  "message": "Flash Payment payment_history\\nchain=tron\\nwallet=TK...\\nnonce=...\\nts=...",
+  "signature": "0x...",
+  "page": 1,
+  "pageSize": 20
+}
+```
+
+返回重点字段：
+
+- `items[].paymentId`
+- `items[].orderId`
+- `items[].merchantOrderNo`
+- `items[].txHash`
+- `items[].amount`
+- `items[].fee`
+- `items[].token`
+- `items[].payer`
+- `items[].recipient`
+- `items[].merchantSupport`
+- `items[].platformSupport`
+
+说明：
+
+1. 当前签名用途为 `payment_history`，与登录 challenge 分离。
+2. 查询兼容 `Base58(T...) / 41... / 0x...` 三种 Tron 地址格式。
+3. 签名 challenge 为一次性消息，验签成功后立即失效，防止重放。
 
 ## 10. Webhook 接口
 
@@ -316,7 +374,7 @@ x-merchant-chain
 
 ### 11.3 查询提现记录
 - `GET /api/settlements/withdrawals`
-- query：`projectId/status/token/dateFrom/dateTo/page/pageSize`
+- query：`projectId/status/token/source/txid/toAddress/dateFrom/dateTo/page/pageSize`
 
 ### 11.4 按日对账汇总
 - `GET /api/reconciliation/daily`
@@ -335,6 +393,13 @@ x-merchant-chain
 - `flow=fixed`
 - `fixedLinkId=plink_xxx`
 
+支付页还会带辅助支持信息：
+
+- `merchantSupportEmail`
+- `merchantSupportTelegram`
+- `platformSupportEmail`
+- `platformSupportTelegram`
+
 参数说明：
 
 - `chainId`：固定 `3448148188`
@@ -346,6 +411,24 @@ x-merchant-chain
 - `deadline`：签名过期时间
 - `token`：可选；空值或不传表示 `TRX`（原生币）
 - `signature`：后端签名
+
+## 12.1 系统支持信息接口
+
+### 12.1.1 获取平台联系方式（公开）
+- `GET /api/system/support`
+
+返回示例：
+
+```json
+{
+  "code": 0,
+  "message": "ok",
+  "data": {
+    "email": "platform@example.com",
+    "telegram": "@flashpay_platform"
+  }
+}
+```
 
 支付成功后的页面行为：
 

@@ -2,6 +2,7 @@
 import { message } from "ant-design-vue";
 import { onMounted, ref } from "vue";
 import { merchantApi } from "#/api/core/merchant";
+import AddressToggleValue from "#/views/merchant/components/AddressToggleValue.vue";
 import StatCard from "#/views/merchant/components/StatCard.vue";
 import { fmtDate } from "#/utils/format";
 import { SHARED_PAYMENT_ABI } from "#/constants/sharedPaymentAbi";
@@ -48,24 +49,6 @@ function bpsToPercentText(value) {
   const num = Number(value || 0);
   if (!Number.isFinite(num)) return "-";
   return `${(num / 100).toFixed(2)}%`;
-}
-
-function toDisplayAddress(value) {
-  const raw = String(value || "").trim();
-  if (!raw) return "";
-  const hex = /^41[0-9a-fA-F]{40}$/.test(raw)
-    ? raw
-    : /^0x[0-9a-fA-F]{40}$/.test(raw)
-      ? `41${raw.slice(2)}`
-      : "";
-  if (!hex) return raw;
-  try {
-    const tronWeb = window?.tronWeb || window?.tronLink?.tronWeb;
-    const base58 = String(tronWeb?.address?.fromHex?.(hex) || "").trim();
-    return base58 || raw;
-  } catch {
-    return raw;
-  }
 }
 
 async function getReadTronWeb() {
@@ -255,7 +238,7 @@ const contractColumns = [
             {{ listener?.network || "nile" }}
           </a-descriptions-item>
           <a-descriptions-item label="合约地址">
-            <span class="mono">{{ toDisplayAddress(listener?.contractAddress) || "-" }}</span>
+            <AddressToggleValue :value="listener?.contractAddress || ''" />
           </a-descriptions-item>
           <a-descriptions-item label="最近区块">
             {{ listener?.lastScannedBlock || "-" }}
@@ -287,10 +270,10 @@ const contractColumns = [
             <span class="mono">{{ contractInsight.projectId || "-" }}</span>
           </a-descriptions-item>
           <a-descriptions-item label="合约地址">
-            <span class="mono">{{ toDisplayAddress(contractInsight.contractAddress) || "-" }}</span>
+            <AddressToggleValue :value="contractInsight.contractAddress || ''" />
           </a-descriptions-item>
           <a-descriptions-item label="商户钱包">
-            <span class="mono">{{ toDisplayAddress(contractInsight.merchantWallet) || "-" }}</span>
+            <AddressToggleValue :value="contractInsight.merchantWallet || ''" />
           </a-descriptions-item>
         </a-descriptions>
 
@@ -323,7 +306,7 @@ const contractColumns = [
             </a-tag>
           </a-descriptions-item>
           <a-descriptions-item label="当前商户地址">
-            <span class="mono">{{ contractInsight.merchantWallet || "-" }}</span>
+            <AddressToggleValue :value="contractInsight.merchantWallet || ''" />
           </a-descriptions-item>
           <a-descriptions-item label="费率分母">
             {{ contractConfig.bpsDenominator || "10000" }}

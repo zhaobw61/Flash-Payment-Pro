@@ -13,6 +13,7 @@ import { buildPayUrl } from "../lib/UrlBuilder.js";
 import { parseDisplayAmount, toSun } from "../lib/AmountService.js";
 import { error, errorMeta, info, warn } from "../utils/logger.js";
 import { resolveSupportedToken } from "../services/TokenService.js";
+import { getPlatformSupportSettings } from "../services/SystemSettingService.js";
 
 export async function postOrder(req, res) {
   const payload = req.body || {};
@@ -80,6 +81,7 @@ export async function postOrder(req, res) {
   );
 
   try {
+    const platformSupport = await getPlatformSupportSettings();
     const payParams = buildPayParams(project, {
       amount: order.amount,
       amountSun,
@@ -104,7 +106,15 @@ export async function postOrder(req, res) {
       serialNo: payParams.serialNo,
       deadline: payParams.deadline,
     };
-    const paymentUrl = buildPayUrl({ ...payParams, signature, flow: "order" });
+    const paymentUrl = buildPayUrl({
+      ...payParams,
+      signature,
+      flow: "order",
+      merchantSupportEmail: project.supportEmail || "",
+      merchantSupportTelegram: project.supportTelegram || "",
+      platformSupportEmail: platformSupport.supportEmail || "",
+      platformSupportTelegram: platformSupport.supportTelegram || "",
+    });
     info("order.create", "order created", {
       traceId,
       orderId: order.orderId,
@@ -121,6 +131,11 @@ export async function postOrder(req, res) {
       paymentRequest,
       payParams,
       paymentUrl,
+      merchantSupport: {
+        email: project.supportEmail || "",
+        telegram: project.supportTelegram || "",
+      },
+      platformSupport,
     });
   } catch (err) {
     error("order.create", "failed to build signed pay params", errorMeta(err, { traceId, orderId: order.orderId }));

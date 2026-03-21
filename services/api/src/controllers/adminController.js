@@ -15,6 +15,7 @@ import { fail, ok } from "../utils/response.js";
 import { deliverEvent, getDeliveryById, retryDelivery } from "../services/WebhookService.js";
 import { tronConfig } from "../config/tron.js";
 import { newId } from "../utils/id.js";
+import { getPlatformSupportSettings, updatePlatformSupportSettings } from "../services/SystemSettingService.js";
 
 function buildDateQuery(filters = {}) {
   const dateFrom = String(filters.dateFrom || "").trim();
@@ -264,10 +265,21 @@ export async function getAdminProjects(req, res) {
   const keywordRegex = toRegex(req.query?.keyword);
   const status = String(req.query?.status || "").trim();
   const merchantId = String(req.query?.merchantId || "").trim();
+  const chain = String(req.query?.chain || "").trim();
+  const network = String(req.query?.network || "").trim();
   if (status) query.status = status;
   if (merchantId) query.merchantId = merchantId;
+  if (chain) query.chain = chain;
+  if (network) query.network = network;
   if (keywordRegex) {
-    query.$or = [{ projectId: keywordRegex }, { name: keywordRegex }, { contractAddress: keywordRegex }];
+    query.$or = [
+      { projectId: keywordRegex },
+      { name: keywordRegex },
+      { contractAddress: keywordRegex },
+      { recipientAddress: keywordRegex },
+      { supportEmail: keywordRegex },
+      { supportTelegram: keywordRegex },
+    ];
   }
 
   const [items, total] = await Promise.all([
@@ -391,12 +403,18 @@ export async function getAdminPayments(req, res) {
   const projectId = String(req.query?.projectId || "").trim();
   const merchantId = String(req.query?.merchantId || "").trim();
   const txHash = String(req.query?.txHash || "").trim();
+  const token = String(req.query?.token || "").trim();
+  const payer = String(req.query?.payer || "").trim();
+  const merchantOrderNo = String(req.query?.merchantOrderNo || "").trim();
   const dateRange = buildDateQuery(req.query || {});
 
   if (status) query.status = status;
   if (projectId) query.projectId = projectId;
   if (merchantId) query.merchantId = merchantId;
   if (txHash) query.txHash = new RegExp(txHash.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
+  if (token) query.token = token.toUpperCase();
+  if (payer) query.payerKey = payer.toLowerCase();
+  if (merchantOrderNo) query.merchantOrderNo = new RegExp(merchantOrderNo.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
   if (dateRange) query.createdAt = dateRange;
 
   const [items, total] = await Promise.all([
@@ -414,12 +432,16 @@ export async function getAdminWithdrawals(req, res) {
   const merchantId = String(req.query?.merchantId || "").trim();
   const token = String(req.query?.token || "").trim();
   const source = String(req.query?.source || "").trim();
+  const txid = String(req.query?.txid || "").trim();
+  const toAddress = String(req.query?.toAddress || "").trim();
   const dateRange = buildDateQuery(req.query || {});
   if (status) query.status = status;
   if (projectId) query.projectId = projectId;
   if (merchantId) query.merchantId = merchantId;
   if (token) query.token = token;
   if (source) query.source = source;
+  if (txid) query.txid = new RegExp(txid.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
+  if (toAddress) query.toAddress = new RegExp(toAddress.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
   if (dateRange) query.createdAt = dateRange;
 
   const [items, total] = await Promise.all([
@@ -427,6 +449,20 @@ export async function getAdminWithdrawals(req, res) {
     SettlementWithdrawalModel.countDocuments(query),
   ]);
   return ok(res, packPage(await enrichWithMerchant(items), total, page, pageSize));
+}
+
+export async function getAdminPlatformSupport(req, res) {
+  return ok(res, await getPlatformSupportSettings());
+}
+
+export async function patchAdminPlatformSupport(req, res) {
+  const payload = {
+    supportEmail: String(req.body?.supportEmail || "").trim(),
+    supportTelegram: String(req.body?.supportTelegram || "").trim(),
+  };
+  const result = await updatePlatformSupportSettings(payload, req.admin?.username || req.admin?.adminId || "");
+  await logAdminAction(req, "platform.support.update", "system_setting", "platform_support", "success", payload, result);
+  return ok(res, result);
 }
 
 export async function postAdminWithdrawalRecord(req, res) {

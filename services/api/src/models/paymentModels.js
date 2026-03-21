@@ -93,6 +93,8 @@ const paymentSchema = new Schema(
     merchantId: { type: String, required: true },
     /** 关联订单ID。 */
     orderId: { type: String, required: true },
+    /** 商户订单号。 */
+    merchantOrderNo: { type: String, default: "" },
     /** 所属项目ID。 */
     projectId: { type: String, required: true },
     /** 交易哈希。 */
@@ -107,6 +109,12 @@ const paymentSchema = new Schema(
     amount: { type: String, required: true },
     /** 支付代币（空表示原生币）。 */
     token: { type: String, default: "" },
+    /** 付款地址。 */
+    payer: { type: String, default: "" },
+    /** 付款地址小写索引键。 */
+    payerKey: { type: String, default: "" },
+    /** 收款地址。 */
+    recipient: { type: String, default: "" },
     /** 支付状态。 */
     status: { type: String, required: true },
     /** 入库时间（ISO 字符串）。 */
@@ -121,6 +129,7 @@ const paymentSchema = new Schema(
 paymentSchema.index({ paymentId: 1 }, { unique: true });
 paymentSchema.index({ eventKey: 1 }, { unique: true });
 paymentSchema.index({ merchantId: 1, projectId: 1, status: 1 });
+paymentSchema.index({ payerKey: 1, createdAt: -1 });
 
 // Mongoose Model：订单。
 export const OrderModel = createModel("Order", orderSchema, COLLECTIONS.orders);

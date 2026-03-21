@@ -3,6 +3,7 @@ import { message, Modal } from "ant-design-vue";
 import { onMounted, reactive, ref } from "vue";
 import { merchantApi } from "#/api/core/merchant";
 import { fmtDate, fmtJson } from "#/utils/format";
+import AddressToggleValue from "#/views/merchant/components/AddressToggleValue.vue";
 import FormActionModal from "#/views/merchant/components/FormActionModal.vue";
 import JsonDetailModal from "#/views/merchant/components/JsonDetailModal.vue";
 import QueryTableSection from "#/views/merchant/components/QueryTableSection.vue";
@@ -24,6 +25,8 @@ const projectPagination = reactive({
 const projectFilters = reactive({
   keyword: "",
   status: "",
+  chain: "",
+  network: "",
 });
 
 const createOpen = ref(false);
@@ -36,6 +39,8 @@ const projectForm = reactive({
   network: "nile",
   brandName: "",
   recipientAddress: "",
+  supportEmail: "",
+  supportTelegram: "",
 });
 
 const webhookOpen = ref(false);
@@ -65,6 +70,8 @@ function resetProjectForm() {
   projectForm.network = "nile";
   projectForm.brandName = "";
   projectForm.recipientAddress = "";
+  projectForm.supportEmail = "";
+  projectForm.supportTelegram = "";
 }
 
 async function loadProjects(params = {}) {
@@ -75,6 +82,8 @@ async function loadProjects(params = {}) {
       pageSize: params.pageSize ?? projectPagination.pageSize,
       keyword: projectFilters.keyword || undefined,
       status: projectFilters.status || undefined,
+      chain: projectFilters.chain || undefined,
+      network: projectFilters.network || undefined,
     });
     projects.value = resp?.items || [];
     projectPagination.current = Number(resp?.page || 1);
@@ -99,6 +108,8 @@ function openEditModal(project) {
   projectForm.network = project?.network || "nile";
   projectForm.brandName = project?.brandName || "";
   projectForm.recipientAddress = project?.recipientAddress || "";
+  projectForm.supportEmail = project?.supportEmail || "";
+  projectForm.supportTelegram = project?.supportTelegram || "";
   editOpen.value = true;
 }
 
@@ -116,6 +127,8 @@ async function submitCreateProject() {
       network: projectForm.network,
       brandName: projectForm.brandName || undefined,
       recipientAddress: projectForm.recipientAddress || undefined,
+      supportEmail: projectForm.supportEmail || undefined,
+      supportTelegram: projectForm.supportTelegram || undefined,
     });
     message.success("项目创建成功");
     createOpen.value = false;
@@ -139,6 +152,8 @@ async function submitEditProject() {
       name: projectForm.name.trim(),
       brandName: projectForm.brandName || "",
       recipientAddress: projectForm.recipientAddress || "",
+      supportEmail: projectForm.supportEmail || "",
+      supportTelegram: projectForm.supportTelegram || "",
     });
     message.success("项目已更新");
     editOpen.value = false;
@@ -182,6 +197,8 @@ function openProjectDetail(project) {
 function resetProjectFilters() {
   projectFilters.keyword = "";
   projectFilters.status = "";
+  projectFilters.chain = "";
+  projectFilters.network = "";
   loadProjects({ page: 1 });
 }
 
@@ -319,7 +336,11 @@ const columns = [
   { title: "名称", dataIndex: "name", key: "name" },
   { title: "模式", dataIndex: "mode", key: "mode" },
   { title: "状态", dataIndex: "status", key: "status" },
+  { title: "链", dataIndex: "chain", key: "chain", width: 100 },
+  { title: "网络", dataIndex: "network", key: "network", width: 100 },
   { title: "合约地址", dataIndex: "contractAddress", key: "contractAddress" },
+  { title: "商户支持邮箱", dataIndex: "supportEmail", key: "supportEmail", width: 220 },
+  { title: "商户支持TG", dataIndex: "supportTelegram", key: "supportTelegram", width: 180 },
   { title: "创建时间", dataIndex: "createdAt", key: "createdAt" },
   { title: "操作", key: "actions", width: 520 },
 ];
@@ -367,6 +388,25 @@ onMounted(loadProjects);
               ]"
             />
           </a-form-item>
+          <a-form-item label="链">
+            <a-select
+              v-model:value="projectFilters.chain"
+              style="width: 120px"
+              allow-clear
+              :options="[{ label: 'tron', value: 'tron' }]"
+            />
+          </a-form-item>
+          <a-form-item label="网络">
+            <a-select
+              v-model:value="projectFilters.network"
+              style="width: 140px"
+              allow-clear
+              :options="[
+                { label: 'nile', value: 'nile' },
+                { label: 'mainnet', value: 'mainnet' },
+              ]"
+            />
+          </a-form-item>
         </template>
         <template #queryActions>
           <a-button type="primary" @click="openCreateModal">新建项目</a-button>
@@ -379,7 +419,7 @@ onMounted(loadProjects);
           :data-source="projects"
           :loading="loading"
           row-key="projectId"
-          :scroll="{ x: 1500 }"
+          :scroll="{ x: 1880 }"
           :pagination="projectPagination"
           @change="handleProjectTableChange"
         >
@@ -391,7 +431,7 @@ onMounted(loadProjects);
               <span class="mono">{{ record.projectId }}</span>
             </template>
             <template v-else-if="column.key === 'contractAddress'">
-              <span class="mono">{{ record.contractAddress }}</span>
+              <AddressToggleValue :value="record.contractAddress || ''" short />
             </template>
             <template v-else-if="column.key === 'createdAt'">
               {{ fmtDate(record.createdAt) }}
@@ -458,6 +498,16 @@ onMounted(loadProjects);
               <a-input v-model:value="projectForm.recipientAddress" placeholder="可选，不填默认商户钱包地址" />
             </a-form-item>
           </a-col>
+          <a-col :xs="24" :md="12">
+            <a-form-item label="商户支持邮箱">
+              <a-input v-model:value="projectForm.supportEmail" placeholder="可选，例如 support@example.com" />
+            </a-form-item>
+          </a-col>
+          <a-col :xs="24" :md="12">
+            <a-form-item label="商户支持 Telegram">
+              <a-input v-model:value="projectForm.supportTelegram" placeholder="可选，例如 @flashpay_support" />
+            </a-form-item>
+          </a-col>
         </a-row>
       </a-form>
     </FormActionModal>
@@ -484,6 +534,16 @@ onMounted(loadProjects);
           <a-col :xs="24">
             <a-form-item label="收款地址">
               <a-input v-model:value="projectForm.recipientAddress" placeholder="可选" />
+            </a-form-item>
+          </a-col>
+          <a-col :xs="24" :md="12">
+            <a-form-item label="商户支持邮箱">
+              <a-input v-model:value="projectForm.supportEmail" placeholder="可选" />
+            </a-form-item>
+          </a-col>
+          <a-col :xs="24" :md="12">
+            <a-form-item label="商户支持 Telegram">
+              <a-input v-model:value="projectForm.supportTelegram" placeholder="可选" />
             </a-form-item>
           </a-col>
         </a-row>

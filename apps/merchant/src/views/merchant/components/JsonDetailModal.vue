@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { fmtJson } from "#/utils/format";
+import AddressToggleValue from "#/views/merchant/components/AddressToggleValue.vue";
+import CopyTextValue from "#/views/merchant/components/CopyTextValue.vue";
+import { isTronAddressLike } from "#/utils/tron-address";
 
 const props = withDefaults(
   defineProps<{
@@ -17,8 +19,6 @@ const props = withDefaults(
 const emit = defineEmits<{
   "update:open": [value: boolean];
 }>();
-
-const text = computed(() => fmtJson(props.value));
 
 const labelMap: Record<string, string> = {
   orderId: "订单ID",
@@ -49,6 +49,18 @@ const labelMap: Record<string, string> = {
   deliveredAt: "投递时间",
 };
 
+const hiddenKeys = new Set([
+  "_id",
+  "__v",
+  "rawEvent",
+  "payload",
+  "requestBody",
+  "responseBody",
+  "headers",
+  "eventKey",
+  "payerKey",
+]);
+
 function humanizeKey(key: string) {
   if (labelMap[key]) return labelMap[key];
   return key
@@ -74,16 +86,12 @@ function normalizeObject(input: unknown): Record<string, unknown> {
 const fields = computed(() => {
   const obj = normalizeObject(props.value);
   return Object.entries(obj)
-    .filter(([, value]) => value !== undefined)
+    .filter(([key, value]) => value !== undefined && !hiddenKeys.has(key) && (value === null || typeof value !== "object"))
     .map(([key, value]) => ({
       key,
       label: humanizeKey(key),
-      value:
-        value === null
-          ? "-"
-          : typeof value === "object"
-            ? fmtJson(value)
-            : String(value),
+      value: value === null ? "-" : String(value),
+      isAddress: value !== null && isTronAddressLike(String(value)),
     }));
 });
 
@@ -103,13 +111,9 @@ function updateOpen(value: boolean) {
     <a-empty v-if="fields.length === 0" description="暂无详情数据" />
     <a-descriptions v-else bordered :column="1" size="small">
       <a-descriptions-item v-for="item in fields" :key="item.key" :label="item.label">
-        <span class="mono">{{ item.value }}</span>
+        <AddressToggleValue v-if="item.isAddress" :value="item.value" />
+        <CopyTextValue v-else :value="item.value" :short="String(item.value || '').length > 24" />
       </a-descriptions-item>
     </a-descriptions>
-    <a-collapse style="margin-top: 12px">
-      <a-collapse-panel key="raw" header="查看原始 JSON">
-        <pre class="json-block">{{ text }}</pre>
-      </a-collapse-panel>
-    </a-collapse>
   </a-modal>
 </template>

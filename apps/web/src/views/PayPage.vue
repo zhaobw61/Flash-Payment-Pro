@@ -6,9 +6,11 @@ import { useRoute } from "vue-router";
 import { SHARED_PAYMENT_ABI } from "../constants/sharedPaymentAbi";
 import { TRC20_ABI } from "../constants/trc20Abi";
 import { useToast } from "../composables/toast";
+import { useWalletStore } from "../stores/wallet";
 
 const route = useRoute();
 const toast = useToast();
+const walletStore = useWalletStore();
 const qrDataUrl = ref("");
 const paying = ref(false);
 const payTxid = ref("");
@@ -22,6 +24,7 @@ const pollInfo = ref({
 });
 let pollTimer = null;
 let redirectTimer = null;
+const paymentRecorded = ref(false);
 
 const query = computed(() => route.query || {});
 const apiBase = computed(() => String(route.query.apiBase || "http://localhost:3000").replace(/\/+$/, ""));
@@ -228,6 +231,7 @@ async function payNow() {
     if (typeof tronLink.request === "function") {
       await tronLink.request({ method: "tron_requestAccounts" });
     }
+    await walletStore.syncWallet();
 
     const contractAddress = String(query.value.contractAddress || "");
     const signature = String(query.value.signature || "");
@@ -363,9 +367,27 @@ onMounted(async () => {
 watch(paidDone, (done) => {
   if (!done) return;
   stopPolling();
+  if (!paymentRecorded.value) {
+    walletStore.recordPayment({
+      title: productTitle.value,
+      serialNo: String(query.value.serialNo || ""),
+      token: tokenName.value,
+      amountDisplay: amountDisplay.value,
+      txid: String(payTxid.value || ""),
+      payerAddress: walletStore.address,
+      recipient: String(query.value.recipient || ""),
+      projectId: String(query.value.projectId || ""),
+      status: "confirmed",
+      source: String(query.value.flow || "pay"),
+      paidAt: new Date().toISOString(),
+    });
+    paymentRecorded.value = true;
+  }
   startRedirectCountdown();
 });
 onMounted(() => {
+  walletStore.hydrate();
+  walletStore.syncWallet();
   if (paidDone.value) startRedirectCountdown();
 });
 onBeforeUnmount(() => {

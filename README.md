@@ -37,6 +37,17 @@ npm run migrate:shared-contract -- --from <旧地址1,旧地址2> --dry-run
 npm run migrate:shared-contract -- --from <旧地址1,旧地址2>
 ```
 
+## 2026-03-21 变更落实
+
+- Web 新增“我的支付记录”能力：买家连接 TronLink 后，通过签名 challenge 查询当前钱包的链上支付历史。
+- 公共历史查询已兼容 Tron 地址三种常见格式：`Base58(T...)`、`41...`、`0x...`。
+- 项目支持录入商户联系方式：`supportEmail`、`supportTelegram`。
+- 平台支持联系方式改为系统配置项，管理端可维护；商户端与 Web 端通过右下角浮动入口统一展示。
+- 管理端与商户端扩展了支付、提现、项目等列表的查询条件，支持更细的检索。
+- 三端新增地址展示组件：默认显示 `Base58`，支持复制与 `Base58 / Hex` 翻转查看。
+- 三端新增长文本复制组件：`txHash / orderId / paymentId / projectId / deliveryId / withdrawalId` 等长串文本支持缩略展示与一键复制。
+- 商户端移除了“原始 JSON”直出能力，详情弹窗改为结构化展示，减少暴露内部事件对象与冗余字段。
+
 ## 仓库结构
 
 - `docs/`：产品、架构、接口、排期文档

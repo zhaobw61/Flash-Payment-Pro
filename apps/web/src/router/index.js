@@ -6,6 +6,7 @@ import ContractLab from "../views/ContractLab.vue";
 import HomePage from "../views/HomePage.vue";
 import DeveloperDocsPage from "../views/DeveloperDocsPage.vue";
 import DebugCenterPage from "../views/DebugCenterPage.vue";
+import PaymentHistoryPage from "../views/PaymentHistoryPage.vue";
 
 const routes = [
   {
@@ -37,6 +38,11 @@ const routes = [
     path: "/docs-center",
     name: "docs-center",
     component: DeveloperDocsPage,
+  },
+  {
+    path: "/payment-history",
+    name: "payment-history",
+    component: PaymentHistoryPage,
   },
   {
     path: "/debug-center",

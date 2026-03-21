@@ -41,21 +41,43 @@ onMounted(() => {
       <span class="bg-glow bg-glow-b" />
     </div>
 
-    <section id="overview" class="hero-v2 hero-v2-wide hero-v2-lean hero-v2-plain">
-      <div class="hero-copy">
+    <section id="overview" class="hero-v3">
+      <div class="hero-v3-copy">
         <p class="hero-tag">Flash Payment · Merchant Gateway</p>
         <h1 class="hero-title-v2">
           <span class="hero-line" style="transition-delay: 80ms">链上支付的</span>
           <span class="hero-line" style="transition-delay: 210ms">未来形态</span>
         </h1>
         <p class="hero-desc hero-desc-tight">
-          Flash Payment 构建的是一种商户可快速落地的链上支付形态。
-          用户只需确认支付信息并完成授权，商户即可获得清晰可追踪的收款结果。
+          为商户提供更顺滑的链上支付体验。
+          从支付页、TRC20 授权到订单回调，把复杂收款流程压缩成一条标准路径。
         </p>
         <div class="hero-actions hero-actions-hero">
           <RouterLink class="hero-btn hero-btn-primary" to="/docs-center#quickstart">开始商户接入</RouterLink>
           <RouterLink class="hero-btn" to="/docs-center">查看开发文档</RouterLink>
         </div>
+      </div>
+
+      <div class="hero-v3-stage" aria-hidden="true">
+        <div class="stage-orbit stage-orbit-a" />
+        <div class="stage-orbit stage-orbit-b" />
+        <div class="stage-beam" />
+
+        <article class="stage-card stage-card-primary">
+          <p>FLASHPAY ENGINE</p>
+          <strong>Intent-based Payment</strong>
+          <span>用户确认支付，商户获得确定结果。</span>
+        </article>
+
+        <article class="stage-card stage-card-floating stage-card-top">
+          <b>5s</b>
+          <span>典型支付路径压缩</span>
+        </article>
+
+        <article class="stage-card stage-card-floating stage-card-bottom">
+          <b>Webhook</b>
+          <span>商户系统自动入账通知</span>
+        </article>
       </div>
     </section>
 

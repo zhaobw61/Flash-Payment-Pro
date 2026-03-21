@@ -3,6 +3,8 @@ import { computed, onMounted, reactive, ref } from 'vue';
 import { adminApi } from '#/api';
 import QueryTableSection from './components/QueryTableSection.vue';
 import JsonDetailModal from './components/JsonDetailModal.vue';
+import AddressToggleValue from './components/AddressToggleValue.vue';
+import CopyTextValue from './components/CopyTextValue.vue';
 
 const loading = ref(false);
 const items = ref<any[]>([]);
@@ -12,17 +14,29 @@ const detailOpen = ref(false);
 const currentDetail = ref<any>(null);
 const query = reactive({
   merchantId: '',
+  projectId: '',
   txHash: '',
+  token: '',
+  payer: '',
+  merchantOrderNo: '',
   status: '',
+  dateRange: [],
   page: 1,
   pageSize: 20,
 });
 
+function dateText(input: any) {
+  if (input && typeof input?.format === 'function') return input.format('YYYY-MM-DD');
+  return undefined;
+}
+
 const columns = [
   { title: '支付ID', dataIndex: 'paymentId', width: 180 },
   { title: '订单ID', dataIndex: 'orderId', width: 180 },
+  { title: '商户订单号', dataIndex: 'merchantOrderNo', width: 200 },
   { title: '商户ID', dataIndex: 'merchantId', width: 160 },
   { title: '项目ID', dataIndex: 'projectId', width: 180 },
+  { title: '付款地址', dataIndex: 'payer', width: 220 },
   { title: '币种', dataIndex: 'token', width: 120 },
   { title: '金额', dataIndex: 'amount', width: 170 },
   { title: '手续费', dataIndex: 'fee', width: 170 },
@@ -96,7 +110,12 @@ async function loadTokenOptions() {
 async function fetchList() {
   loading.value = true;
   try {
-    const pageData = await adminApi.listPayments(query);
+    const [dateFromRaw, dateToRaw] = query.dateRange || [];
+    const pageData = await adminApi.listPayments({
+      ...query,
+      dateFrom: dateText(dateFromRaw),
+      dateTo: dateText(dateToRaw),
+    });
     items.value = pageData.items || [];
     total.value = Number(pageData.total || 0);
   } finally {
@@ -121,16 +140,21 @@ onMounted(async () => {
       <template #query>
         <a-space wrap>
           <a-input v-model:value="query.merchantId" placeholder="商户ID" allow-clear style="width: 180px" />
+          <a-input v-model:value="query.projectId" placeholder="项目ID" allow-clear style="width: 180px" />
           <a-input v-model:value="query.txHash" placeholder="交易哈希" allow-clear style="width: 280px" />
+          <a-input v-model:value="query.merchantOrderNo" placeholder="商户订单号" allow-clear style="width: 220px" />
+          <a-input v-model:value="query.payer" placeholder="付款地址" allow-clear style="width: 220px" />
+          <a-input v-model:value="query.token" placeholder="币种" allow-clear style="width: 120px" />
           <a-select v-model:value="query.status" placeholder="状态" allow-clear style="width: 140px">
             <a-select-option value="confirmed">confirmed</a-select-option>
           </a-select>
+          <a-range-picker v-model:value="query.dateRange" style="width: 280px" />
         </a-space>
       </template>
       <template #queryActions>
         <a-space>
           <a-button type="primary" @click="() => { query.page = 1; fetchList(); }">查询</a-button>
-          <a-button @click="() => { query.merchantId = ''; query.txHash = ''; query.status = ''; query.page = 1; fetchList(); }">重置</a-button>
+          <a-button @click="() => { query.merchantId = ''; query.projectId = ''; query.txHash = ''; query.token = ''; query.payer = ''; query.merchantOrderNo = ''; query.status = ''; query.dateRange = []; query.page = 1; fetchList(); }">重置</a-button>
         </a-space>
       </template>
       <a-table
@@ -146,10 +170,16 @@ onMounted(async () => {
           showSizeChanger: true,
           onChange: (page:number, pageSize:number) => { query.page = page; query.pageSize = pageSize; fetchList(); },
         }"
-        :scroll="{ x: 1400 }"
+        :scroll="{ x: 1760 }"
       >
         <template #bodyCell="{ column, record }">
-          <template v-if="column.dataIndex === 'token'">
+          <template v-if="column.dataIndex === 'payer'">
+            <AddressToggleValue :value="record.payer || ''" short />
+          </template>
+          <template v-else-if="['paymentId', 'orderId', 'merchantOrderNo', 'merchantId', 'projectId', 'txHash'].includes(String(column.dataIndex || ''))">
+            <CopyTextValue :value="record[column.dataIndex]" :short="String(column.dataIndex) !== 'merchantOrderNo'" />
+          </template>
+          <template v-else-if="column.dataIndex === 'token'">
             {{ inferToken(record).code }}
           </template>
           <template v-else-if="column.dataIndex === 'amount'">

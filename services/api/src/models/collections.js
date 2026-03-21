@@ -14,6 +14,7 @@
  *   settlements: string,
  *   webhooks: string,
  *   webhookDeliveries: string,
+ *   systemSettings: string,
  *   scannerCursors: string,
  *   scannerLocks: string,
  *   scannerBatches: string
@@ -33,6 +34,7 @@ export const COLLECTIONS = {
   settlements: "settlements",
   webhooks: "webhooks",
   webhookDeliveries: "webhook_deliveries",
+  systemSettings: "system_settings",
   scannerCursors: "scanner_cursors",
   scannerLocks: "scanner_locks",
   scannerBatches: "scanner_batches",

@@ -14,6 +14,7 @@ import { resolveSupportedToken } from "../services/TokenService.js";
 import { createOrder, validateSerialNo } from "../services/OrderService.js";
 import { signPaymentRequest } from "../lib/SignatureService.js";
 import { buildPayUrl } from "../lib/UrlBuilder.js";
+import { getPlatformSupportSettings } from "../services/SystemSettingService.js";
 
 export async function postPaymentLink(req, res) {
   const payload = req.body || {};
@@ -143,6 +144,7 @@ export async function getPublicPaymentLinkDetail(req, res) {
 
   const project = await getProject(link.projectId);
   if (!project || project.status !== "active") return fail(res, 2001, "project not found");
+  const platformSupport = await getPlatformSupportSettings();
 
   return ok(res, {
     mode: "fixed",
@@ -158,6 +160,11 @@ export async function getPublicPaymentLinkDetail(req, res) {
     inWallet: link.inWallet,
     recipient: link.recipient,
     checkoutUrl: link.checkoutUrl || `/fixed-pay/${link.paymentLinkId}`,
+    merchantSupport: {
+      email: String(project.supportEmail || ""),
+      telegram: String(project.supportTelegram || ""),
+    },
+    platformSupport,
   });
 }
 
@@ -202,6 +209,7 @@ export async function postPublicPaymentLinkOrder(req, res) {
     inWallet: Boolean(link.inWallet),
   });
   const signature = signPaymentRequest(payParams);
+  const platformSupport = await getPlatformSupportSettings();
   const paymentRequest = {
     projectId: payParams.projectId,
     recipient: payParams.recipient,
@@ -215,6 +223,10 @@ export async function postPublicPaymentLinkOrder(req, res) {
     signature,
     fixedLinkId: link.paymentLinkId,
     flow: "fixed",
+    merchantSupportEmail: project.supportEmail || "",
+    merchantSupportTelegram: project.supportTelegram || "",
+    platformSupportEmail: platformSupport.supportEmail || "",
+    platformSupportTelegram: platformSupport.supportTelegram || "",
   });
 
   return ok(res, {
@@ -231,5 +243,10 @@ export async function postPublicPaymentLinkOrder(req, res) {
     paymentUrl,
     fixedLinkId: link.paymentLinkId,
     checkoutUrl: link.checkoutUrl || `/fixed-pay/${link.paymentLinkId}`,
+    merchantSupport: {
+      email: String(project.supportEmail || ""),
+      telegram: String(project.supportTelegram || ""),
+    },
+    platformSupport,
   });
 }

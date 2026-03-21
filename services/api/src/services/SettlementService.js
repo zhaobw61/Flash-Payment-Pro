@@ -301,6 +301,9 @@ export async function listSettlementWithdrawals(filters = {}, merchantId) {
   if (filters.projectId) query.projectId = filters.projectId;
   if (filters.status) query.status = filters.status;
   if (filters.token) query.token = String(filters.token).toUpperCase();
+  if (filters.source) query.source = String(filters.source).trim();
+  if (filters.txid) query.txid = String(filters.txid).trim();
+  if (filters.toAddress) query.toAddress = String(filters.toAddress).trim();
   const createdAtRange = normalizeDateRange(filters);
   if (createdAtRange) query.createdAt = createdAtRange;
 

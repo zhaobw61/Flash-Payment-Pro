@@ -20,6 +20,10 @@ export const merchantApi = {
     mode: string;
     name: string;
     network: string;
+    brandName?: string;
+    recipientAddress?: string;
+    supportEmail?: string;
+    supportTelegram?: string;
   }) {
     return requestClient.post('/projects', payload);
   },
@@ -76,6 +80,9 @@ export const merchantApi = {
   },
   getSystemTokens(params?: Record<string, any>) {
     return requestClient.get('/system/tokens', { params });
+  },
+  getSystemSupport() {
+    return requestClient.get('/system/support');
   },
   getWebhook(projectId: string) {
     return requestClient.get(`/projects/${projectId}/webhook`);

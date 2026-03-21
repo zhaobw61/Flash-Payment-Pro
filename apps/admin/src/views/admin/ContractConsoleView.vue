@@ -5,6 +5,8 @@ import { message } from 'ant-design-vue';
 import { adminApi } from '#/api';
 import { SHARED_PAYMENT_ABI } from '#/constants/sharedPaymentAbi';
 import FormActionModal from './components/FormActionModal.vue';
+import AddressToggleValue from './components/AddressToggleValue.vue';
+import CopyTextValue from './components/CopyTextValue.vue';
 import {
   ensureAddress,
   getSharedContract,
@@ -345,18 +347,21 @@ onMounted(async () => {
       <a-card :bordered="false" title="合约管理（仅 TronLink + 合约管理员）">
         <a-space wrap>
           <a-button :loading="loading.read" @click="refreshContractState">读取合约状态</a-button>
-          <a-tag color="blue">合约: {{ toDisplayAddress(tronWalletState.contractAddress) || '-' }}</a-tag>
+          <a-tag color="blue">
+            合约:
+            <AddressToggleValue :value="tronWalletState.contractAddress || ''" short />
+          </a-tag>
         </a-space>
 
         <a-descriptions bordered size="small" :column="2" style="margin-top: 16px">
-          <a-descriptions-item label="当前钱包">{{ toDisplayAddress(tronWalletState.walletAddress) || '-' }}</a-descriptions-item>
+          <a-descriptions-item label="当前钱包"><AddressToggleValue :value="tronWalletState.walletAddress || ''" /></a-descriptions-item>
           <a-descriptions-item label="合约 owner">
-            {{ toDisplayAddress(tronWalletState.ownerAddress) || '-' }}
+            <AddressToggleValue :value="tronWalletState.ownerAddress || ''" />
             <a-tag style="margin-left: 8px" :color="ownerTagColor">
               {{ tronWalletState.isOwner ? '当前钱包=owner' : '当前钱包不是owner' }}
             </a-tag>
           </a-descriptions-item>
-          <a-descriptions-item label="签名地址">{{ viewState.signerAddress || '-' }}</a-descriptions-item>
+          <a-descriptions-item label="签名地址"><AddressToggleValue :value="viewState.signerAddress || ''" /></a-descriptions-item>
           <a-descriptions-item label="暂停状态">
             <a-tag :color="viewState.paused ? 'red' : 'green'">{{ viewState.paused ? 'paused' : 'running' }}</a-tag>
           </a-descriptions-item>
@@ -385,7 +390,8 @@ onMounted(async () => {
         >
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'contractAddress'">
-              <span class="mono">{{ record.isNative ? '-' : record.contractAddress || '-' }}</span>
+              <AddressToggleValue v-if="!record.isNative" :value="record.contractAddress || ''" short />
+              <span v-else class="mono">-</span>
             </template>
             <template v-else-if="column.key === 'actions'">
               <a-button
@@ -457,11 +463,14 @@ onMounted(async () => {
           :scroll="{ x: 1200 }"
         >
           <template #bodyCell="{ column, record }">
+            <template v-if="column.key === 'withdrawalId'">
+              <CopyTextValue :value="record.withdrawalId || '-'" />
+            </template>
             <template v-if="column.key === 'toAddress'">
-              <span class="mono">{{ toDisplayAddress(record.toAddress) || '-' }}</span>
+              <AddressToggleValue :value="record.toAddress || ''" short />
             </template>
             <template v-else-if="column.key === 'txid'">
-              <span class="mono">{{ record.txid || '-' }}</span>
+              <CopyTextValue :value="record.txid || '-'" />
             </template>
           </template>
         </a-table>
@@ -480,7 +489,8 @@ onMounted(async () => {
           <a-select v-model:value="withdrawForm.tokenCode" :options="withdrawTokenOptions" placeholder="选择币种" />
         </a-form-item>
         <a-form-item label="代币地址">
-          <a-input :value="selectedWithdrawRow?.isNative ? '-' : toDisplayAddress(selectedWithdrawRow?.contractAddressRaw || '')" readonly />
+          <AddressToggleValue v-if="!selectedWithdrawRow?.isNative" :value="selectedWithdrawRow?.contractAddressRaw || ''" />
+          <a-input v-else value="-" readonly />
         </a-form-item>
         <a-form-item label="提现金额">
           <a-space style="width: 100%">

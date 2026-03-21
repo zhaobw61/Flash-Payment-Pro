@@ -3,6 +3,8 @@ import { message } from "ant-design-vue";
 import { computed, onMounted, reactive, ref } from "vue";
 import { merchantApi } from "#/api/core/merchant";
 import { fmtDate } from "#/utils/format";
+import AddressToggleValue from "#/views/merchant/components/AddressToggleValue.vue";
+import CopyTextValue from "#/views/merchant/components/CopyTextValue.vue";
 import JsonDetailModal from "#/views/merchant/components/JsonDetailModal.vue";
 import QueryTableSection from "#/views/merchant/components/QueryTableSection.vue";
 
@@ -23,6 +25,9 @@ const filter = reactive({
   projectId: "",
   status: "",
   txHash: "",
+  token: "",
+  payer: "",
+  merchantOrderNo: "",
   dateRange: [],
 });
 
@@ -51,6 +56,9 @@ async function loadPayments(params = {}) {
       projectId: filter.projectId || undefined,
       status: filter.status || undefined,
       txHash: filter.txHash || undefined,
+      token: filter.token || undefined,
+      payer: filter.payer || undefined,
+      merchantOrderNo: filter.merchantOrderNo || undefined,
       dateFrom: dateStr(dateFromRaw) || undefined,
       dateTo: dateStr(dateToRaw) || undefined,
       page: params.page ?? paymentPagination.current,
@@ -76,6 +84,9 @@ function resetFilters() {
   filter.projectId = "";
   filter.status = "";
   filter.txHash = "";
+  filter.token = "";
+  filter.payer = "";
+  filter.merchantOrderNo = "";
   filter.dateRange = [];
   loadPayments({ page: 1 });
 }
@@ -154,7 +165,9 @@ function formatTokenAmount(record, field) {
 const columns = [
   { title: "支付ID", dataIndex: "paymentId", key: "paymentId", width: 220 },
   { title: "订单ID", dataIndex: "orderId", key: "orderId", width: 220 },
+  { title: "商户订单号", dataIndex: "merchantOrderNo", key: "merchantOrderNo", width: 220 },
   { title: "项目ID", dataIndex: "projectId", key: "projectId", width: 180 },
+  { title: "付款地址", dataIndex: "payer", key: "payer", width: 220 },
   { title: "交易Hash", dataIndex: "txHash", key: "txHash", width: 320 },
   { title: "币种", dataIndex: "token", key: "token", width: 120 },
   { title: "金额", dataIndex: "amount", key: "amount", width: 160 },
@@ -209,6 +222,31 @@ onMounted(async () => {
               style="width: 280px"
             />
           </a-form-item>
+          <a-form-item label="商户订单号">
+            <a-input
+              v-model:value="filter.merchantOrderNo"
+              allow-clear
+              placeholder="按商户订单号筛选"
+              style="width: 220px"
+            />
+          </a-form-item>
+          <a-form-item label="付款地址">
+            <a-input
+              v-model:value="filter.payer"
+              allow-clear
+              placeholder="按付款地址筛选"
+              style="width: 240px"
+            />
+          </a-form-item>
+          <a-form-item label="币种">
+            <a-select
+              v-model:value="filter.token"
+              allow-clear
+              placeholder="币种"
+              style="width: 140px"
+              :options="tokenOptions.map((item) => ({ label: item.code, value: item.code }))"
+            />
+          </a-form-item>
           <a-form-item label="时间范围">
             <a-range-picker v-model:value="filter.dateRange" style="width: 280px" />
           </a-form-item>
@@ -223,13 +261,16 @@ onMounted(async () => {
           :data-source="payments"
           :loading="loading"
           row-key="paymentId"
-          :scroll="{ x: 1640 }"
+          :scroll="{ x: 2040 }"
           :pagination="paymentPagination"
           @change="handleTableChange"
         >
           <template #bodyCell="{ column, record }">
-            <template v-if="['paymentId', 'orderId', 'projectId', 'txHash'].includes(column.key)">
-              <span class="mono">{{ record[column.key] || "-" }}</span>
+            <template v-if="['paymentId', 'orderId', 'merchantOrderNo', 'projectId', 'txHash'].includes(column.key)">
+              <CopyTextValue :value="record[column.key] || '-'" :short="column.key !== 'merchantOrderNo'" />
+            </template>
+            <template v-else-if="column.key === 'payer'">
+              <AddressToggleValue :value="record.payer || ''" short />
             </template>
             <template v-else-if="column.key === 'token'">
               {{ inferToken(record).code }}

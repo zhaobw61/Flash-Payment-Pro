@@ -94,6 +94,15 @@ const routes: RouteRecordRaw[] = [
     },
   },
   {
+    name: 'AdminPlatformSupport',
+    path: '/admin/platform-support',
+    component: () => import('#/views/admin/PlatformSupportView.vue'),
+    meta: {
+      icon: 'mdi:lifebuoy',
+      title: '平台联系配置',
+    },
+  },
+  {
     name: 'AdminAuditLogs',
     path: '/admin/audit-logs',
     component: () => import('#/views/admin/AuditLogsView.vue'),

@@ -24,6 +24,10 @@ const projectSchema = new Schema(
     feeRate: { type: String },
     /** 品牌展示名称。 */
     brandName: { type: String },
+    /** 商户联系邮箱。 */
+    supportEmail: { type: String, default: "" },
+    /** 商户 Telegram 联系方式。 */
+    supportTelegram: { type: String, default: "" },
     /** 项目签名地址。 */
     signerAddress: { type: String, required: true },
     /** 项目收款地址。 */

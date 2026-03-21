@@ -3,6 +3,7 @@ import { message } from "ant-design-vue";
 import { computed, onMounted, reactive, ref } from "vue";
 import { merchantApi } from "#/api/core/merchant";
 import { fmtDate } from "#/utils/format";
+import CopyTextValue from "#/views/merchant/components/CopyTextValue.vue";
 import FormActionModal from "#/views/merchant/components/FormActionModal.vue";
 import JsonDetailModal from "#/views/merchant/components/JsonDetailModal.vue";
 import QueryTableSection from "#/views/merchant/components/QueryTableSection.vue";
@@ -255,7 +256,7 @@ onMounted(async () => {
         >
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'orderId' || column.key === 'projectId' || column.key === 'merchantOrderNo'">
-              <span class="mono">{{ record[column.key] }}</span>
+              <CopyTextValue :value="record[column.key]" :short="column.key !== 'merchantOrderNo'" />
             </template>
             <template v-else-if="column.key === 'status'">
               <a-tag :color="record.status === 'confirmed' ? 'green' : 'orange'">{{ record.status }}</a-tag>

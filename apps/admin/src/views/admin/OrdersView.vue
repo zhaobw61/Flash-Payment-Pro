@@ -3,6 +3,7 @@ import { onMounted, reactive, ref } from 'vue';
 import { adminApi } from '#/api';
 import QueryTableSection from './components/QueryTableSection.vue';
 import JsonDetailModal from './components/JsonDetailModal.vue';
+import CopyTextValue from './components/CopyTextValue.vue';
 
 const loading = ref(false);
 const items = ref<any[]>([]);
@@ -80,7 +81,13 @@ onMounted(fetchList);
           onChange: (page:number, pageSize:number) => { query.page = page; query.pageSize = pageSize; fetchList(); },
         }"
         :scroll="{ x: 1200 }"
-      />
+      >
+        <template #bodyCell="{ column, record }">
+          <template v-if="['orderId', 'merchantId', 'projectId', 'merchantOrderNo'].includes(String(column.dataIndex || ''))">
+            <CopyTextValue :value="record[column.dataIndex]" :short="String(column.dataIndex) !== 'merchantOrderNo'" />
+          </template>
+        </template>
+      </a-table>
     </QueryTableSection>
 
     <JsonDetailModal v-model:open="detailOpen" title="订单详情" :value="currentDetail" />

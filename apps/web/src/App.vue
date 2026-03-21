@@ -1,10 +1,18 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
-import { RouterLink, RouterView, useRoute } from "vue-router";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { RouterLink, RouterView, useRoute, useRouter } from "vue-router";
+import { useToast } from "./composables/toast";
+import { useWalletStore } from "./stores/wallet";
 import AppToast from "./components/AppToast.vue";
+import HomePage from "./views/HomePage.vue";
+import SupportFloatWidget from "./components/SupportFloatWidget.vue";
 
 const route = useRoute();
+const router = useRouter();
+const walletStore = useWalletStore();
+const toast = useToast();
 const hasScrolled = ref(false);
+const mobileMenuOpen = ref(false);
 const isBuyerPage = computed(() => {
   const path = String(route.path || "");
   return path.startsWith("/pay") || path.startsWith("/fixed-pay/");
@@ -29,14 +37,46 @@ function onWindowScroll() {
   hasScrolled.value = window.scrollY > 8;
 }
 
+function toggleMobileMenu() {
+  mobileMenuOpen.value = !mobileMenuOpen.value;
+}
+
+async function handleWalletAction() {
+  if (walletStore.connected) {
+    await router.push("/payment-history");
+    return;
+  }
+  try {
+    await walletStore.connectWallet();
+    toast.success("钱包已连接");
+  } catch (error) {
+    toast.error(error?.message || "连接钱包失败");
+  }
+}
+
+const walletButtonLabel = computed(() => {
+  if (walletStore.connected) return walletStore.shortAddress || "支付历史";
+  return "连接钱包";
+});
+
 onMounted(() => {
+  walletStore.hydrate();
+  walletStore.startAutoSync();
   onWindowScroll();
   window.addEventListener("scroll", onWindowScroll, { passive: true });
 });
 
 onBeforeUnmount(() => {
+  walletStore.stopAutoSync();
   window.removeEventListener("scroll", onWindowScroll);
 });
+
+watch(
+  () => route.fullPath,
+  () => {
+    mobileMenuOpen.value = false;
+  },
+);
 </script>
 
 <template>
@@ -50,7 +90,7 @@ onBeforeUnmount(() => {
             <em>PRO</em>
           </RouterLink>
 
-          <nav class="app-nav app-nav-pro">
+          <nav class="app-nav app-nav-pro app-nav-desktop">
             <RouterLink
               v-for="item in navLinks"
               :key="item.label"
@@ -75,24 +115,102 @@ onBeforeUnmount(() => {
             </details>
           </nav>
 
-          <div class="app-header-right">
+          <div class="app-header-right app-header-right-desktop">
             <span class="lang-pill">🌐 中文</span>
-            <button type="button" class="network-pill">
-              <span class="network-dot">⛔</span>
-              <span>TestNile</span>
-              <span class="caret">▾</span>
+            <details class="chain-menu">
+              <summary class="network-pill">
+                <span class="network-dot">⛓</span>
+                <span>{{ walletStore.currentChainLabel }}</span>
+                <span class="caret">▾</span>
+              </summary>
+              <div class="dev-menu-panel chain-menu-panel">
+                <button
+                  v-for="item in walletStore.chains"
+                  :key="item.key"
+                  type="button"
+                  class="dev-menu-item chain-menu-item"
+                  :class="walletStore.selectedChainKey === item.key ? 'is-active' : ''"
+                  @click="walletStore.setSelectedChain(item.key)"
+                >
+                  {{ item.label }}
+                </button>
+              </div>
+            </details>
+            <RouterLink class="control-pill" to="/payment-history">支付历史</RouterLink>
+            <button type="button" class="wallet-pill-big" @click="handleWalletAction">
+              {{ walletButtonLabel }}
             </button>
-            <RouterLink class="control-pill" to="/docs-center#quickstart">控制台</RouterLink>
-            <span class="wallet-pill-big">TKdQiH...eWdj</span>
+          </div>
+
+          <button
+            type="button"
+            class="mobile-menu-trigger"
+            :class="mobileMenuOpen ? 'is-open' : ''"
+            @click="toggleMobileMenu"
+          >
+            <span />
+            <span />
+            <span />
+          </button>
+        </div>
+
+        <div v-if="mobileMenuOpen" class="mobile-nav-panel">
+          <nav class="mobile-nav-list">
+            <RouterLink
+              v-for="item in navLinks"
+              :key="`mobile-${item.label}`"
+              class="mobile-nav-link"
+              :to="item.to"
+            >
+              {{ item.label }}
+            </RouterLink>
+            <RouterLink
+              v-for="item in developerMenu"
+              :key="`mobile-doc-${item.label}`"
+              class="mobile-nav-link mobile-nav-link-soft"
+              :to="item.to"
+            >
+              {{ item.label }}
+            </RouterLink>
+          </nav>
+
+          <div class="mobile-nav-actions">
+            <span class="lang-pill">🌐 中文</span>
+            <details class="chain-menu">
+              <summary class="network-pill">
+                <span class="network-dot">⛓</span>
+                <span>{{ walletStore.currentChainLabel }}</span>
+                <span class="caret">▾</span>
+              </summary>
+              <div class="dev-menu-panel chain-menu-panel">
+                <button
+                  v-for="item in walletStore.chains"
+                  :key="`mobile-chain-${item.key}`"
+                  type="button"
+                  class="dev-menu-item chain-menu-item"
+                  :class="walletStore.selectedChainKey === item.key ? 'is-active' : ''"
+                  @click="walletStore.setSelectedChain(item.key)"
+                >
+                  {{ item.label }}
+                </button>
+              </div>
+            </details>
+            <RouterLink class="control-pill" to="/payment-history">支付历史</RouterLink>
+            <button type="button" class="wallet-pill-big" @click="handleWalletAction">
+              {{ walletButtonLabel }}
+            </button>
           </div>
         </div>
       </div>
     </header>
 
     <main :class="isBuyerPage ? 'mx-auto max-w-3xl px-4 py-8 sm:px-6' : 'mx-auto max-w-6xl px-4 pb-8 pt-28 sm:px-6 sm:pt-32'">
-      <RouterView />
+      <RouterView v-slot="{ Component }">
+        <component :is="Component || HomePage" />
+      </RouterView>
     </main>
 
     <AppToast />
+    <SupportFloatWidget />
   </div>
 </template>

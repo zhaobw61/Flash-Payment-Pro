@@ -1,6 +1,66 @@
 import { PaymentModel } from "../models/index.js";
 import { newId } from "../utils/id.js";
 import { normalizeDateRange, packPage, parsePagination } from "../utils/pagination.js";
+import { getTronWeb } from "../integrations/tron/tronClient.js";
+
+function normalizeAddress(value) {
+  const input = String(value || "").trim();
+  if (!input) return "";
+  try {
+    const tronWeb = getTronWeb();
+    if (input.startsWith("41")) {
+      return String(tronWeb.address.fromHex(input));
+    }
+    if (input.startsWith("0x")) {
+      return String(tronWeb.address.fromHex(`41${input.slice(2)}`));
+    }
+  } catch {
+    // ignore
+  }
+  return input;
+}
+
+function buildAddressCandidates(value) {
+  const input = String(value || "").trim();
+  if (!input) return [];
+  const candidates = new Set([input, input.toLowerCase()]);
+  try {
+    const tronWeb = getTronWeb();
+    if (input.startsWith("T")) {
+      const hex = String(tronWeb.address.toHex(input) || "").trim();
+      if (hex) {
+        candidates.add(hex);
+        candidates.add(hex.toLowerCase());
+        if (hex.startsWith("41")) {
+          const evmHex = `0x${hex.slice(2)}`;
+          candidates.add(evmHex);
+          candidates.add(evmHex.toLowerCase());
+        }
+      }
+    } else if (input.startsWith("41")) {
+      const base58 = String(tronWeb.address.fromHex(input) || "").trim();
+      if (base58) {
+        candidates.add(base58);
+        candidates.add(base58.toLowerCase());
+      }
+      const evmHex = `0x${input.slice(2)}`;
+      candidates.add(evmHex);
+      candidates.add(evmHex.toLowerCase());
+    } else if (input.startsWith("0x")) {
+      const tronHex = `41${input.slice(2)}`;
+      candidates.add(tronHex);
+      candidates.add(tronHex.toLowerCase());
+      const base58 = String(tronWeb.address.fromHex(tronHex) || "").trim();
+      if (base58) {
+        candidates.add(base58);
+        candidates.add(base58.toLowerCase());
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return [...candidates].filter(Boolean);
+}
 
 /**
  * 查询支付记录列表。
@@ -13,6 +73,11 @@ export async function listPayments(filters = {}, merchantId) {
   if (filters.projectId) query.projectId = filters.projectId;
   if (filters.txHash) query.txHash = filters.txHash;
   if (filters.status) query.status = filters.status;
+  if (filters.token) query.token = String(filters.token).trim().toUpperCase();
+  if (filters.orderId) query.orderId = String(filters.orderId).trim();
+  if (filters.merchantOrderNo) query.merchantOrderNo = String(filters.merchantOrderNo).trim();
+  if (filters.payer) query.payerKey = String(filters.payer).trim().toLowerCase();
+  if (filters.recipient) query.recipient = String(filters.recipient).trim();
   const createdAtRange = normalizeDateRange(filters);
   if (createdAtRange) query.createdAt = createdAtRange;
 
@@ -56,11 +121,14 @@ export async function upsertPaymentFromTronEvent(payload) {
 
   if (!txHash) return null;
 
+  const normalizedPayer = normalizeAddress(payload.payer);
+  const normalizedRecipient = normalizeAddress(payload.recipient);
   const payment = {
     paymentId: newId("pay"),
     eventKey,
     merchantId: payload.merchantId,
     orderId: payload.orderId,
+    merchantOrderNo: String(payload.merchantOrderNo || ""),
     projectId: payload.projectId,
     txHash,
     blockNumber: payload.blockNumber ?? 0,
@@ -68,6 +136,9 @@ export async function upsertPaymentFromTronEvent(payload) {
     fee: payload.fee ?? "0",
     amount: payload.amount ?? "0",
     token: payload.token ?? "",
+    payer: normalizedPayer,
+    payerKey: normalizedPayer.toLowerCase(),
+    recipient: normalizedRecipient,
     status: payload.status || "confirmed",
     createdAt: new Date().toISOString(),
     confirmedAt: new Date().toISOString(),
@@ -83,4 +154,69 @@ export async function upsertPaymentFromTronEvent(payload) {
     }
     throw error;
   }
+}
+
+export async function listPublicPaymentsByPayer(filters = {}) {
+  const payer = String(filters.payer || "").trim();
+  if (!payer) return packPage([], 0, 1, 20);
+
+  const payerCandidates = buildAddressCandidates(payer);
+  const query = {
+    $or: [
+      { payerKey: { $in: payerCandidates.map((item) => item.toLowerCase()) } },
+      { payer: { $in: payerCandidates } },
+      { "rawEvent.result.result.payer": { $in: payerCandidates } },
+      { "rawEvent.result.payer": { $in: payerCandidates } },
+    ],
+  };
+
+  if (filters.projectId) query.projectId = String(filters.projectId).trim();
+  if (filters.status) query.status = String(filters.status).trim();
+  if (filters.token) query.token = String(filters.token).trim().toUpperCase();
+  if (filters.txHash) query.txHash = String(filters.txHash).trim();
+
+  const createdAtRange = normalizeDateRange(filters);
+  if (createdAtRange) query.createdAt = createdAtRange;
+
+  const { page, pageSize, skip } = parsePagination(filters, { page: 1, pageSize: 20, maxPageSize: 50 });
+  const [items, total] = await Promise.all([
+    PaymentModel.find(query)
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(pageSize)
+      .select({
+        paymentId: 1,
+        orderId: 1,
+        merchantOrderNo: 1,
+        projectId: 1,
+        txHash: 1,
+        amount: 1,
+        fee: 1,
+        token: 1,
+        payer: 1,
+        recipient: 1,
+        status: 1,
+        createdAt: 1,
+        confirmedAt: 1,
+        rawEvent: 1,
+      })
+      .lean()
+      .exec(),
+    PaymentModel.countDocuments(query).exec(),
+  ]);
+
+  const normalizedItems = (items || []).map((item) => {
+    const rawResult = item?.rawEvent?.result || {};
+    const fallbackPayer = normalizeAddress(rawResult?.result?.payer || rawResult?.payer || "");
+    const fallbackRecipient = normalizeAddress(rawResult?.result?.recipient || rawResult?.recipient || "");
+    const fallbackToken = String(rawResult?.result?.token || rawResult?.token || "").trim();
+    return {
+      ...item,
+      payer: normalizeAddress(item?.payer || fallbackPayer || ""),
+      recipient: normalizeAddress(item?.recipient || fallbackRecipient || ""),
+      token: String(item?.token || fallbackToken || "").trim(),
+    };
+  });
+
+  return packPage(normalizedItems, total, page, pageSize);
 }

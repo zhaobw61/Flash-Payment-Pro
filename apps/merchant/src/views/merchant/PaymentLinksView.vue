@@ -3,6 +3,7 @@ import { message, Modal } from "ant-design-vue";
 import { computed, onMounted, reactive, ref } from "vue";
 import { merchantApi } from "#/api/core/merchant";
 import { fmtDate } from "#/utils/format";
+import CopyTextValue from "#/views/merchant/components/CopyTextValue.vue";
 import FormActionModal from "#/views/merchant/components/FormActionModal.vue";
 import JsonDetailModal from "#/views/merchant/components/JsonDetailModal.vue";
 import QueryTableSection from "#/views/merchant/components/QueryTableSection.vue";
@@ -319,13 +320,13 @@ onMounted(async () => {
         >
           <template #bodyCell="{ column, record }">
             <template v-if="['paymentLinkId', 'projectId'].includes(column.key)">
-              <span class="mono">{{ record[column.key] }}</span>
+              <CopyTextValue :value="record[column.key]" />
             </template>
             <template v-else-if="column.key === 'status'">
               <a-tag :color="record.status === 'active' ? 'green' : 'default'">{{ record.status }}</a-tag>
             </template>
             <template v-else-if="column.key === 'checkoutUrl'">
-              <a-button type="link" @click="copyText(record.checkoutUrl)">{{ record.checkoutUrl }}</a-button>
+              <CopyTextValue :value="record.checkoutUrl" />
             </template>
             <template v-else-if="column.key === 'createdAt'">
               {{ fmtDate(record.createdAt) }}

@@ -3,6 +3,8 @@ import { message, Modal } from "ant-design-vue";
 import { computed, onMounted, reactive, ref } from "vue";
 import { merchantApi } from "#/api/core/merchant";
 import { fmtDate } from "#/utils/format";
+import AddressToggleValue from "#/views/merchant/components/AddressToggleValue.vue";
+import CopyTextValue from "#/views/merchant/components/CopyTextValue.vue";
 import QueryTableSection from "#/views/merchant/components/QueryTableSection.vue";
 import FormActionModal from "#/views/merchant/components/FormActionModal.vue";
 import { SHARED_PAYMENT_ABI } from "#/constants/sharedPaymentAbi";
@@ -23,6 +25,9 @@ const filter = reactive({
   projectId: "",
   status: "",
   token: "",
+  source: "",
+  txid: "",
+  toAddress: "",
   dateRange: [],
 });
 
@@ -78,24 +83,6 @@ function toUnits(value, decimals) {
   return units || "0";
 }
 
-function toDisplayAddress(value) {
-  const raw = String(value || "").trim();
-  if (!raw) return "";
-  const hex = /^41[0-9a-fA-F]{40}$/.test(raw)
-    ? raw
-    : /^0x[0-9a-fA-F]{40}$/.test(raw)
-      ? `41${raw.slice(2)}`
-      : "";
-  if (!hex) return raw;
-  try {
-    const tronWeb = window?.tronWeb || window?.tronLink?.tronWeb;
-    const base58 = String(tronWeb?.address?.fromHex?.(hex) || "").trim();
-    return base58 || raw;
-  } catch {
-    return raw;
-  }
-}
-
 async function getInjectedTronWeb() {
   if (window?.tronLink && !window.tronLink.ready && typeof window.tronLink.request === "function") {
     await window.tronLink.request({ method: "tron_requestAccounts" });
@@ -147,6 +134,9 @@ async function loadWithdrawals(params = {}) {
       projectId: filter.projectId || undefined,
       status: filter.status || undefined,
       token: filter.token || undefined,
+      source: filter.source || undefined,
+      txid: filter.txid || undefined,
+      toAddress: filter.toAddress || undefined,
       dateFrom: dateStr(dateFromRaw) || undefined,
       dateTo: dateStr(dateToRaw) || undefined,
       page: params.page ?? withdrawalPagination.current,
@@ -264,6 +254,9 @@ async function submitWithdraw() {
 function resetFilters() {
   filter.status = "";
   filter.token = "";
+  filter.source = "";
+  filter.txid = "";
+  filter.toAddress = "";
   filter.dateRange = [];
   loadWithdrawals({ page: 1 });
 }
@@ -332,7 +325,8 @@ onMounted(async () => {
               <a-tag :color="record.isNative ? 'blue' : 'green'">{{ record.code }}</a-tag>
             </template>
             <template v-else-if="column.key === 'contractAddress'">
-              <span class="mono">{{ toDisplayAddress(record.contractAddress) }}</span>
+              <AddressToggleValue v-if="!record.isNative" :value="record.contractAddress || ''" short />
+              <span v-else class="mono">-</span>
             </template>
             <template v-else-if="column.key === 'actions'">
               <a-button
@@ -370,6 +364,25 @@ onMounted(async () => {
           <a-form-item label="时间范围">
             <a-range-picker v-model:value="filter.dateRange" style="width: 280px" />
           </a-form-item>
+          <a-form-item label="来源">
+            <a-select
+              v-model:value="filter.source"
+              allow-clear
+              placeholder="来源"
+              style="width: 150px"
+              :options="[
+                { label: 'api', value: 'api' },
+                { label: 'scanner', value: 'scanner' },
+                { label: 'admin_console', value: 'admin_console' },
+              ]"
+            />
+          </a-form-item>
+          <a-form-item label="交易哈希">
+            <a-input v-model:value="filter.txid" allow-clear placeholder="按 txid 筛选" style="width: 240px" />
+          </a-form-item>
+          <a-form-item label="到账地址">
+            <a-input v-model:value="filter.toAddress" allow-clear placeholder="按到账地址筛选" style="width: 240px" />
+          </a-form-item>
         </template>
         <template #queryActions>
           <a-button type="primary" @click="loadWithdrawals({ page: 1 })">查询</a-button>
@@ -387,7 +400,10 @@ onMounted(async () => {
         >
           <template #bodyCell="{ column, record }">
             <template v-if="['withdrawalId', 'projectId', 'txid'].includes(column.key)">
-              <span class="mono">{{ record[column.key] || "-" }}</span>
+              <CopyTextValue :value="record[column.key] || '-'" />
+            </template>
+            <template v-else-if="column.key === 'toAddress'">
+              <AddressToggleValue :value="record.toAddress || ''" short />
             </template>
             <template v-else-if="column.key === 'status'">
               <a-tag :color="record.status === 'submitted' ? 'green' : record.status === 'failed' ? 'red' : 'orange'">

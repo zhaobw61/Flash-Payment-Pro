@@ -58,6 +58,15 @@ export const adminApi = {
   listPayments(params?: Record<string, any>) {
     return requestClient.get('/admin/payments', { params });
   },
+  getPlatformSupport() {
+    return requestClient.get('/admin/system/support');
+  },
+  updatePlatformSupport(data: Record<string, any>) {
+    return requestClient.request('/admin/system/support', {
+      method: 'PATCH',
+      data,
+    });
+  },
   listWithdrawals(params?: Record<string, any>) {
     return requestClient.get('/admin/settlements/withdrawals', { params });
   },

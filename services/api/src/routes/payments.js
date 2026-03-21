@@ -1,9 +1,22 @@
 import { Router } from "express";
-import { getOrderStatus, getPaymentDetail, getPaymentList } from "../controllers/paymentController.js";
+import {
+  getOrderStatus,
+  getPaymentDetail,
+  getPaymentList,
+  getPublicPaymentHistory,
+  postPublicPaymentHistoryChallenge,
+  postSignedPaymentHistory,
+} from "../controllers/paymentController.js";
 import { attachMerchant } from "../middlewares/merchantAuth.js";
 import { asyncHandler } from "../middlewares/asyncHandler.js";
+import { createPublicRateLimit } from "../middlewares/publicRateLimit.js";
 
 const router = Router();
+const publicPaymentHistoryRateLimit = createPublicRateLimit({ windowMs: 60_000, max: 30 });
+
+router.get("/api/public/payments/history", publicPaymentHistoryRateLimit, asyncHandler(getPublicPaymentHistory));
+router.post("/api/public/payments/history/challenge", publicPaymentHistoryRateLimit, asyncHandler(postPublicPaymentHistoryChallenge));
+router.post("/api/public/payments/history/query", publicPaymentHistoryRateLimit, asyncHandler(postSignedPaymentHistory));
 
 router.use("/api/payments", asyncHandler(attachMerchant));
 router.use("/api/orders", asyncHandler(attachMerchant));

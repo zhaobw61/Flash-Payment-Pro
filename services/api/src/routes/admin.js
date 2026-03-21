@@ -7,6 +7,7 @@ import {
   getAdminOrders,
   getAdminPaymentLinks,
   getAdminPayments,
+  getAdminPlatformSupport,
   getAdminProjects,
   getAdminScannerBatches,
   getAdminTokenOptions,
@@ -18,6 +19,7 @@ import {
   postAdminWebhookDeliveryRetry,
   patchAdminMerchantProjectLimit,
   patchAdminMerchantTier,
+  patchAdminPlatformSupport,
   patchAdminTokenOption,
   postAdminMerchantResetCreateRate,
   postAdminProjectDisable,
@@ -48,6 +50,8 @@ router.post("/api/admin/payment-links/:paymentLinkId/enable", asyncHandler(postA
 router.post("/api/admin/payment-links/:paymentLinkId/disable", asyncHandler(postAdminPaymentLinkDisable));
 router.get("/api/admin/orders", asyncHandler(getAdminOrders));
 router.get("/api/admin/payments", asyncHandler(getAdminPayments));
+router.get("/api/admin/system/support", asyncHandler(getAdminPlatformSupport));
+router.patch("/api/admin/system/support", asyncHandler(patchAdminPlatformSupport));
 router.get("/api/admin/settlements/withdrawals", asyncHandler(getAdminWithdrawals));
 router.post("/api/admin/settlements/withdrawals", asyncHandler(postAdminWithdrawalRecord));
 router.get("/api/admin/webhook-deliveries", asyncHandler(getAdminWebhookDeliveries));

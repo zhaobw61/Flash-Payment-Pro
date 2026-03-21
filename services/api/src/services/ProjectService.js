@@ -9,6 +9,8 @@ const PROJECT_UPDATE_FIELDS = [
   "webhookUrl",
   "feeRate",
   "brandName",
+  "supportEmail",
+  "supportTelegram",
   "signerAddress",
   "recipientAddress",
   "contractAddress",
@@ -135,6 +137,8 @@ export async function createProject(payload, merchant) {
     webhookUrl: payload.webhookUrl || "",
     feeRate: payload.feeRate ?? "0.01",
     brandName: payload.brandName || "",
+    supportEmail: payload.supportEmail || "",
+    supportTelegram: payload.supportTelegram || "",
     signerAddress: payload.signerAddress || merchant.walletAddress,
     recipientAddress: payload.recipientAddress || merchant.walletAddress,
     contractAddress: payload.contractAddress || env.tronSharedContractAddress,
@@ -160,8 +164,13 @@ export async function listProjects(merchantId, filters = {}) {
       { projectId: { $regex: keyword, $options: "i" } },
       { name: { $regex: keyword, $options: "i" } },
       { contractAddress: { $regex: keyword, $options: "i" } },
+      { recipientAddress: { $regex: keyword, $options: "i" } },
+      { supportEmail: { $regex: keyword, $options: "i" } },
+      { supportTelegram: { $regex: keyword, $options: "i" } },
     ];
   }
+  if (filters.chain) query.chain = String(filters.chain).trim();
+  if (filters.network) query.network = String(filters.network).trim();
 
   const { page, pageSize, skip } = parsePagination(filters, { page: 1, pageSize: 20, maxPageSize: 200 });
   const [items, total] = await Promise.all([

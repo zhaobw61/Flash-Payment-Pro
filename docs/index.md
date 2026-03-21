@@ -57,3 +57,10 @@ Step 4（Webhook）：
 2. 当前仅做：`Tron Nile + shared + 托管收款 + TRX/TRC20 + 商户钱包链上提现`。
 3. 工厂合约、代理合约、独立部署路线均不在当前执行范围。
 4. 归档文档只能用于历史追溯，不能作为“现在该怎么做”的依据。
+
+## 4. 2026-03-21 当日更新索引
+
+1. 买家支付历史查询：见 `docs/step2-3/api-spec.md` 第 9 章新增公开历史查询接口。
+2. 商户/平台联系方式：见 `docs/common/product-overview.md` 与 `docs/step2-3/api-spec.md`。
+3. 管理端与商户端查询条件扩展、地址展示规则：见 `docs/common/admin-console.md`。
+4. 三端地址组件与长文本复制组件显示口径：见 `docs/common/product-overview.md`。

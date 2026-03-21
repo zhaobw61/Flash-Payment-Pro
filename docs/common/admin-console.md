@@ -90,14 +90,15 @@
 3. 项目管理：全量项目查询、启用/禁用，支持按 `merchantId` 过滤。
 4. 收款码管理：全量固定收款码查询、启用/禁用，支持按 `merchantId / projectId / status / keyword` 过滤。
 5. 订单管理：全量订单检索，支持按 `merchantId / merchantOrderNo / status` 过滤。
-6. 支付记录：全量支付事件检索，支持按 `merchantId / txHash / status` 过滤。
-7. 提现记录：查看商户提现记录（含接口记录与扫块补偿结果），支持按 `merchantId / token / status` 过滤。
+6. 支付记录：全量支付事件检索，支持按 `merchantId / projectId / txHash / token / payer / merchantOrderNo / status / dateRange` 过滤。
+7. 提现记录：查看商户提现记录（含接口记录与扫块补偿结果），支持按 `merchantId / projectId / token / source / txid / toAddress / status / dateRange` 过滤。
 8. 回调投递：查看 Webhook 投递历史，支持按 `projectId / eventType / status` 过滤，失败记录可重试。
 9. 扫块审计：查看 `scanner_batches` 的生命周期与批次记录，支持按 `contractAddress / recordType / status` 过滤。
 10. 代币管理：维护可用代币配置（启用/停用、排序、图标、精度、地址等）。
 11. 操作审计：查看管理员关键操作日志（谁在什么时候做了什么）。
 12. 合约管理（TronLink）：owner 才可执行暂停/恢复、设置全局费率、owner 手续费提现。
 13. 管理员提现记录：记录并展示 owner 在管理端发起的 TRX/TRC20 手续费提现历史（状态、金额、币种、交易哈希、时间）。
+14. 平台联系方式配置：维护平台邮箱与 Telegram，用于 Web/商户端右下角浮动支持入口展示。
 
 ## 3.1 合约管理页面使用前提
 
@@ -119,6 +120,14 @@
 2. 支持 `MAX` 一键填充提现数量，并按代币精度展示人类可读数量（不是最小单位原始值）。
 3. 到账地址默认使用当前连接钱包地址，可手动覆盖。
 4. 提现提交后写入管理员提现记录，用于后续稽核与失败排查。
+5. 原生币 `TRX` 不展示代币地址；仅 TRC20 行展示代币合约地址。
+6. 地址默认显示 `Base58`，支持复制与 `Base58 / Hex` 翻转查看。
+
+## 3.4 展示口径（2026-03-21 更新）
+
+1. 地址类字段默认显示 `Base58`，旁边提供复制按钮和翻转按钮。
+2. `txHash / paymentId / orderId / projectId / deliveryId / withdrawalId` 等长文本统一支持缩略显示与复制。
+3. 管理端详情弹窗默认展示结构化字段；原始 JSON 仅作为辅助展开项，不作为默认阅读视图。
 
 ## 4. 运行方式
 
