@@ -1,7 +1,5 @@
 import { reactive } from 'vue';
 
-import { adminApi } from '#/api';
-
 const STORAGE_KEY = 'flash_admin_tron_wallet';
 
 type TronWalletState = {
@@ -128,12 +126,6 @@ export async function loadSharedContractAddress(force = false) {
   if (!force && tronWalletState.contractAddress) {
     return tronWalletState.contractAddress;
   }
-  const config = await adminApi.getTronConfig();
-  const source = (config as any)?.data ? (config as any).data : config;
-  const address = String(source?.sharedContractAddress || source?.contracts?.shared || '').trim();
-  if (address) {
-    tronWalletState.contractAddress = address;
-  }
   return tronWalletState.contractAddress;
 }
 
@@ -183,11 +175,6 @@ export async function hydrateTronWalletState() {
     tronWalletState.walletAddress = savedWallet;
     tronWalletState.connected = true;
   }
-  try {
-    await loadSharedContractAddress(false);
-  } catch {
-    // ignore config request errors in hydrate
-  }
   bindWalletListeners();
 }
 
@@ -195,11 +182,8 @@ export async function getSharedContract(abi: any, contractAddress?: string) {
   const tronWeb = getTronWeb();
   if (!tronWeb) throw new Error('TronLink 未注入，请在 TronLink 环境中使用');
   const address = String(contractAddress || tronWalletState.contractAddress || '').trim();
-  const target = address || (await loadSharedContractAddress(false));
-  if (!target) {
-    throw new Error('未获取到共享合约地址，请检查 /api/tron/config 返回值');
-  }
-  return tronWeb.contract(abi, target);
+  if (!address) throw new Error('未获取到共享合约地址，请先在当前链路加载 shared_payment 合约配置');
+  return tronWeb.contract(abi, address);
 }
 
 export async function refreshOwnerStatus(abi: any, contractAddress?: string) {

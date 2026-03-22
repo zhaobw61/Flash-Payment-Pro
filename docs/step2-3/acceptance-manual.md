@@ -36,12 +36,14 @@ node contracts/tron/scripts/verifyDeploymentConfig.js
 - `Deployment config is valid.`
 
 确认 `services/api/.env` 至少有这些值：
-- `TRON_PRIVATE_KEY`
-- `TRON_SIGNER_PRIVATE_KEY`
-- `TRON_SHARED_CONTRACT_ADDRESS=<你的共享合约地址>`
-- `TRON_LISTENER_ENABLED=true`
-- `TRON_SHARED_PAY_FEE_RATE_BPS=15`
-- `TRON_SHARED_WITHDRAW_FEE_RATE_BPS=15`
+- `MONGODB_URI`
+- `ADMIN_JWT_SECRET`
+- `ADMIN_REGISTER_KEY`
+
+并确认配置中心（Mongo）已有：
+- `chain_networks` 中目标网络的 `rpcUrl/writePrivateKey/signerPrivateKey`
+- `chain_contracts` 中目标网络的 `shared_payment` 合约地址
+- `scanner_tasks` 中对应扫块任务（若需要自动确认）
 
 ## 3. 开始验收（逐条复制）
 
@@ -165,11 +167,11 @@ node --input-type=module
 ## 5. 常见问题
 
 `Invalid contract address provided`：
-- `services/api/.env` 中 `TRON_SHARED_CONTRACT_ADDRESS` 为空或格式不对。
+- 配置中心 `chain_contracts` 中 `shared_payment` 地址为空或格式不对。
 
 有 `txid` 但订单不变 `confirmed`：
 - 等待一个监听周期再查；
-- 确认 `TRON_LISTENER_ENABLED=true`；
+- 确认配置中心中 `scanner_tasks` 对应任务已启用；
 - 确认订单 `projectId + merchantOrderNo` 与链上 `projectId + serialNo` 对应。
 
 webhook 没记录：

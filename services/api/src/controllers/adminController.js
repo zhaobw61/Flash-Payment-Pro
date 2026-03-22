@@ -13,8 +13,9 @@ import {
 import { parsePagination, packPage } from "../utils/pagination.js";
 import { fail, ok } from "../utils/response.js";
 import { deliverEvent, getDeliveryById, retryDelivery } from "../services/WebhookService.js";
-import { tronConfig } from "../config/tron.js";
 import { newId } from "../utils/id.js";
+import { getChainNetworkConfig, getDefaultChainNetwork } from "../services/ChainConfigService.js";
+import { buildAddressCandidates, buildTokenCandidates } from "../services/PaymentRecordService.js";
 import { getPlatformSupportSettings, updatePlatformSupportSettings } from "../services/SystemSettingService.js";
 
 const ADMIN_STATS_CACHE_TTL_MS = 10_000;
@@ -48,6 +49,17 @@ function pickAuditPayload(body = {}, keys = []) {
     if (body[key] !== undefined) acc[key] = body[key];
     return acc;
   }, {});
+}
+
+async function resolveScopeFromQuery(query = {}) {
+  const chain = String(query.chain || "").trim();
+  const network = String(query.network || "").trim();
+  if (chain && network) return { chain, network };
+  const fallback = await getDefaultChainNetwork();
+  return {
+    chain: chain || fallback.chain || "",
+    network: network || fallback.network || "",
+  };
 }
 
 async function getCachedAdminStats(cacheKey, loader, ttlMs = ADMIN_STATS_CACHE_TTL_MS) {
@@ -429,6 +441,7 @@ export async function getAdminOrders(req, res) {
 export async function getAdminPayments(req, res) {
   const { page, pageSize, skip } = parsePagination(req.query || {}, { page: 1, pageSize: 20, maxPageSize: 200 });
   const query = {};
+  const scope = await resolveScopeFromQuery(req.query || {});
   const status = String(req.query?.status || "").trim();
   const projectId = String(req.query?.projectId || "").trim();
   const merchantId = String(req.query?.merchantId || "").trim();
@@ -438,12 +451,14 @@ export async function getAdminPayments(req, res) {
   const merchantOrderNo = String(req.query?.merchantOrderNo || "").trim();
   const dateRange = buildDateQuery(req.query || {});
 
+  if (scope.chain) query.chain = scope.chain;
+  if (scope.network) query.network = scope.network;
   if (status) query.status = status;
   if (projectId) query.projectId = projectId;
   if (merchantId) query.merchantId = merchantId;
   if (txHash) query.txHash = new RegExp(txHash.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
-  if (token) query.token = token.toUpperCase();
-  if (payer) query.payerKey = payer.toLowerCase();
+  if (token) query.token = { $in: await buildTokenCandidates(token, scope) };
+  if (payer) query.payerKey = { $in: buildAddressCandidates(payer).map((item) => item.toLowerCase()) };
   if (merchantOrderNo) query.merchantOrderNo = new RegExp(merchantOrderNo.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
   if (dateRange) query.createdAt = dateRange;
 
@@ -457,6 +472,7 @@ export async function getAdminPayments(req, res) {
 export async function getAdminWithdrawals(req, res) {
   const { page, pageSize, skip } = parsePagination(req.query || {}, { page: 1, pageSize: 20, maxPageSize: 200 });
   const query = {};
+  const scope = await resolveScopeFromQuery(req.query || {});
   const status = String(req.query?.status || "").trim();
   const projectId = String(req.query?.projectId || "").trim();
   const merchantId = String(req.query?.merchantId || "").trim();
@@ -465,6 +481,8 @@ export async function getAdminWithdrawals(req, res) {
   const txid = String(req.query?.txid || "").trim();
   const toAddress = String(req.query?.toAddress || "").trim();
   const dateRange = buildDateQuery(req.query || {});
+  if (scope.chain) query.chain = scope.chain;
+  if (scope.network) query.network = scope.network;
   if (status) query.status = status;
   if (projectId) query.projectId = projectId;
   if (merchantId) query.merchantId = merchantId;
@@ -497,8 +515,11 @@ export async function patchAdminPlatformSupport(req, res) {
 
 export async function postAdminWithdrawalRecord(req, res) {
   const txid = String(req.body?.txid || "").trim();
-  const token = String(req.body?.token || "TRX").trim().toUpperCase();
+  const token = String(req.body?.token || "").trim().toUpperCase();
   const tokenAddress = String(req.body?.tokenAddress || "").trim();
+  const tokenDecimals = Number(req.body?.tokenDecimals ?? NaN);
+  const chain = String(req.body?.chain || "").trim();
+  const network = String(req.body?.network || "").trim();
   const amount = String(req.body?.amount || "").trim();
   const amountSun = String(req.body?.amountSun || "").trim();
   const toAddress = String(req.body?.toAddress || "").trim();
@@ -507,7 +528,11 @@ export async function postAdminWithdrawalRecord(req, res) {
   const status = String(req.body?.status || "submitted").trim();
 
   if (!txid) return fail(res, 1102, "txid is required");
+  if (!chain) return fail(res, 1102, "chain is required");
+  if (!network) return fail(res, 1102, "network is required");
+  if (!token) return fail(res, 1102, "token is required");
   if (!amount) return fail(res, 1102, "amount is required");
+  if (!Number.isFinite(tokenDecimals) || tokenDecimals < 0) return fail(res, 1102, "tokenDecimals must be >= 0");
   if (!amountSun || !/^\d+$/.test(amountSun)) return fail(res, 1102, "amountSun must be a positive integer string");
   if (!toAddress) return fail(res, 1102, "toAddress is required");
   if (!walletAddress) return fail(res, 1102, "walletAddress is required");
@@ -521,10 +546,13 @@ export async function postAdminWithdrawalRecord(req, res) {
     withdrawalId: newId("wd"),
     merchantId: "__admin__",
     projectId: "",
+    chain,
+    network,
     walletAddress,
     contractAddress,
     token,
     tokenAddress,
+    tokenDecimals: Math.trunc(tokenDecimals),
     amount,
     amountSun,
     toAddress,
@@ -537,6 +565,8 @@ export async function postAdminWithdrawalRecord(req, res) {
   };
   await SettlementWithdrawalModel.create(record);
   await logAdminAction(req, "admin.withdraw.record", "settlement_withdrawal", record.withdrawalId, "success", {
+    chain,
+    network,
     txid,
     token,
     amount,
@@ -593,9 +623,13 @@ export async function postAdminWebhookDeliveryRetry(req, res) {
 export async function getAdminScannerBatches(req, res) {
   const { page, pageSize, skip } = parsePagination(req.query || {}, { page: 1, pageSize: 50, maxPageSize: 200 });
   const query = {};
+  const chain = String(req.query?.chain || "").trim();
+  const network = String(req.query?.network || "").trim();
   const status = String(req.query?.status || "").trim();
   const contractAddress = String(req.query?.contractAddress || "").trim();
   const recordType = String(req.query?.recordType || "").trim();
+  if (chain) query.chain = chain;
+  if (network) query.network = network;
   if (status) query.status = status;
   if (contractAddress) query.contractAddress = contractAddress;
   if (recordType) query.recordType = recordType;
@@ -609,9 +643,10 @@ export async function getAdminScannerBatches(req, res) {
 
 export async function getAdminTokenOptions(req, res) {
   const includeInactive = String(req.query?.includeInactive || "").toLowerCase() === "true";
+  const scope = await resolveScopeFromQuery(req.query || {});
   const query = {
-    chain: tronConfig.chain,
-    network: tronConfig.network,
+    chain: scope.chain,
+    network: scope.network,
   };
   if (!includeInactive) query.status = "active";
 
@@ -622,13 +657,16 @@ export async function getAdminTokenOptions(req, res) {
 export async function patchAdminTokenOption(req, res) {
   const code = String(req.params?.code || "").trim().toUpperCase();
   if (!code) return fail(res, 1102, "token code is required");
+  const scope = await resolveScopeFromQuery(req.query || {});
 
   const current = await TokenOptionModel.findOne({
-    chain: tronConfig.chain,
-    network: tronConfig.network,
+    chain: scope.chain,
+    network: scope.network,
     code,
   }).lean();
   if (!current) return fail(res, 2001, "token option not found");
+  const networkConfig = await getChainNetworkConfig(scope.chain, scope.network, { includeInactive: true }).catch(() => null);
+  const nativeCode = String(networkConfig?.nativeToken || (current.isNative ? current.code : "") || "").trim().toUpperCase();
 
   const patch = pickAuditPayload(req.body || {}, [
     "name",
@@ -642,8 +680,8 @@ export async function patchAdminTokenOption(req, res) {
   if (patch.status && !["active", "inactive"].includes(String(patch.status))) {
     return fail(res, 1102, "status must be active or inactive");
   }
-  if (code === "TRX" && String(patch.status || "") === "inactive") {
-    return fail(res, 1102, "TRX cannot be disabled");
+  if (nativeCode && code === nativeCode && String(patch.status || "") === "inactive") {
+    return fail(res, 1102, `${nativeCode} cannot be disabled`);
   }
   if (patch.sort !== undefined) {
     const sortNum = Number(patch.sort);
@@ -658,7 +696,7 @@ export async function patchAdminTokenOption(req, res) {
   patch.updatedAt = new Date().toISOString();
 
   const updated = await TokenOptionModel.findOneAndUpdate(
-    { chain: tronConfig.chain, network: tronConfig.network, code },
+    { chain: scope.chain, network: scope.network, code },
     { $set: patch },
     { new: true, lean: true },
   ).exec();

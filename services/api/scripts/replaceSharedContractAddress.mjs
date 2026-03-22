@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 
 import { connectDatabase } from "../src/config/database.js";
 import { env } from "../src/config/env.js";
+import { getDefaultChainNetwork, listChainContracts, resolveChainNetworkScope } from "../src/services/ChainConfigService.js";
 import {
   OrderModel,
   PaymentLinkModel,
@@ -18,6 +19,9 @@ import {
 function parseArgs(argv) {
   const result = {
     from: "",
+    to: "",
+    chain: "",
+    network: "",
     dryRun: false,
     help: false,
   };
@@ -32,6 +36,21 @@ function parseArgs(argv) {
       i += 1;
       continue;
     }
+    if ((token === "--to" || token === "-t") && argv[i + 1]) {
+      result.to = String(argv[i + 1] || "").trim();
+      i += 1;
+      continue;
+    }
+    if (token === "--chain" && argv[i + 1]) {
+      result.chain = String(argv[i + 1] || "").trim();
+      i += 1;
+      continue;
+    }
+    if (token === "--network" && argv[i + 1]) {
+      result.network = String(argv[i + 1] || "").trim();
+      i += 1;
+      continue;
+    }
     if (token === "--help" || token === "-h") {
       result.help = true;
       continue;
@@ -43,10 +62,10 @@ function parseArgs(argv) {
 function usage() {
   return [
     "Usage:",
-    "  node services/api/scripts/replaceSharedContractAddress.mjs [--from <OLD_ADDRESS[,OLD_ADDRESS2...]>] [--dry-run]",
+    "  node services/api/scripts/replaceSharedContractAddress.mjs [--chain tron] [--network nile] [--to <NEW_ADDRESS>] [--from <OLD_ADDRESS[,OLD_ADDRESS2...]>] [--dry-run]",
     "",
     "Notes:",
-    "  NEW_ADDRESS is always read from services/api/.env -> TRON_SHARED_CONTRACT_ADDRESS",
+    "  NEW_ADDRESS defaults to active chain_contracts(shared_payment) in config center",
     "  --from omitted => auto-detect all historical non-latest contract addresses in DB",
     "  script keeps merchants/projects documents, but updates project.contractAddress to latest",
     "  script clears old-contract related historical data: orders/payment_links/payments/settlements/webhook_deliveries/scanner_*",
@@ -117,12 +136,24 @@ async function main() {
     return;
   }
 
-  const toAddress = String(env.tronSharedContractAddress || "").trim();
-  if (!toAddress) throw new Error("TRON_SHARED_CONTRACT_ADDRESS is empty in services/api/.env");
+  await connectDatabase(env.mongodbUri);
+  const scope = args.chain || args.network
+    ? await resolveChainNetworkScope(args.chain, args.network, { includeInactive: false, includeSensitive: false })
+    : await getDefaultChainNetwork();
+  const configuredContracts = await listChainContracts({
+    includeInactive: false,
+    chain: scope.chain,
+    network: scope.network,
+  });
+  const activeSharedContract = configuredContracts.find((item) => String(item.contractType || "").trim() === "shared_payment");
+  const toAddress = String(args.to || activeSharedContract?.address || "").trim();
+  if (!toAddress) {
+    throw new Error(
+      `shared_payment active contract is empty for ${scope.chain}/${scope.network}; set it in config center or pass --to`,
+    );
+  }
   const normalizedTo = normalizeAddress(toAddress);
   if (!normalizedTo) throw new Error(`invalid --to address: ${toAddress}`);
-
-  await connectDatabase(env.mongodbUri);
 
   const explicitFromList = splitFromArg(args.from);
   let fromAddressesRaw = [];
@@ -198,6 +229,8 @@ async function main() {
   const preview = {
     from: fromAddresses,
     to: toAddress,
+    chain: scope.chain,
+    network: scope.network,
     normalizedTo,
     dryRun: args.dryRun,
     matchedOldContracts: fromCandidates.length,
@@ -256,7 +289,7 @@ async function main() {
           scannerBatches: Number(batchDelete?.deletedCount || 0),
         },
         reminders: [
-          "脚本已按 services/api/.env 的 TRON_SHARED_CONTRACT_ADDRESS 作为新合约地址执行",
+          `脚本已按配置中心 ${scope.chain}/${scope.network} 的 shared_payment 地址（或 --to）作为新合约地址执行`,
           "请重启 API 与 scanner 进程",
           "商户与项目主体数据保留，历史订单/链接/支付/提现与扫块审计已按旧合约清理",
         ],

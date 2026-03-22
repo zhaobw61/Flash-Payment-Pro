@@ -12,8 +12,10 @@ const projectSchema = new Schema(
     name: { type: String, required: true },
     /** 链名称（如 tron）。 */
     chain: { type: String, required: true },
-    /** 网络名称（如 nile/mainnet）。 */
+    /** 网络名称（如 nile/sepolia/bsc-testnet）。 */
     network: { type: String, required: true },
+    /** 合约类型（如 shared_payment）。 */
+    contractType: { type: String, default: "shared_payment" },
     /** 项目模式（当前固定为 shared）。 */
     mode: { type: String, required: true },
     /** 项目状态（active/disabled）。 */
@@ -43,6 +45,7 @@ const projectSchema = new Schema(
 );
 projectSchema.index({ projectId: 1 }, { unique: true });
 projectSchema.index({ merchantId: 1 });
+projectSchema.index({ merchantId: 1, chain: 1, network: 1, status: 1 });
 
 // 字段定义：凭证文档结构。
 const credentialSchema = new Schema(

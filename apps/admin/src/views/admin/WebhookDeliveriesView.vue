@@ -114,6 +114,6 @@ onMounted(fetchList);
       </a-table>
     </QueryTableSection>
 
-    <JsonDetailModal v-model:open="detailOpen" title="投递详情" :value="currentDetail" />
+    <JsonDetailModal v-model:open="detailOpen" title="投递详情" :value="currentDetail" show-raw />
   </div>
 </template>

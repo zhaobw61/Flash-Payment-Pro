@@ -1,6 +1,8 @@
 import mongoose from "mongoose";
 import {
   AdminUserModel,
+  ChainContractModel,
+  ChainNetworkModel,
   ChallengeModel,
   CredentialModel,
   MerchantModel,
@@ -13,10 +15,12 @@ import {
   ScannerCursorModel,
   ScannerLockModel,
   TokenOptionModel,
+  ScannerTaskModel,
   WebhookDeliveryModel,
   WebhookModel,
 } from "../models/index.js";
 import { info } from "../utils/logger.js";
+import { ensureDefaultChainConfigs } from "../services/ChainConfigService.js";
 import { ensureDefaultTokenOptions } from "../services/TokenService.js";
 
 let db = null;
@@ -46,6 +50,8 @@ async function ensureIndexes() {
     MerchantModel.createIndexes(),
     AdminUserModel.createIndexes(),
     ChallengeModel.createIndexes(),
+    ChainNetworkModel.createIndexes(),
+    ChainContractModel.createIndexes(),
     ProjectModel.createIndexes(),
     OrderModel.createIndexes(),
     PaymentLinkModel.createIndexes(),
@@ -58,6 +64,7 @@ async function ensureIndexes() {
     ScannerCursorModel.createIndexes(),
     ScannerLockModel.createIndexes(),
     ScannerBatchModel.createIndexes(),
+    ScannerTaskModel.createIndexes(),
   ]);
 }
 
@@ -87,6 +94,7 @@ export async function connectDatabase(uri) {
     }
 
     await ensureIndexes();
+    await ensureDefaultChainConfigs();
     await ensureDefaultTokenOptions();
     info("database", "connected", {
       uri: maskMongoUri(mongoUri),

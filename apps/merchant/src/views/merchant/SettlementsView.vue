@@ -1,20 +1,24 @@
 <script setup>
 import { message, Modal } from "ant-design-vue";
-import { computed, onMounted, reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref, watch } from "vue";
 import { merchantApi } from "#/api/core/merchant";
 import { fmtDate } from "#/utils/format";
 import AddressToggleValue from "#/views/merchant/components/AddressToggleValue.vue";
 import CopyTextValue from "#/views/merchant/components/CopyTextValue.vue";
 import QueryTableSection from "#/views/merchant/components/QueryTableSection.vue";
 import FormActionModal from "#/views/merchant/components/FormActionModal.vue";
+import JsonDetailModal from "#/views/merchant/components/JsonDetailModal.vue";
 import { SHARED_PAYMENT_ABI } from "#/constants/sharedPaymentAbi";
 
 const loading = ref(false);
 const withdrawing = ref(false);
 const projects = ref([]);
+const chainNetworks = ref([]);
 const tokenOptions = ref([]);
 const balances = ref([]);
 const withdrawals = ref([]);
+const withdrawalDetailOpen = ref(false);
+const selectedWithdrawal = ref(null);
 const settlementContext = ref({
   contractAddress: "",
   merchantWallet: "",
@@ -42,7 +46,7 @@ const withdrawalPagination = reactive({
 const withdrawOpen = ref(false);
 const withdrawForm = reactive({
   projectId: "",
-  token: "TRX",
+  token: "",
   amount: "",
   toAddress: "",
 });
@@ -52,6 +56,26 @@ function dateStr(input) {
   if (typeof input === "string") return input;
   if (typeof input?.format === "function") return input.format("YYYY-MM-DD");
   return "";
+}
+
+function normalizeChainFamily(chain) {
+  const family = String(chain || "").trim().toLowerCase();
+  if (["eth", "ethereum", "bsc", "evm"].includes(family)) return "evm";
+  return "tron";
+}
+
+function normalizeCompareAddress(value) {
+  return String(value || "").trim().toLowerCase();
+}
+
+function getProjectNetworkConfig(project) {
+  if (!project?.chain || !project?.network) return null;
+  return (
+    chainNetworks.value.find((item) =>
+      String(item?.chain || "").trim().toLowerCase() === String(project.chain || "").trim().toLowerCase()
+      && String(item?.network || "").trim().toLowerCase() === String(project.network || "").trim().toLowerCase())
+    || null
+  );
 }
 
 const tokenSelectOptions = computed(() =>
@@ -67,11 +91,29 @@ const selectedTokenOption = computed(() =>
 const selectedProject = computed(() =>
   projects.value.find((item) => item.projectId === withdrawForm.projectId),
 );
+const filterProject = computed(() =>
+  projects.value.find((item) => item.projectId === filter.projectId) || null,
+);
+const selectedProjectFamily = computed(() => normalizeChainFamily(selectedProject.value?.chain));
+const isSelectedProjectTron = computed(() =>
+  String(selectedProject.value?.chain || "").trim().toLowerCase() === "tron",
+);
 const selectedTokenBalance = computed(() => {
   const code = String(withdrawForm.token || "").toUpperCase();
   return balances.value.find((item) => String(item.code || "").toUpperCase() === code) || null;
 });
 const selectedTokenMaxAmount = computed(() => String(selectedTokenBalance.value?.merchantBalance || "0"));
+const settlementSummary = computed(() => {
+  const gross = balances.value.reduce((sum, item) => sum + Number(item?.merchantBalance || 0), 0);
+  const ownerFee = balances.value.reduce((sum, item) => sum + Number(item?.ownerFeeBalance || 0), 0);
+  const total = balances.value.reduce((sum, item) => sum + Number(item?.totalContractBalance || 0), 0);
+  return {
+    tokenCount: balances.value.length,
+    gross,
+    ownerFee,
+    total,
+  };
+});
 
 function toUnits(value, decimals) {
   const text = String(value || "").trim();
@@ -95,6 +137,29 @@ async function getInjectedTronWeb() {
   return tronWeb;
 }
 
+async function getInjectedEvmContext(project) {
+  const ethereum = window?.ethereum;
+  if (!ethereum?.request) {
+    throw new Error("请先安装并连接 MetaMask、OKX Wallet 或 TokenPocket");
+  }
+  const { ethers } = await import("ethers");
+  const networkConfig = getProjectNetworkConfig(project);
+  const provider = new ethers.BrowserProvider(ethereum, "any");
+  await ethereum.request({ method: "eth_requestAccounts" });
+  const chainIdHex = String(await ethereum.request({ method: "eth_chainId" }) || "").trim().toLowerCase();
+  const expectedChainId = String(networkConfig?.chainId || "").trim();
+  const expectedChainIdHex = expectedChainId ? `0x${BigInt(expectedChainId).toString(16)}` : "";
+  if (expectedChainIdHex && chainIdHex && expectedChainIdHex.toLowerCase() !== chainIdHex) {
+    throw new Error(`当前钱包网络不匹配，请切换到 ${project?.chain || ""} / ${project?.network || ""}`);
+  }
+  const signer = await provider.getSigner();
+  const walletAddress = String(await signer.getAddress() || "").trim();
+  if (!walletAddress) {
+    throw new Error("未检测到 EVM 钱包地址");
+  }
+  return { ethers, provider, signer, walletAddress };
+}
+
 async function loadProjects() {
   const resp = await merchantApi.listProjects({ page: 1, pageSize: 200 });
   projects.value = (resp?.items || []).filter((x) => x.status === "active");
@@ -102,9 +167,20 @@ async function loadProjects() {
   if (!withdrawForm.projectId && projects.value[0]?.projectId) withdrawForm.projectId = projects.value[0].projectId;
 }
 
-async function loadTokens() {
-  const resp = await merchantApi.getSystemTokens();
+async function loadChainNetworks() {
+  const resp = await merchantApi.listChainNetworks({ includeInactive: false });
+  chainNetworks.value = resp?.items || [];
+}
+
+async function loadTokens(scope = {}) {
+  const resp = await merchantApi.getSystemTokens({
+    chain: scope.chain || undefined,
+    network: scope.network || undefined,
+  });
   tokenOptions.value = resp?.items || [];
+  if (!tokenOptions.value.some((item) => item.code === withdrawForm.token)) {
+    withdrawForm.token = tokenOptions.value[0]?.code || "";
+  }
 }
 
 async function loadBalances() {
@@ -159,7 +235,7 @@ async function refreshAll() {
 
 function openWithdrawModal() {
   withdrawForm.projectId = filter.projectId || projects.value[0]?.projectId || "";
-  withdrawForm.token = tokenOptions.value[0]?.code || "TRX";
+  withdrawForm.token = tokenOptions.value[0]?.code || "";
   withdrawForm.amount = "";
   withdrawForm.toAddress = "";
   withdrawOpen.value = true;
@@ -202,7 +278,6 @@ async function submitWithdraw() {
   }
   withdrawing.value = true;
   try {
-    const tronWeb = await getInjectedTronWeb();
     const token = selectedTokenOption.value;
     const decimals = Number(token?.decimals || 6);
     const amountSun = toUnits(withdrawForm.amount, decimals);
@@ -223,10 +298,43 @@ async function submitWithdraw() {
       throw new Error("项目合约地址缺失，无法发起提现");
     }
 
-    const contract = await tronWeb.contract(SHARED_PAYMENT_ABI, projectContractAddress);
-    const txid = isNative
-      ? await contract.withdrawTRX(amountSun).send({ feeLimit: 100_000_000 })
-      : await contract.withdrawToken(tokenAddress, amountSun).send({ feeLimit: 100_000_000 });
+    const family = normalizeChainFamily(selectedProject.value?.chain);
+    let txid = "";
+    let walletAddress = "";
+
+    if (family === "evm") {
+      const { ethers, signer, walletAddress: connectedWallet } = await getInjectedEvmContext(selectedProject.value);
+      walletAddress = connectedWallet;
+      if (
+        withdrawForm.toAddress
+        && normalizeCompareAddress(withdrawForm.toAddress) !== normalizeCompareAddress(walletAddress)
+      ) {
+        throw new Error("当前合约提现仅支持提到发起钱包，请留空或填写当前已连接的钱包地址");
+      }
+      const contract = new ethers.Contract(projectContractAddress, SHARED_PAYMENT_ABI, signer);
+      const tx = isNative
+        ? await contract.withdrawTRX(amountSun)
+        : await contract.withdrawToken(tokenAddress, amountSun);
+      const receipt = await tx.wait();
+      txid = String(receipt?.hash || tx?.hash || "").trim();
+    } else {
+      const tronWeb = await getInjectedTronWeb();
+      walletAddress = String(tronWeb?.defaultAddress?.base58 || "").trim();
+      if (
+        withdrawForm.toAddress
+        && normalizeCompareAddress(withdrawForm.toAddress) !== normalizeCompareAddress(walletAddress)
+      ) {
+        throw new Error("当前合约提现仅支持提到发起钱包，请留空或填写当前已连接的钱包地址");
+      }
+      const contract = await tronWeb.contract(SHARED_PAYMENT_ABI, projectContractAddress);
+      txid = isNative
+        ? await contract.withdrawTRX(amountSun).send({ feeLimit: 100_000_000 })
+        : await contract.withdrawToken(tokenAddress, amountSun).send({ feeLimit: 100_000_000 });
+    }
+
+    if (!txid) {
+      throw new Error("未获取到链上交易哈希");
+    }
 
     const resp = await merchantApi.createSettlementWithdraw({
       txid,
@@ -235,7 +343,7 @@ async function submitWithdraw() {
       tokenAddress: tokenAddress || undefined,
       amount: withdrawForm.amount,
       amountSun,
-      toAddress: withdrawForm.toAddress || undefined,
+      toAddress: walletAddress || undefined,
       status: "submitted",
     });
     withdrawOpen.value = false;
@@ -268,6 +376,28 @@ function handleTableChange(pagination) {
   });
 }
 
+function openWithdrawalDetail(record) {
+  selectedWithdrawal.value = {
+    withdrawalId: record.withdrawalId || "-",
+    projectId: record.projectId || "-",
+    chain: record.chain || filterProject.value?.chain || "-",
+    network: record.network || filterProject.value?.network || "-",
+    token: record.token || "-",
+    tokenAddress: record.tokenAddress || "-",
+    amount: record.amount || "-",
+    amountSun: record.amountSun || "-",
+    status: record.status || "-",
+    source: record.source || "-",
+    walletAddress: record.walletAddress || "-",
+    toAddress: record.toAddress || "-",
+    txid: record.txid || "-",
+    createdAt: fmtDate(record.createdAt),
+    updatedAt: fmtDate(record.updatedAt),
+    confirmedAt: fmtDate(record.confirmedAt),
+  };
+  withdrawalDetailOpen.value = true;
+}
+
 const balanceColumns = [
   { title: "币种", dataIndex: "code", key: "code", width: 120 },
   { title: "可提现余额", dataIndex: "merchantBalance", key: "merchantBalance", width: 180 },
@@ -280,18 +410,37 @@ const balanceColumns = [
 const withdrawalColumns = [
   { title: "提现单号", dataIndex: "withdrawalId", key: "withdrawalId", width: 220 },
   { title: "项目ID", dataIndex: "projectId", key: "projectId", width: 180 },
+  { title: "链", dataIndex: "chain", key: "chain", width: 90 },
+  { title: "网络", dataIndex: "network", key: "network", width: 110 },
   { title: "币种", dataIndex: "token", key: "token", width: 100 },
   { title: "金额", dataIndex: "amount", key: "amount", width: 120 },
   { title: "状态", dataIndex: "status", key: "status", width: 120 },
+  { title: "来源", dataIndex: "source", key: "source", width: 120 },
+  { title: "到账地址", dataIndex: "toAddress", key: "toAddress", width: 240 },
   { title: "交易哈希", dataIndex: "txid", key: "txid", width: 320 },
   { title: "创建时间", dataIndex: "createdAt", key: "createdAt", width: 180 },
+  { title: "操作", key: "actions", width: 120 },
 ];
 
 onMounted(async () => {
+  await loadChainNetworks();
   await loadProjects();
-  await loadTokens();
+  await loadTokens({
+    chain: selectedProject.value?.chain,
+    network: selectedProject.value?.network,
+  });
   await refreshAll();
 });
+
+watch(
+  () => withdrawForm.projectId,
+  () => {
+    loadTokens({
+      chain: selectedProject.value?.chain,
+      network: selectedProject.value?.network,
+    });
+  },
+);
 </script>
 
 <template>
@@ -318,6 +467,42 @@ onMounted(async () => {
           <a-button type="primary" @click="loadBalances">查询余额</a-button>
           <a-button type="primary" @click="openWithdrawModal">发起提现</a-button>
         </template>
+
+        <a-row :gutter="[16, 16]" style="margin-bottom: 16px">
+          <a-col :xs="24" :md="8">
+            <a-card size="small">
+              <div class="text-xs text-gray-500">币种数</div>
+              <div class="text-2xl font-semibold">{{ settlementSummary.tokenCount }}</div>
+            </a-card>
+          </a-col>
+          <a-col :xs="24" :md="8">
+            <a-card size="small">
+              <div class="text-xs text-gray-500">可提现合计</div>
+              <div class="text-2xl font-semibold">{{ settlementSummary.gross }}</div>
+            </a-card>
+          </a-col>
+          <a-col :xs="24" :md="8">
+            <a-card size="small">
+              <div class="text-xs text-gray-500">合约总余额合计</div>
+              <div class="text-2xl font-semibold">{{ settlementSummary.total }}</div>
+            </a-card>
+          </a-col>
+        </a-row>
+
+        <a-descriptions bordered size="small" :column="2" style="margin-bottom: 16px">
+          <a-descriptions-item label="当前项目">
+            {{ filterProject?.name || filter.projectId || settlementContext.projectId || "全部项目" }}
+          </a-descriptions-item>
+          <a-descriptions-item label="链路">
+            {{ filterProject?.chain || "-" }} / {{ filterProject?.network || "-" }}
+          </a-descriptions-item>
+          <a-descriptions-item label="项目合约">
+            <AddressToggleValue :value="settlementContext.contractAddress || ''" short />
+          </a-descriptions-item>
+          <a-descriptions-item label="商户钱包">
+            <AddressToggleValue :value="settlementContext.merchantWallet || ''" short />
+          </a-descriptions-item>
+        </a-descriptions>
 
         <a-table :columns="balanceColumns" :data-source="balances" :loading="loading" row-key="code" :scroll="{ x: 980 }">
           <template #bodyCell="{ column, record }">
@@ -394,13 +579,19 @@ onMounted(async () => {
           :data-source="withdrawals"
           :loading="loading"
           :row-key="(record) => record.withdrawalId || record.eventKey || record.txid || record._id"
-          :scroll="{ x: 1500 }"
+          :scroll="{ x: 1840 }"
           :pagination="withdrawalPagination"
           @change="handleTableChange"
         >
           <template #bodyCell="{ column, record }">
             <template v-if="['withdrawalId', 'projectId', 'txid'].includes(column.key)">
               <CopyTextValue :value="record[column.key] || '-'" />
+            </template>
+            <template v-else-if="column.key === 'chain'">
+              <a-tag color="blue">{{ String(record.chain || '-').toUpperCase() }}</a-tag>
+            </template>
+            <template v-else-if="column.key === 'network'">
+              <a-tag color="purple">{{ String(record.network || '-').toUpperCase() }}</a-tag>
             </template>
             <template v-else-if="column.key === 'toAddress'">
               <AddressToggleValue :value="record.toAddress || ''" short />
@@ -412,6 +603,9 @@ onMounted(async () => {
             </template>
             <template v-else-if="column.key === 'createdAt'">
               {{ fmtDate(record.createdAt) }}
+            </template>
+            <template v-else-if="column.key === 'actions'">
+              <a-button size="small" @click="openWithdrawalDetail(record)">详情</a-button>
             </template>
           </template>
         </a-table>
@@ -434,6 +628,11 @@ onMounted(async () => {
                 allow-clear
                 :options="projects.map((x) => ({ label: `${x.name} (${x.projectId})`, value: x.projectId }))"
               />
+            </a-form-item>
+          </a-col>
+          <a-col :xs="24" :md="12">
+            <a-form-item label="链路上下文">
+              <a-input :value="selectedProject ? `${selectedProject.chain || '-'} / ${selectedProject.network || '-'}` : '-'" disabled />
             </a-form-item>
           </a-col>
           <a-col :xs="24" :md="12">
@@ -468,9 +667,13 @@ onMounted(async () => {
       <a-alert
         type="info"
         show-icon
-        message="注意"
-        description="提现会通过当前商户钱包（TronLink）直接发起链上交易，服务端仅保存提现记录。"
+        :message="selectedProjectFamily === 'evm' ? 'EVM 钱包提醒' : 'Tron 钱包提醒'"
+        :description="selectedProjectFamily === 'evm'
+          ? '提现会通过当前商户钱包（MetaMask / OKX Wallet / TokenPocket）直接发起链上交易，实际到账地址始终为发起钱包。'
+          : '提现会通过当前商户钱包（TronLink / TokenPocket）直接发起链上交易，实际到账地址始终为发起钱包。'"
       />
     </FormActionModal>
+
+    <JsonDetailModal v-model:open="withdrawalDetailOpen" title="提现详情" :value="selectedWithdrawal" />
   </div>
 </template>

@@ -1,0 +1,390 @@
+import { ChainContractModel, ChainNetworkModel, ScannerTaskModel } from "../models/index.js";
+
+function nowIso() {
+  return new Date().toISOString();
+}
+
+function buildTaskId({ chain, network, contractType, contractAddress }) {
+  return [chain, network, contractType, contractAddress].map((item) => String(item || "").trim()).join(":");
+}
+
+function normalizeStatus(value, fallback = "active") {
+  const raw = String(value || fallback).trim().toLowerCase();
+  return raw || fallback;
+}
+
+function defaultTronNetworkConfigs() {
+  return [
+    {
+      chain: "tron",
+      family: "tron",
+      network: "nile",
+      chainId: "3448148188",
+      rpcUrl: "https://nile.trongrid.io",
+      apiKey: "",
+      writePrivateKey: "",
+      signerPrivateKey: "",
+      explorerBaseUrl: "https://nile.tronscan.org/#",
+      nativeToken: "TRX",
+      confirmations: 1,
+      status: "active",
+      isDefault: true,
+      sort: 100,
+    },
+    {
+      chain: "tron",
+      family: "tron",
+      network: "mainnet",
+      chainId: "728126428",
+      rpcUrl: "https://api.trongrid.io",
+      apiKey: "",
+      writePrivateKey: "",
+      signerPrivateKey: "",
+      explorerBaseUrl: "https://tronscan.org/#",
+      nativeToken: "TRX",
+      confirmations: 19,
+      status: "active",
+      isDefault: false,
+      sort: 110,
+    },
+  ];
+}
+
+function defaultEvmSepoliaNetworkConfig() {
+  return {
+    chain: "eth",
+    family: "evm",
+    network: "sepolia",
+    chainId: "11155111",
+    rpcUrl: "",
+    apiKey: "",
+    writePrivateKey: "",
+    signerPrivateKey: "",
+    explorerBaseUrl: "https://sepolia.etherscan.io",
+    nativeToken: "ETH",
+    confirmations: 12,
+    status: "active",
+    isDefault: false,
+    sort: 200,
+  };
+}
+
+function defaultEvmSepoliaContractConfig() {
+  return {
+    chain: "eth",
+    network: "sepolia",
+    contractType: "shared_payment",
+    address: "0x0000000000000000000000000000000000000000",
+    version: "v1",
+    abiKey: "shared_payment_evm",
+    status: "draft",
+    deployedAt: "",
+  };
+}
+
+function defaultEvmSepoliaScannerTaskConfig() {
+  return {
+    chain: "eth",
+    network: "sepolia",
+    contractType: "shared_payment",
+    contractAddress: "0x0000000000000000000000000000000000000000",
+    startBlock: 0,
+    confirmations: 12,
+    intervalMs: 3000,
+    batchSize: 2000,
+    status: "draft",
+  };
+}
+
+function normalizeNetworkDoc(item, { includeSensitive = false } = {}) {
+  if (!item) return item;
+  const result = {
+    chain: String(item.chain || "").trim(),
+    family: String(item.family || "").trim(),
+    network: String(item.network || "").trim(),
+    chainId: String(item.chainId || "").trim(),
+    rpcUrl: String(item.rpcUrl || "").trim(),
+    explorerBaseUrl: String(item.explorerBaseUrl || "").trim(),
+    nativeToken: String(item.nativeToken || "").trim(),
+    confirmations: Math.max(0, Number(item.confirmations || 0)),
+    status: normalizeStatus(item.status),
+    isDefault: Boolean(item.isDefault),
+    sort: Number(item.sort || 100),
+    createdAt: String(item.createdAt || ""),
+    updatedAt: String(item.updatedAt || ""),
+  };
+  if (includeSensitive) {
+    result.apiKey = String(item.apiKey || "").trim();
+    result.writePrivateKey = String(item.writePrivateKey || "").trim();
+    result.signerPrivateKey = String(item.signerPrivateKey || "").trim();
+  }
+  return result;
+}
+
+function normalizeContractDoc(item) {
+  if (!item) return item;
+  return {
+    chain: String(item.chain || "").trim(),
+    network: String(item.network || "").trim(),
+    contractType: String(item.contractType || "").trim(),
+    address: String(item.address || "").trim(),
+    version: String(item.version || "v1").trim(),
+    abiKey: String(item.abiKey || "").trim(),
+    status: normalizeStatus(item.status),
+    deployedAt: String(item.deployedAt || ""),
+    createdAt: String(item.createdAt || ""),
+    updatedAt: String(item.updatedAt || ""),
+  };
+}
+
+function normalizeScannerTaskDoc(item) {
+  if (!item) return item;
+  return {
+    taskId: String(item.taskId || "").trim(),
+    chain: String(item.chain || "").trim(),
+    network: String(item.network || "").trim(),
+    contractType: String(item.contractType || "").trim(),
+    contractAddress: String(item.contractAddress || "").trim(),
+    startBlock: Math.max(0, Number(item.startBlock || 0)),
+    confirmations: Math.max(0, Number(item.confirmations || 0)),
+    intervalMs: Math.max(500, Number(item.intervalMs || 3000)),
+    batchSize: Math.max(1, Number(item.batchSize || 1)),
+    status: normalizeStatus(item.status),
+    createdAt: String(item.createdAt || ""),
+    updatedAt: String(item.updatedAt || ""),
+  };
+}
+
+export async function ensureDefaultChainConfigs() {
+  const now = nowIso();
+
+  const tronNetworks = defaultTronNetworkConfigs();
+  await Promise.all(
+    tronNetworks.map((network) =>
+      ChainNetworkModel.updateOne(
+        { chain: network.chain, network: network.network },
+        {
+          $setOnInsert: {
+            ...network,
+            createdAt: now,
+          },
+          $set: {
+            updatedAt: now,
+          },
+        },
+        { upsert: true },
+      ).exec()),
+  );
+
+  const evmNetwork = defaultEvmSepoliaNetworkConfig();
+  await ChainNetworkModel.updateOne(
+    { chain: evmNetwork.chain, network: evmNetwork.network },
+    {
+      $setOnInsert: {
+        ...evmNetwork,
+        createdAt: now,
+      },
+      $set: {
+        updatedAt: now,
+      },
+    },
+    { upsert: true },
+  ).exec();
+
+  const evmContract = defaultEvmSepoliaContractConfig();
+  await ChainContractModel.updateOne(
+    { chain: evmContract.chain, network: evmContract.network, contractType: evmContract.contractType },
+    {
+      $setOnInsert: {
+        ...evmContract,
+        createdAt: now,
+      },
+      $set: {
+        updatedAt: now,
+      },
+    },
+    { upsert: true },
+  ).exec();
+
+  const evmTask = defaultEvmSepoliaScannerTaskConfig();
+  const evmTaskId = buildTaskId(evmTask);
+  await ScannerTaskModel.updateOne(
+    { taskId: evmTaskId },
+    {
+      $setOnInsert: {
+        ...evmTask,
+        taskId: evmTaskId,
+        createdAt: now,
+      },
+      $set: {
+        updatedAt: now,
+      },
+    },
+    { upsert: true },
+  ).exec();
+}
+
+export async function listChainNetworks({ includeInactive = false, includeSensitive = false } = {}) {
+  const query = {};
+  if (!includeInactive) query.status = "active";
+  const items = await ChainNetworkModel.find(query).sort({ sort: 1, chain: 1, network: 1 }).lean().exec();
+  return items.map((item) => normalizeNetworkDoc(item, { includeSensitive }));
+}
+
+export async function getChainNetworkConfig(chain, network, { includeInactive = false, includeSensitive = true } = {}) {
+  const query = {
+    chain: String(chain || "").trim(),
+    network: String(network || "").trim(),
+  };
+  if (!query.chain || !query.network) return null;
+  if (!includeInactive) query.status = "active";
+  const item = await ChainNetworkModel.findOne(query).lean().exec();
+  return normalizeNetworkDoc(item, { includeSensitive });
+}
+
+export async function listChainContracts({ includeInactive = false, chain, network } = {}) {
+  const query = {};
+  if (!includeInactive) query.status = "active";
+  if (chain) query.chain = String(chain).trim();
+  if (network) query.network = String(network).trim();
+  const items = await ChainContractModel.find(query).sort({ chain: 1, network: 1, contractType: 1 }).lean().exec();
+  return items.map(normalizeContractDoc);
+}
+
+export async function listScannerTasks({ includeInactive = false, chain, network } = {}) {
+  const query = {};
+  if (!includeInactive) query.status = "active";
+  if (chain) query.chain = String(chain).trim();
+  if (network) query.network = String(network).trim();
+  const items = await ScannerTaskModel.find(query).sort({ chain: 1, network: 1, contractType: 1 }).lean().exec();
+  return items.map(normalizeScannerTaskDoc);
+}
+
+export async function getDefaultChainNetwork() {
+  const item =
+    (await ChainNetworkModel.findOne({ status: "active", isDefault: true }).sort({ sort: 1, chain: 1, network: 1 }).lean().exec()) ||
+    (await ChainNetworkModel.findOne({ status: "active" }).sort({ sort: 1, chain: 1, network: 1 }).lean().exec());
+  if (!item) {
+    const error = new Error("no active chain network is configured");
+    error.code = 5002;
+    throw error;
+  }
+  return normalizeNetworkDoc(item);
+}
+
+export async function resolveChainNetworkScope(chain, network, { includeInactive = false, includeSensitive = true } = {}) {
+  const chainText = String(chain || "").trim();
+  const networkText = String(network || "").trim();
+  const networks = await listChainNetworks({ includeInactive, includeSensitive });
+
+  if (chainText && networkText) {
+    const scoped = networks.find((item) => item.chain === chainText && item.network === networkText);
+    if (!scoped) {
+      const error = new Error(`chain network is not configured: ${chainText}/${networkText}`);
+      error.code = 5004;
+      throw error;
+    }
+    return scoped;
+  }
+
+  if (chainText) {
+    const chainItems = networks.filter((item) => item.chain === chainText);
+    if (chainItems.length === 0) {
+      const error = new Error(`chain is not configured: ${chainText}`);
+      error.code = 5004;
+      throw error;
+    }
+    return chainItems.find((item) => item.isDefault) || chainItems[0];
+  }
+
+  if (networkText) {
+    const networkItems = networks.filter((item) => item.network === networkText);
+    if (networkItems.length === 0) {
+      const error = new Error(`network is not configured: ${networkText}`);
+      error.code = 5004;
+      throw error;
+    }
+    if (networkItems.length === 1) return networkItems[0];
+
+    const defaultHit = networkItems.find((item) => item.isDefault);
+    if (defaultHit) return defaultHit;
+
+    const error = new Error(`network is ambiguous without chain: ${networkText}`);
+    error.code = 5004;
+    throw error;
+  }
+
+  const fallback = await getDefaultChainNetwork();
+  if (!fallback) {
+    const error = new Error("no active chain network is configured");
+    error.code = 5002;
+    throw error;
+  }
+
+  return fallback;
+}
+
+export async function resolveChainScopeByFamily(
+  family,
+  { chain = "", network = "", includeInactive = false, includeSensitive = true } = {},
+) {
+  const familyText = String(family || "").trim().toLowerCase();
+  if (!familyText) {
+    const error = new Error("chain family is required");
+    error.code = 5004;
+    throw error;
+  }
+
+  const chainText = String(chain || "").trim();
+  const networkText = String(network || "").trim();
+  const items = await listChainNetworks({ includeInactive, includeSensitive });
+  const familyItems = items.filter(
+    (item) => String(item.family || item.chain || "").trim().toLowerCase() === familyText,
+  );
+  if (familyItems.length === 0) {
+    const error = new Error(`no active chain network is configured for family: ${familyText}`);
+    error.code = 5002;
+    throw error;
+  }
+
+  if (chainText && networkText) {
+    const scoped = familyItems.find((item) => item.chain === chainText && item.network === networkText);
+    if (!scoped) {
+      const error = new Error(`chain network is not configured: ${chainText}/${networkText}`);
+      error.code = 5004;
+      throw error;
+    }
+    return scoped;
+  }
+
+  if (chainText) {
+    const chainItems = familyItems.filter((item) => item.chain === chainText);
+    if (chainItems.length === 0) {
+      const error = new Error(`chain is not configured for family ${familyText}: ${chainText}`);
+      error.code = 5004;
+      throw error;
+    }
+    if (networkText) {
+      const scoped = chainItems.find((item) => item.network === networkText);
+      if (!scoped) {
+        const error = new Error(`chain network is not configured: ${chainText}/${networkText}`);
+        error.code = 5004;
+        throw error;
+      }
+      return scoped;
+    }
+    return chainItems.find((item) => item.isDefault) || chainItems[0];
+  }
+
+  if (networkText) {
+    const scoped = familyItems.find((item) => item.network === networkText);
+    if (!scoped) {
+      const error = new Error(`network is not configured for family ${familyText}: ${networkText}`);
+      error.code = 5004;
+      throw error;
+    }
+    return scoped;
+  }
+
+  return familyItems.find((item) => item.isDefault) || familyItems[0];
+}

@@ -19,13 +19,14 @@ cp services/api/.env.example services/api/.env
 需要重点确认这些值：
 
 - `MONGODB_URI`：MongoDB 连接串
-- `TRON_FULL_HOST`：Tron 节点地址，当前默认 Nile
-- `TRON_PRIVATE_KEY`：后端链上写操作私钥
-- `TRON_SIGNER_PRIVATE_KEY`：支付签名私钥，未单独配置时可与上面一致
-- `TRON_SHARED_CONTRACT_ADDRESS`：当前共享收款合约地址
 - `WEBHOOK_DELIVERY_*`：Webhook 多进程 worker / 超时 / 领取失效参数
-- `TRON_SCANNER_*`：扫块轮询、批次大小、锁超时参数
 - `ADMIN_JWT_SECRET` / `ADMIN_REGISTER_KEY`：管理端认证相关密钥
+
+链配置统一维护在配置中心（Mongo 集合）：
+
+- `chain_networks`：RPC、链 ID、私钥、确认数等网络参数
+- `chain_contracts`：共享合约地址
+- `scanner_tasks`：扫块任务配置
 
 3. 启动后端 API（开发模式）
 
@@ -60,14 +61,23 @@ npm run dev:web
 npm run dev:merchant
 npm run dev:admin
 
+# 网络体检 / 状态查看（读取 services/api/.env）
+npm run status
+npm run doctor
+
 # 统一检查 / 构建
 npm run check:all
 npm run build:all
+
+# 合约部署 / 配置校验 / 地址迁移
+npm run verify:shared-contract
+npm run deploy:shared-contract
+npm run migrate:shared-contract -- --dry-run
 ```
 
 各子项目约定：
 
-- `services/api`：`dev / start / scanner:dev / scanner:start / check / demo`
+- `services/api`：`dev / start / scanner:dev / scanner:start / import:tron-env / check / demo`
 - `apps/web`：`dev / start / build / preview / check`
 - `apps/merchant`：`dev / start / build / preview / check`
 - `apps/admin`：`dev / start / build / preview / check`
@@ -76,16 +86,19 @@ npm run build:all
 ## 常用运维命令
 
 ```bash
-# 部署 SharedPayment 合约（读取 services/api/.env）
+# 部署 SharedPayment 合约（优先读取配置中心）
 npm run deploy:shared-contract
 
-# 合约重部署后执行迁移清理（新地址自动读取 services/api/.env）
+# 合约重部署后执行迁移清理（新地址自动读取配置中心 active contract）
 npm run migrate:shared-contract -- --dry-run
 npm run migrate:shared-contract
 
 # 只迁移指定旧地址（可逗号分隔多个）
 npm run migrate:shared-contract -- --from <旧地址1,旧地址2> --dry-run
 npm run migrate:shared-contract -- --from <旧地址1,旧地址2>
+
+# 修复 challenge 旧唯一索引（多链登录升级后建议执行一次）
+npm run repair:auth-indexes
 ```
 
 ## 2026-03-21 变更落实
@@ -121,12 +134,16 @@ npm run migrate:shared-contract -- --from <旧地址1,旧地址2>
 
 - 当前执行版：`docs/step2-3/shared-v1-execution.md`
 - 执行策略：先跑通 `Tron Nile + TRX + shared` 最小闭环，再扩展到 dedicated / 多链 / 复杂运营能力
+- 跨链重构拆分：`docs/common/cross-chain-refactor-plan.md`
+- 跨链重构进度：`docs/common/cross-chain-progress.md`
 - 历史全量排期：`docs/archive/roadmap.md`、`docs/archive/dev-schedule.md`（保留参考）
 
 ## 文档导航
 
 - `docs/common/product-overview.md`：产品概览与商业模式
 - `docs/common/system-architecture.md`：系统架构与目录规划
+- `docs/common/cross-chain-refactor-plan.md`：跨链重构拆分步骤
+- `docs/common/cross-chain-progress.md`：跨链重构进度跟踪
 - `docs/step1/contract-design.md`：SharedPayment 合约设计
 - `docs/step1/sharedpayment-method-guide.md`：合约方法参数与示例
 - `docs/step2-3/api-spec.md`：开放 API 规范

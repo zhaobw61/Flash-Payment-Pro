@@ -12,7 +12,7 @@ import { ensureProjectOwnership, getProject } from "../services/ProjectService.j
 import { parseDisplayAmount, toSun } from "../lib/AmountService.js";
 import { resolveSupportedToken } from "../services/TokenService.js";
 import { createOrder, validateSerialNo } from "../services/OrderService.js";
-import { signPaymentRequest } from "../lib/SignatureService.js";
+import { signProjectPaymentRequest } from "../lib/SignatureService.js";
 import { buildPayUrl } from "../lib/UrlBuilder.js";
 import { getPlatformSupportSettings } from "../services/SystemSettingService.js";
 
@@ -28,7 +28,12 @@ export async function postPaymentLink(req, res) {
 
   let selectedToken;
   try {
-    selectedToken = await resolveSupportedToken({ token: payload.token, tokenAddress: payload.tokenAddress });
+    selectedToken = await resolveSupportedToken({
+      token: payload.token,
+      tokenAddress: payload.tokenAddress,
+      chain: project.chain,
+      network: project.network,
+    });
   } catch (error) {
     return fail(res, 3008, error.message || "unsupported token");
   }
@@ -47,6 +52,7 @@ export async function postPaymentLink(req, res) {
           amountSun,
           token: selectedToken.code,
           tokenAddress: selectedToken.contractAddress,
+          tokenDecimals: selectedToken.decimals,
         },
         project,
         req.merchant.merchantId,
@@ -91,6 +97,8 @@ export async function patchPaymentLink(req, res) {
     selectedToken = await resolveSupportedToken({
       token: payload.token !== undefined ? payload.token : link.token,
       tokenAddress: payload.tokenAddress !== undefined ? payload.tokenAddress : link.tokenAddress,
+      chain: link.chain,
+      network: link.network,
     });
   } catch (error) {
     if (payload.token !== undefined || payload.tokenAddress !== undefined) {
@@ -116,6 +124,7 @@ export async function patchPaymentLink(req, res) {
   if (hasTokenPatch) {
     patch.token = selectedToken.code;
     patch.tokenAddress = selectedToken.contractAddress;
+    patch.tokenDecimals = selectedToken.decimals;
   }
 
   if (payload.redirect !== undefined) {
@@ -181,23 +190,32 @@ export async function postPublicPaymentLinkOrder(req, res) {
   const merchantOrderNo = await createUniqueFixedSerialNo(link.projectId, link.paymentLinkId);
   let selectedToken;
   try {
-    selectedToken = await resolveSupportedToken({ token: link.token, tokenAddress: link.tokenAddress });
+    selectedToken = await resolveSupportedToken({
+      token: link.token,
+      tokenAddress: link.tokenAddress,
+      chain: link.chain,
+      network: link.network,
+    });
   } catch (error) {
     return fail(res, 3008, error.message || "unsupported token");
   }
   const order = await createOrder(
     {
       projectId: link.projectId,
+      chain: project.chain,
+      network: project.network,
       merchantOrderNo,
       amount: link.amount,
       amountSun: link.amountSun,
-      token: link.token || "TRX",
+      token: selectedToken.code,
+      tokenAddress: link.tokenAddress || "",
+      tokenDecimals: Number(link.tokenDecimals || selectedToken.decimals || 0),
       redirect: link.redirect || "",
     },
     link.merchantId,
   );
 
-  const payParams = buildPayParams(project, {
+  const payParams = await buildPayParams(project, {
     amount: order.amount,
     amountSun: order.amountSun,
     displayAmount: order.amount,
@@ -211,7 +229,7 @@ export async function postPublicPaymentLinkOrder(req, res) {
     lang: link.lang || "zh",
     inWallet: Boolean(link.inWallet),
   });
-  const signature = signPaymentRequest(payParams);
+  const signature = await signProjectPaymentRequest(project, payParams);
   const platformSupport = await getPlatformSupportSettings();
   const paymentRequest = {
     projectId: payParams.projectId,

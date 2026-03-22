@@ -11,7 +11,7 @@ module.exports = {
       max_memory_restart: "512M",
       env: {
         NODE_ENV: process.env.NODE_ENV || "production",
-        TRON_SCANNER_ENABLED: "false",
+        ENV_FILE: process.env.ENV_FILE || "",
       },
     },
     {
@@ -25,7 +25,7 @@ module.exports = {
       max_memory_restart: "512M",
       env: {
         NODE_ENV: process.env.NODE_ENV || "production",
-        TRON_SCANNER_ENABLED: "true",
+        ENV_FILE: process.env.ENV_FILE || "",
       },
     },
   ],

@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 import { adminApi } from '#/api';
 import QueryTableSection from './components/QueryTableSection.vue';
 import JsonDetailModal from './components/JsonDetailModal.vue';
 import CopyTextValue from './components/CopyTextValue.vue';
+import AddressToggleValue from './components/AddressToggleValue.vue';
 
 const loading = ref(false);
 const items = ref<any[]>([]);
+const chainOptions = ref<any[]>([]);
 const total = ref(0);
 const detailOpen = ref(false);
 const currentDetail = ref<any>(null);
@@ -18,9 +20,19 @@ const query = reactive({
   source: '',
   txid: '',
   toAddress: '',
+  chain: '',
+  network: '',
   dateRange: [],
   page: 1,
   pageSize: 20,
+});
+
+const chainList = computed(() => [...new Set((chainOptions.value || []).map((item) => String(item.chain || '').trim()).filter(Boolean))]);
+const networkList = computed(() => {
+  const chain = String(query.chain || '').trim();
+  const items = chainOptions.value || [];
+  const filtered = chain ? items.filter((item) => String(item.chain || '').trim() === chain) : items;
+  return [...new Set(filtered.map((item) => String(item.network || '').trim()).filter(Boolean))];
 });
 
 function dateText(input: any) {
@@ -32,10 +44,13 @@ const columns = [
   { title: '提现ID', dataIndex: 'withdrawalId', width: 170 },
   { title: '商户ID', dataIndex: 'merchantId', width: 170 },
   { title: '项目ID', dataIndex: 'projectId', width: 170 },
+  { title: '链', dataIndex: 'chain', width: 90 },
+  { title: '网络', dataIndex: 'network', width: 110 },
   { title: '代币', dataIndex: 'token', width: 90 },
   { title: '金额', dataIndex: 'amount', width: 110 },
   { title: '状态', dataIndex: 'status', width: 100 },
   { title: '来源', dataIndex: 'source', width: 100 },
+  { title: '到账地址', dataIndex: 'toAddress', width: 240 },
   { title: '交易哈希', dataIndex: 'txid', ellipsis: true },
   { title: '创建时间', dataIndex: 'createdAt', width: 180 },
 ];
@@ -56,12 +71,20 @@ async function fetchList() {
   }
 }
 
+async function loadChainOptions() {
+  const resp = await adminApi.listChainNetworks({ includeInactive: true });
+  chainOptions.value = resp?.items || [];
+}
+
 function openDetail(record: any) {
   currentDetail.value = record;
   detailOpen.value = true;
 }
 
-onMounted(fetchList);
+onMounted(async () => {
+  await loadChainOptions();
+  await fetchList();
+});
 </script>
 
 <template>
@@ -74,6 +97,12 @@ onMounted(fetchList);
           <a-input v-model:value="query.token" placeholder="代币代码" allow-clear style="width: 160px" />
           <a-input v-model:value="query.txid" placeholder="交易哈希" allow-clear style="width: 220px" />
           <a-input v-model:value="query.toAddress" placeholder="到账地址" allow-clear style="width: 220px" />
+          <a-select v-model:value="query.chain" placeholder="链" allow-clear style="width: 140px" @change="() => { query.network = ''; }">
+            <a-select-option v-for="chain in chainList" :key="chain" :value="chain">{{ chain }}</a-select-option>
+          </a-select>
+          <a-select v-model:value="query.network" placeholder="网络" allow-clear style="width: 160px">
+            <a-select-option v-for="network in networkList" :key="network" :value="network">{{ network }}</a-select-option>
+          </a-select>
           <a-select v-model:value="query.status" placeholder="状态" allow-clear style="width: 140px">
             <a-select-option value="confirmed">confirmed</a-select-option>
             <a-select-option value="failed">failed</a-select-option>
@@ -89,7 +118,7 @@ onMounted(fetchList);
       <template #queryActions>
         <a-space>
           <a-button type="primary" @click="() => { query.page = 1; fetchList(); }">查询</a-button>
-          <a-button @click="() => { query.merchantId = ''; query.projectId = ''; query.token = ''; query.status = ''; query.source = ''; query.txid = ''; query.toAddress = ''; query.dateRange = []; query.page = 1; fetchList(); }">重置</a-button>
+          <a-button @click="() => { query.merchantId = ''; query.projectId = ''; query.token = ''; query.status = ''; query.source = ''; query.txid = ''; query.toAddress = ''; query.chain = ''; query.network = ''; query.dateRange = []; query.page = 1; fetchList(); }">重置</a-button>
         </a-space>
       </template>
       <a-table
@@ -105,11 +134,20 @@ onMounted(fetchList);
           showSizeChanger: true,
           onChange: (page:number, pageSize:number) => { query.page = page; query.pageSize = pageSize; fetchList(); },
         }"
-        :scroll="{ x: 1400 }"
+        :scroll="{ x: 1620 }"
       >
         <template #bodyCell="{ column, record }">
           <template v-if="['withdrawalId', 'merchantId', 'projectId', 'txid'].includes(String(column.dataIndex || ''))">
             <CopyTextValue :value="record[column.dataIndex]" />
+          </template>
+          <template v-else-if="column.dataIndex === 'chain'">
+            <a-tag color="blue">{{ String(record.chain || '-').toUpperCase() }}</a-tag>
+          </template>
+          <template v-else-if="column.dataIndex === 'network'">
+            <a-tag color="purple">{{ String(record.network || '-').toUpperCase() }}</a-tag>
+          </template>
+          <template v-else-if="column.dataIndex === 'toAddress'">
+            <AddressToggleValue :value="record.toAddress || ''" short />
           </template>
         </template>
       </a-table>

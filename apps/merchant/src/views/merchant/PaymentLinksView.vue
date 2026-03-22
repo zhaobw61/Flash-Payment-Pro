@@ -1,6 +1,6 @@
 <script setup>
 import { message, Modal } from "ant-design-vue";
-import { computed, onMounted, reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref, watch } from "vue";
 import { merchantApi } from "#/api/core/merchant";
 import { fmtDate } from "#/utils/format";
 import CopyTextValue from "#/views/merchant/components/CopyTextValue.vue";
@@ -35,14 +35,14 @@ const form = reactive({
   projectId: "",
   name: "",
   amount: "10",
-  token: "TRX",
+  token: "",
   redirect: "",
 });
 const editForm = reactive({
   paymentLinkId: "",
   name: "",
   amount: "",
-  token: "TRX",
+  token: "",
   redirect: "",
 });
 
@@ -59,11 +59,19 @@ async function loadProjects() {
   if (!form.projectId && projects.value[0]?.projectId) form.projectId = projects.value[0].projectId;
 }
 
-async function loadTokenOptions() {
+async function loadTokenOptions(scope = {}) {
   try {
-    const resp = await merchantApi.getSystemTokens();
+    const resp = await merchantApi.getSystemTokens({
+      chain: scope.chain || undefined,
+      network: scope.network || undefined,
+    });
     tokenOptions.value = resp?.items || [];
-    if (!form.token && tokenOptions.value[0]?.code) form.token = tokenOptions.value[0].code;
+    if (!tokenOptions.value.some((item) => item.code === form.token)) {
+      form.token = tokenOptions.value[0]?.code || "";
+    }
+    if (!tokenOptions.value.some((item) => item.code === editForm.token)) {
+      editForm.token = tokenOptions.value[0]?.code || "";
+    }
   } catch (error) {
     message.error(error?.message || "加载代币选项失败");
   }
@@ -172,7 +180,7 @@ function copyText(text) {
 }
 
 function openDetail(record) {
-  selectedLink.value = record;
+  selectedLink.value = buildPaymentLinkDetail(record);
   detailOpen.value = true;
 }
 
@@ -185,7 +193,7 @@ function openEditModal(record) {
   editForm.paymentLinkId = String(record?.paymentLinkId || "");
   editForm.name = String(record?.name || "");
   editForm.amount = String(record?.amount || "");
-  editForm.token = String(record?.token || "TRX");
+  editForm.token = String(record?.token || tokenOptions.value[0]?.code || "");
   editForm.redirect = String(record?.redirect || "");
   editOpen.value = true;
 }
@@ -221,13 +229,42 @@ function openCheckoutUrl(url) {
 }
 
 function viewCreatedLinkDetail() {
-  selectedLink.value = createdLink.value;
+  selectedLink.value = buildPaymentLinkDetail(createdLink.value);
   detailOpen.value = true;
+}
+
+function buildPaymentLinkDetail(record = {}) {
+  const project = projectById.value.get(record.projectId) || null;
+  return {
+    paymentLinkId: record.paymentLinkId || "-",
+    projectId: record.projectId || "-",
+    name: record.name || "-",
+    chain: record.chain || project?.chain || "-",
+    network: record.network || project?.network || "-",
+    status: record.status || "-",
+    amount: record.amount || "-",
+    token: record.token || "-",
+    tokenAddress: record.tokenAddress || "-",
+    checkoutUrl: record.checkoutUrl || "-",
+    redirect: record.redirect || "-",
+    createdAt: fmtDate(record.createdAt),
+    updatedAt: fmtDate(record.updatedAt),
+  };
 }
 
 const selectedTokenOption = computed(() =>
   tokenOptions.value.find((item) => item.code === form.token),
 );
+const selectedProject = computed(() =>
+  projects.value.find((item) => item.projectId === form.projectId) || null,
+);
+const projectById = computed(() => {
+  const map = new Map();
+  projects.value.forEach((item) => {
+    map.set(item.projectId, item);
+  });
+  return map;
+});
 
 const tokenSelectOptions = computed(() =>
   tokenOptions.value.map((item) => ({
@@ -245,6 +282,8 @@ const columns = [
   { title: "收款码ID", dataIndex: "paymentLinkId", key: "paymentLinkId", width: 240 },
   { title: "项目ID", dataIndex: "projectId", key: "projectId", width: 200 },
   { title: "名称", dataIndex: "name", key: "name", width: 220 },
+  { title: "链", dataIndex: "chain", key: "chain", width: 90 },
+  { title: "网络", dataIndex: "network", key: "network", width: 110 },
   { title: "金额", dataIndex: "amount", key: "amount", width: 100 },
   { title: "币种", dataIndex: "token", key: "token", width: 90 },
   { title: "状态", dataIndex: "status", key: "status", width: 110 },
@@ -255,9 +294,22 @@ const columns = [
 
 onMounted(async () => {
   await loadProjects();
-  await loadTokenOptions();
+  await loadTokenOptions({
+    chain: selectedProject.value?.chain,
+    network: selectedProject.value?.network,
+  });
   await loadLinks();
 });
+
+watch(
+  () => form.projectId,
+  () => {
+    loadTokenOptions({
+      chain: selectedProject.value?.chain,
+      network: selectedProject.value?.network,
+    });
+  },
+);
 </script>
 
 <template>
@@ -314,13 +366,19 @@ onMounted(async () => {
           :data-source="links"
           :loading="loading"
           row-key="paymentLinkId"
-          :scroll="{ x: 1750 }"
+          :scroll="{ x: 1930 }"
           :pagination="linkPagination"
           @change="handleTableChange"
         >
           <template #bodyCell="{ column, record }">
             <template v-if="['paymentLinkId', 'projectId'].includes(column.key)">
               <CopyTextValue :value="record[column.key]" />
+            </template>
+            <template v-else-if="column.key === 'chain'">
+              <a-tag color="blue">{{ String(record.chain || '-').toUpperCase() }}</a-tag>
+            </template>
+            <template v-else-if="column.key === 'network'">
+              <a-tag color="purple">{{ String(record.network || '-').toUpperCase() }}</a-tag>
             </template>
             <template v-else-if="column.key === 'status'">
               <a-tag :color="record.status === 'active' ? 'green' : 'default'">{{ record.status }}</a-tag>
@@ -366,6 +424,11 @@ onMounted(async () => {
                 v-model:value="form.projectId"
                 :options="projects.map((x) => ({ label: `${x.name} (${x.projectId})`, value: x.projectId }))"
               />
+            </a-form-item>
+          </a-col>
+          <a-col :xs="24" :md="12">
+            <a-form-item label="链路上下文">
+              <a-input :value="selectedProject ? `${selectedProject.chain || '-'} / ${selectedProject.network || '-'}` : '-'" disabled />
             </a-form-item>
           </a-col>
           <a-col :xs="24" :md="12">

@@ -13,12 +13,14 @@
 1. `docs/common/product-overview.md`
 2. `docs/common/system-architecture.md`
 3. `docs/common/admin-console.md`
-4. `docs/common/vercel-github-auto-deploy.md`
-5. `docs/step1/contract-design.md`
-6. `docs/step1/sharedpayment-method-guide.md`
-7. `docs/step2-3/acceptance-manual.md`
-8. `docs/step2-3/step2-step3-acceptance.md`
-9. `docs/step4/step4-webhook-acceptance.md`
+4. `docs/common/cross-chain-refactor-plan.md`
+5. `docs/common/cross-chain-progress.md`
+6. `docs/common/vercel-github-auto-deploy.md`
+7. `docs/step1/contract-design.md`
+8. `docs/step1/sharedpayment-method-guide.md`
+9. `docs/step2-3/acceptance-manual.md`
+10. `docs/step2-3/step2-step3-acceptance.md`
+11. `docs/step4/step4-webhook-acceptance.md`
 
 `ARCHIVE（历史归档，不作为开发依据）`：
 
@@ -30,8 +32,10 @@
 
 1. `docs/common/product-overview.md`：产品范围与角色职责
 2. `docs/common/system-architecture.md`：系统架构（当前实现 + 演进建议）
-3. `docs/common/vercel-github-auto-deploy.md`：`apps/*` 自动部署
-4. `docs/common/admin-console.md`：管理端功能与登录
+3. `docs/common/cross-chain-refactor-plan.md`：跨链重构拆分步骤
+4. `docs/common/cross-chain-progress.md`：跨链重构进度追踪
+5. `docs/common/vercel-github-auto-deploy.md`：`apps/*` 自动部署
+6. `docs/common/admin-console.md`：管理端功能与登录
 
 Step 1（合约）：
 
@@ -66,3 +70,10 @@ Step 4（Webhook）：
 4. 三端地址组件与长文本复制组件显示口径：见 `docs/common/product-overview.md`。
 5. 性能与 PM2 多进程口径：见 `docs/common/system-architecture.md`、`docs/common/admin-console.md` 与 `docs/step2-3/api-spec.md`。
 6. API 环境变量补齐与 `.env.example` 对齐：见 `README.md` 与 `services/api/.env.example`。
+7. API 运行模板与命令：见 `services/api/.env.example`、`README.md`、`services/api/README.md`。
+
+## 5. 2026-03-22 跨链重构文档索引
+
+1. 执行拆分：见 `docs/common/cross-chain-refactor-plan.md`。
+2. 当前进度：见 `docs/common/cross-chain-progress.md`。
+3. 当前结论：后续不继续沿“按链扩张 env”的方式演进，而是重构为“环境只分 test/prod，链网络配置入库，业务按 adapter 驱动”。

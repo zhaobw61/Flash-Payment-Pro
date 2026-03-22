@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 import { message } from 'ant-design-vue';
 
 import { adminApi } from '#/api';
@@ -8,6 +8,7 @@ import QueryTableSection from './components/QueryTableSection.vue';
 
 const loading = ref(false);
 const items = ref<any[]>([]);
+const chainOptions = ref<any[]>([]);
 const editOpen = ref(false);
 const editSaving = ref(false);
 const editModel = reactive({
@@ -23,6 +24,16 @@ const editModel = reactive({
 
 const query = reactive({
   includeInactive: true,
+  chain: '',
+  network: '',
+});
+
+const chainList = computed(() => [...new Set((chainOptions.value || []).map((item) => String(item.chain || '').trim()).filter(Boolean))]);
+const networkList = computed(() => {
+  const chain = String(query.chain || '').trim();
+  const items = chainOptions.value || [];
+  const filtered = chain ? items.filter((item) => String(item.chain || '').trim() === chain) : items;
+  return [...new Set(filtered.map((item) => String(item.network || '').trim()).filter(Boolean))];
 });
 
 const columns = [
@@ -42,11 +53,18 @@ async function fetchList() {
   try {
     const data = await adminApi.listTokenOptions({
       includeInactive: String(query.includeInactive),
+      chain: query.chain || undefined,
+      network: query.network || undefined,
     });
     items.value = data.items || [];
   } finally {
     loading.value = false;
   }
+}
+
+async function loadChainOptions() {
+  const data = await adminApi.listChainNetworks({ includeInactive: true });
+  chainOptions.value = data?.items || [];
 }
 
 function openEdit(record: any) {
@@ -82,6 +100,7 @@ async function submitEdit() {
 }
 
 onMounted(fetchList);
+onMounted(loadChainOptions);
 </script>
 
 <template>
@@ -90,6 +109,12 @@ onMounted(fetchList);
       <template #query>
         <a-space wrap>
           <a-switch v-model:checked="query.includeInactive" checked-children="含停用" un-checked-children="仅启用" />
+          <a-select v-model:value="query.chain" placeholder="链" allow-clear style="width: 140px" @change="() => { query.network = ''; fetchList(); }">
+            <a-select-option v-for="chain in chainList" :key="chain" :value="chain">{{ chain }}</a-select-option>
+          </a-select>
+          <a-select v-model:value="query.network" placeholder="网络" allow-clear style="width: 160px" @change="fetchList">
+            <a-select-option v-for="network in networkList" :key="network" :value="network">{{ network }}</a-select-option>
+          </a-select>
         </a-space>
       </template>
       <template #queryActions>
@@ -171,4 +196,3 @@ onMounted(fetchList);
     </FormActionModal>
   </div>
 </template>
-

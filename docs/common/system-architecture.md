@@ -79,6 +79,9 @@ node services/api/src/scanner.js
 
 ## 6. 演进建议（非当前范围）
 
-1. 多链扩展（主网与其他链）按适配器拆分 scanner。
-2. Webhook 自动重试队列与退避策略可后续加入；当前仅实现 delivery 领取执行与手动重试。
-3. 指标与告警系统接入（扫块失败率、回调失败率、堆积量）。
+1. 已确认后续按“跨链平台”直接重构，不再沿“每条链一套 env”的方式继续扩张。
+2. 详细拆分步骤见 `docs/common/cross-chain-refactor-plan.md`。
+3. 当前执行进度见 `docs/common/cross-chain-progress.md`。
+4. 多链扩展将通过 adapter 与多任务 scanner 落地，扫描任务需按 `chain + network + contractType + contractAddress` 独立运行。
+5. Webhook 自动重试队列与更完整退避策略可在跨链重构稳定后继续增强。
+6. 指标与告警系统接入（扫块失败率、回调失败率、堆积量）仍建议后续补齐。

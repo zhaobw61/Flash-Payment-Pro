@@ -1,11 +1,15 @@
 import TronWeb from "tronweb";
-import { env } from "../config/env.js";
-import { getNativeTokenProfile, loadTokenOptionsConfig } from "../config/tokenOptions.js";
+import { createPaymentAdapter } from "../adapters/index.js";
+import { getChainNetworkConfig } from "../services/ChainConfigService.js";
 
-const TRON_CHAIN_ID = "3448148188";
+const TRON_NATIVE_BASE58 = "T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb";
+const TRON_NATIVE_HEX = "410000000000000000000000000000000000000000";
+const EVM_NATIVE_ZERO = "0x0000000000000000000000000000000000000000";
 
-function nativeTokenAddress() {
-  return getNativeTokenProfile().contractAddress;
+function isNativeTokenAlias(value) {
+  const input = String(value || "").trim().toLowerCase();
+  if (!input) return false;
+  return [TRON_NATIVE_BASE58, TRON_NATIVE_HEX, EVM_NATIVE_ZERO, "trx"].includes(input);
 }
 
 function asRequiredString(value, field) {
@@ -29,48 +33,22 @@ function asUnixSeconds(value, field) {
   return seconds;
 }
 
-function resolveTokenAddressByCode(value) {
-  const input = inputUpper(String(value || "").trim());
-  if (!input) return "";
-  const config = loadTokenOptionsConfig();
-  const hit = (config.defaultTokens || []).find((item) => {
-    const code = inputUpper(item?.code);
-    const symbol = inputUpper(item?.symbol);
-    return input === code || input === symbol;
-  });
-  return String(hit?.contractAddress || "").trim();
-}
-
 function normalizeTokenAddress(token, tokenAddress) {
-  const native = getNativeTokenProfile();
   const input = String(token ?? "").trim();
   const inputAddress = String(tokenAddress ?? "").trim();
-  const inputLower = input.toLowerCase();
-  const inputAddressLower = inputAddress.toLowerCase();
-  if (!input || inputUpper(input) === native.code || inputUpper(input) === native.symbol) {
-    return nativeTokenAddress();
+  if (!input && !inputAddress) {
+    return TRON_NATIVE_BASE58;
   }
-  if (native.aliases.map((item) => String(item || "").toLowerCase()).includes(inputLower)) {
-    return nativeTokenAddress();
+  if (isNativeTokenAlias(input) || isNativeTokenAlias(inputAddress)) {
+    return TRON_NATIVE_BASE58;
   }
-  if (native.aliases.map((item) => String(item || "").toLowerCase()).includes(inputAddressLower)) {
-    return nativeTokenAddress();
+  if (isValidTronAddress(inputAddress)) {
+    return normalizeTronAddress(inputAddress);
   }
-  const configuredByCode = resolveTokenAddressByCode(input) || resolveTokenAddressByCode(inputAddress);
-  if (configuredByCode && isValidTronAddress(configuredByCode)) {
-    return normalizeTronAddress(configuredByCode);
+  if (isValidTronAddress(input)) {
+    return normalizeTronAddress(input);
   }
-  if (!isValidTronAddress(input)) {
-    if (isValidTronAddress(inputAddress)) {
-      return normalizeTronAddress(inputAddress);
-    }
-    throw new Error("token must be TRX/token code or a valid Tron address");
-  }
-  return normalizeTronAddress(input);
-}
-
-function inputUpper(value) {
-  return String(value || "").toUpperCase();
+  throw new Error("token must be native token alias or a valid Tron token address");
 }
 
 function assertAddress(value, field) {
@@ -119,7 +97,7 @@ export function normalizeSharedPaymentRequest(params = {}) {
   assertAddress(contractAddress, "contractAddress");
 
   return {
-    chainId: TRON_CHAIN_ID,
+    chainId: String(params.chainId || "").trim(),
     contractAddress,
     request,
   };
@@ -146,12 +124,42 @@ export function buildPaymentHash(params) {
   return TronWeb.utils.ethersUtils.keccak256(encoded);
 }
 
-export function signPaymentRequest(params) {
-  const privateKey = env.tronSignerPrivateKey;
+export function signPaymentRequest(params, options = {}) {
+  const privateKey = String(options.privateKey || "").trim();
   if (!privateKey) {
-    throw new Error("TRON_SIGNER_PRIVATE_KEY is required for shared payment signing");
+    throw new Error("signerPrivateKey is required for shared payment signing");
   }
 
   const paymentHash = buildPaymentHash(params);
   return TronWeb.Trx.signString(paymentHash.replace(/^0x/, ""), privateKey, true);
+}
+
+export function normalizePaymentRequestWithProject(project, params = {}) {
+  const adapter = createPaymentAdapter({
+    chain: project?.chain || "tron",
+    network: project?.network || "",
+    family: project?.family || project?.chain || "tron",
+  });
+  return adapter.normalizePaymentRequest(params);
+}
+
+export async function signProjectPaymentRequest(project, params = {}) {
+  const chain = String(project?.chain || "tron").trim();
+  const network = String(project?.network || "").trim();
+  const networkConfig = await getChainNetworkConfig(chain, network, {
+    includeInactive: true,
+    includeSensitive: true,
+  });
+  const signerPrivateKey = String(networkConfig?.signerPrivateKey || networkConfig?.writePrivateKey || "").trim();
+  if (!signerPrivateKey) {
+    throw new Error(`signerPrivateKey is not configured in chain config center for ${chain}/${network}`);
+  }
+
+  const adapter = createPaymentAdapter({
+    chain,
+    network,
+    family: project?.family || project?.chain || "tron",
+    signerPrivateKey,
+  });
+  return adapter.signPaymentRequest(params);
 }

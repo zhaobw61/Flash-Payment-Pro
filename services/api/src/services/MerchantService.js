@@ -1,6 +1,29 @@
 import { MerchantModel } from "../models/index.js";
 import { newId } from "../utils/id.js";
+import { createChainAdapter } from "../adapters/index.js";
 import { env } from "../config/env.js";
+import { getDefaultChainNetwork } from "./ChainConfigService.js";
+
+function normalizeChainFamily(chain) {
+  const family = String(chain || "").trim().toLowerCase();
+  if (["eth", "ethereum", "bsc", "evm"].includes(family)) return "evm";
+  return family;
+}
+
+function normalizeWalletAddress(walletAddress, chain) {
+  const input = String(walletAddress || "").trim();
+  if (!input) return "";
+  try {
+    const family = normalizeChainFamily(chain);
+    const adapter = createChainAdapter({
+      chain: String(chain || family).trim() || family,
+      family,
+    });
+    return adapter.normalizeAddress(input);
+  } catch {
+    return input;
+  }
+}
 
 /**
  * 按钱包查找商户，不存在则自动创建。
@@ -10,15 +33,20 @@ import { env } from "../config/env.js";
  */
 export async function findOrCreateByWallet(walletAddress, chain) {
   const now = new Date().toISOString();
-  const walletKey = `${chain}:${walletAddress}`.toLowerCase();
+  const normalizedChain = String(chain || "").trim().toLowerCase() || String((await getDefaultChainNetwork())?.chain || "").trim().toLowerCase();
+  if (!normalizedChain) {
+    throw new Error("chain is required");
+  }
+  const normalizedWalletAddress = normalizeWalletAddress(walletAddress, normalizedChain);
+  const walletKey = `${normalizedChain}:${normalizedWalletAddress}`.toLowerCase();
 
   const result = await MerchantModel.findOneAndUpdate(
     { walletKey },
     {
       $setOnInsert: {
         merchantId: newId("mch"),
-        walletAddress,
-        walletChain: chain,
+        walletAddress: normalizedWalletAddress,
+        walletChain: normalizedChain,
         walletKey,
         tier: "normal",
         status: "active",

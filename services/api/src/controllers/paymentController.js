@@ -9,7 +9,8 @@ import {
 import { listDeliveries } from "../services/WebhookService.js";
 import { getPlatformSupportSettings } from "../services/SystemSettingService.js";
 import { getProjectsByIds } from "../services/ProjectService.js";
-import { createChallenge, verifyTronSignature } from "../services/AuthService.js";
+import { createChallenge, verifyWalletSignature } from "../services/AuthService.js";
+import { resolveChainNetworkScope } from "../services/ChainConfigService.js";
 
 export async function getPaymentList(req, res) {
   return ok(res, await listPayments(req.query || {}, req.merchant.merchantId));
@@ -27,10 +28,10 @@ export async function getPublicPaymentHistory(req, res) {
 
 export async function postPublicPaymentHistoryChallenge(req, res) {
   const walletAddress = String(req.body?.walletAddress || "").trim();
-  const chain = String(req.body?.chain || "tron").trim() || "tron";
   if (!walletAddress) return fail(res, 3001, "walletAddress is required");
+  const scope = await resolveChainNetworkScope(req.body?.chain, req.body?.network, { includeInactive: false });
   return ok(res, {
-    challenge: await createChallenge(walletAddress, chain, "payment_history"),
+    challenge: await createChallenge(walletAddress, scope.chain, scope.network, "payment_history"),
   });
 }
 
@@ -38,23 +39,36 @@ export async function postSignedPaymentHistory(req, res) {
   const walletAddress = String(req.body?.walletAddress || "").trim();
   const message = String(req.body?.message || "").trim();
   const signature = String(req.body?.signature || "").trim();
-  const chain = String(req.body?.chain || "tron").trim() || "tron";
+  const scope = await resolveChainNetworkScope(req.body?.chain, req.body?.network, { includeInactive: false });
 
   if (!walletAddress || !message || !signature) {
     return fail(res, 3001, "walletAddress/message/signature are required");
   }
 
-  const valid = await verifyTronSignature(message, signature, walletAddress, "payment_history");
+  const valid = await verifyWalletSignature(
+    message,
+    signature,
+    walletAddress,
+    scope.chain,
+    scope.network,
+    "payment_history",
+  );
   if (!valid) return fail(res, 3002, "invalid signature", {}, 401);
 
-  const pageData = await listPublicPaymentsByPayer({ ...(req.body || {}), payer: walletAddress });
+  const pageData = await listPublicPaymentsByPayer({
+    ...(req.body || {}),
+    chain: scope.chain,
+    network: scope.network,
+    payer: walletAddress,
+  });
   const projectIds = [...new Set((pageData.items || []).map((item) => item.projectId).filter(Boolean))];
   const projects = await getProjectsByIds(projectIds);
   const projectMap = new Map(projects.filter(Boolean).map((item) => [item.projectId, item]));
   const platformSupport = await getPlatformSupportSettings();
 
   return ok(res, {
-    chain,
+    chain: scope.chain,
+    network: scope.network,
     ...pageData,
     items: (pageData.items || []).map((item) => {
       const project = projectMap.get(item.projectId);

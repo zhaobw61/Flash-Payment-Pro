@@ -22,12 +22,18 @@ export async function validateSerialNo(projectId, serialNo) {
 export async function createOrder(payload, merchantId) {
   const orderId = newId("ord");
   const now = new Date().toISOString();
+  const token = String(payload.token || "").trim().toUpperCase();
+  const tokenDecimals = Number(payload.tokenDecimals ?? 0);
   const order = {
     orderId,
     merchantId,
     projectId: payload.projectId,
+    chain: payload.chain,
+    network: payload.network,
     merchantOrderNo: payload.merchantOrderNo,
-    token: payload.token || "TRX",
+    token,
+    tokenAddress: payload.tokenAddress || "",
+    tokenDecimals: Number.isFinite(tokenDecimals) && tokenDecimals >= 0 ? tokenDecimals : 0,
     displayAmount: payload.amount,
     amount: payload.amount,
     amountSun: payload.amountSun,
@@ -49,6 +55,8 @@ export async function createOrder(payload, merchantId) {
  */
 export async function listOrders(filters = {}, merchantId) {
   const query = { merchantId };
+  if (filters.chain) query.chain = String(filters.chain).trim();
+  if (filters.network) query.network = String(filters.network).trim();
   if (filters.projectId) query.projectId = filters.projectId;
   if (filters.status) query.status = filters.status;
 

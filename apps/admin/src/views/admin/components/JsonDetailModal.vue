@@ -13,9 +13,11 @@ const props = withDefaults(
     title: string;
     value?: unknown;
     width?: number | string;
+    showRaw?: boolean;
   }>(),
   {
     width: 760,
+    showRaw: false,
   },
 );
 
@@ -24,6 +26,17 @@ const emit = defineEmits<{
 }>();
 
 const text = computed(() => fmtJson(props.value));
+
+const hiddenKeys = new Set([
+  '_id',
+  '__v',
+  'rawEvent',
+  'payload',
+  'requestBody',
+  'responseBody',
+  'headers',
+  'payerKey',
+]);
 
 const labelMap: Record<string, string> = {
   orderId: '订单ID',
@@ -86,12 +99,12 @@ function normalizeObject(input: unknown): Record<string, unknown> {
 const fields = computed(() => {
   const obj = normalizeObject(props.value);
   return Object.entries(obj)
-    .filter(([, value]) => value !== undefined)
+    .filter(([key, value]) => value !== undefined && !hiddenKeys.has(key) && (value === null || typeof value !== 'object'))
     .map(([key, value]) => ({
       key,
       label: humanizeKey(key),
-      value: value === null ? '-' : typeof value === 'object' ? fmtJson(value) : String(value),
-      isAddress: value !== null && typeof value !== 'object' && isTronAddressLike(String(value)),
+      value: value === null ? '-' : String(value),
+      isAddress: value !== null && isTronAddressLike(String(value)),
     }));
 });
 
@@ -109,7 +122,7 @@ function updateOpen(value: boolean) {
         <CopyTextValue v-else :value="item.value" :short="String(item.value || '').length > 24" />
       </a-descriptions-item>
     </a-descriptions>
-    <a-collapse style="margin-top: 12px">
+    <a-collapse v-if="showRaw" style="margin-top: 12px">
       <a-collapse-panel key="raw" header="查看原始 JSON">
         <pre class="json-block">{{ text }}</pre>
       </a-collapse-panel>

@@ -1,10 +1,13 @@
 <script setup>
 import axios from "axios";
 import QRCode from "qrcode";
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
+import { useWalletStore } from "../stores/wallet";
+
+const walletStore = useWalletStore();
 
 const form = reactive({
-  apiBase: "http://localhost:3000",
+  apiBase: import.meta.env.VITE_API_BASE_URL || "http://localhost:3000",
   merchantWallet: "TKdQiH76JBQuUnhA8Ak8D8w2YWhR7xeWdj",
   merchantChain: "tron",
   projectId: "",
@@ -34,6 +37,8 @@ const tokenLoading = ref(false);
 const fixedLinkId = ref("");
 const fixedHint = ref("");
 let pollTimer = null;
+const activeChain = computed(() => walletStore.currentChainScope);
+const activeChainLabel = computed(() => walletStore.currentChainLabel || "TronNile");
 
 const orderActions = [
   { key: "createProject", label: "1. 创建项目" },
@@ -73,7 +78,7 @@ function requestClient() {
 function merchantHeaders() {
   return {
     "x-merchant-wallet": form.merchantWallet.trim(),
-    "x-merchant-chain": form.merchantChain.trim() || "tron",
+    "x-merchant-chain": activeChain.value.chain || form.merchantChain.trim() || "tron",
   };
 }
 
@@ -82,7 +87,11 @@ async function loadTokenOptions() {
   tokenLoading.value = true;
   try {
     const { data } = await client.get("/api/system/tokens", {
-      params: { includeInactive: true },
+      params: {
+        includeInactive: true,
+        chain: activeChain.value.chain,
+        network: activeChain.value.network,
+      },
     });
     if (data.code !== 0) throw new Error(data.message || "加载代币失败");
     tokenOptions.value = Array.isArray(data?.data?.items) ? data.data.items : [];
@@ -91,7 +100,11 @@ async function loadTokenOptions() {
     if (!activeCodes.includes(form.token)) {
       form.token = activeCodes.includes("TRX") ? "TRX" : (activeCodes[0] || "");
     }
-    pushLog("加载代币配置成功", { count: tokenOptions.value.length });
+    pushLog("加载代币配置成功", {
+      chain: activeChain.value.chain,
+      network: activeChain.value.network,
+      count: tokenOptions.value.length,
+    });
   } finally {
     tokenLoading.value = false;
   }
@@ -150,8 +163,8 @@ async function createProject() {
     {
       name: `验收项目-${new Date().toISOString().slice(11, 19)}`,
       mode: "shared",
-      chain: "tron",
-      network: "nile",
+      chain: activeChain.value.chain,
+      network: activeChain.value.network,
     },
     { headers: merchantHeaders() },
   );
@@ -385,10 +398,22 @@ onBeforeUnmount(() => {
 });
 
 onMounted(() => {
+  walletStore.hydrate();
+  form.merchantChain = activeChain.value.chain;
   loadTokenOptions().catch((error) => {
     pushLog("加载代币配置失败", { message: error.message });
   });
 });
+
+watch(
+  () => activeChain.value.key,
+  () => {
+    form.merchantChain = activeChain.value.chain;
+    loadTokenOptions().catch((error) => {
+      pushLog("加载代币配置失败", { message: error.message });
+    });
+  },
+);
 </script>
 
 <template>
@@ -399,9 +424,11 @@ onMounted(() => {
         <div class="grid gap-3">
           <label class="field"><span>API Base</span><input v-model="form.apiBase" /></label>
           <label class="field"><span>Merchant Wallet</span><input v-model="form.merchantWallet" /></label>
-          <label class="field"><span>Merchant Chain</span><input v-model="form.merchantChain" /></label>
+          <label class="field"><span>Merchant Chain</span><input :value="activeChain.chain" readonly /></label>
+          <label class="field"><span>Merchant Network</span><input :value="activeChain.network" readonly /></label>
           <label class="field"><span>Project ID</span><input v-model="form.projectId" /></label>
         </div>
+        <p class="muted">当前联调网络跟随顶部钱包网络选择：{{ activeChainLabel }}</p>
       </div>
 
       <div class="card">

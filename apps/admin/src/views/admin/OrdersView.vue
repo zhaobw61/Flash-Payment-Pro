@@ -23,6 +23,8 @@ const columns = [
   { title: '商户ID', dataIndex: 'merchantId', width: 160 },
   { title: '项目ID', dataIndex: 'projectId', width: 180 },
   { title: '商户单号', dataIndex: 'merchantOrderNo', width: 180 },
+  { title: '链', dataIndex: 'chain', width: 90 },
+  { title: '网络', dataIndex: 'network', width: 110 },
   { title: '金额', dataIndex: 'amount', width: 100 },
   { title: '代币', dataIndex: 'token', width: 90 },
   { title: '状态', dataIndex: 'status', width: 100 },
@@ -80,11 +82,17 @@ onMounted(fetchList);
           showSizeChanger: true,
           onChange: (page:number, pageSize:number) => { query.page = page; query.pageSize = pageSize; fetchList(); },
         }"
-        :scroll="{ x: 1200 }"
+        :scroll="{ x: 1380 }"
       >
         <template #bodyCell="{ column, record }">
           <template v-if="['orderId', 'merchantId', 'projectId', 'merchantOrderNo'].includes(String(column.dataIndex || ''))">
             <CopyTextValue :value="record[column.dataIndex]" :short="String(column.dataIndex) !== 'merchantOrderNo'" />
+          </template>
+          <template v-else-if="column.dataIndex === 'chain'">
+            <a-tag color="blue">{{ String(record.chain || '-').toUpperCase() }}</a-tag>
+          </template>
+          <template v-else-if="column.dataIndex === 'network'">
+            <a-tag color="purple">{{ String(record.network || '-').toUpperCase() }}</a-tag>
           </template>
         </template>
       </a-table>

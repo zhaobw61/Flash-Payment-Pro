@@ -14,6 +14,8 @@
     "dev:all": "node scripts/dev-runner.mjs all",
     "dev:core": "node scripts/dev-runner.mjs core",
     "dev:clients": "node scripts/dev-runner.mjs clients",
+    "status": "node scripts/network-status.mjs services/api/.env",
+    "doctor": "node scripts/network-doctor.mjs services/api/.env",
     "dev:api": "npm run dev -w @flash-payment/api",
     "dev:scanner": "npm run scanner:dev -w @flash-payment/api",
     "pm2:start": "pm2 start ecosystem.config.cjs",
@@ -33,6 +35,7 @@
     "build:merchant": "corepack pnpm -C apps/merchant run build",
     "build:admin": "corepack pnpm -C apps/admin run build",
     "build:contracts": "npm run build -w @flash-payment/contracts-tron",
+    "build:clients": "npm run build:web && npm run build:merchant && npm run build:admin",
     "build:all": "npm run build:web && npm run build:merchant && npm run build:admin && npm run build:contracts",
     "check:web": "npm run check -w @flash-payment/web",
     "check:merchant": "corepack pnpm -C apps/merchant run check",
@@ -41,7 +44,9 @@
     "check:all": "npm run check:api && npm run check:web && npm run check:merchant && npm run check:admin && npm run check:contracts",
     "sync:tron-artifacts": "node scripts/sync-tron-artifacts.mjs",
     "deploy:shared-contract": "node contracts/tron/scripts/deploySharedContract.js",
+    "verify:shared-contract": "node contracts/tron/scripts/verifyDeploymentConfig.js",
     "migrate:shared-contract": "node services/api/scripts/replaceSharedContractAddress.mjs",
+    "repair:auth-indexes": "node services/api/scripts/repairAuthIndexes.mjs",
     "demo:api": "node services/api/scripts/demo-flow.mjs",
     "check:api": "find services/api/src -name '*.js' -print0 | xargs -0 -n1 node --check"
   }

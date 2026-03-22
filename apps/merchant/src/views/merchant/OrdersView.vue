@@ -1,6 +1,6 @@
 <script setup>
 import { message } from "ant-design-vue";
-import { computed, onMounted, reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref, watch } from "vue";
 import { merchantApi } from "#/api/core/merchant";
 import { fmtDate } from "#/utils/format";
 import CopyTextValue from "#/views/merchant/components/CopyTextValue.vue";
@@ -34,7 +34,7 @@ const createForm = reactive({
   projectId: "",
   merchantOrderNo: `MO-${Date.now()}`,
   amount: "0.01",
-  token: "TRX",
+  token: "",
   redirect: "",
 });
 
@@ -51,11 +51,16 @@ async function loadProjects() {
   if (!createForm.projectId && projects.value[0]?.projectId) createForm.projectId = projects.value[0].projectId;
 }
 
-async function loadTokenOptions() {
+async function loadTokenOptions(scope = {}) {
   try {
-    const resp = await merchantApi.getSystemTokens();
+    const resp = await merchantApi.getSystemTokens({
+      chain: scope.chain || undefined,
+      network: scope.network || undefined,
+    });
     tokenOptions.value = resp?.items || [];
-    if (!createForm.token && tokenOptions.value[0]?.code) createForm.token = tokenOptions.value[0].code;
+    if (!tokenOptions.value.some((item) => item.code === createForm.token)) {
+      createForm.token = tokenOptions.value[0]?.code || "";
+    }
   } catch (error) {
     message.error(error?.message || "加载代币选项失败");
   }
@@ -121,7 +126,7 @@ async function refreshStatus(orderId) {
 }
 
 function openOrderDetail(record) {
-  selectedOrder.value = record;
+  selectedOrder.value = buildOrderDetail(record);
   detailOpen.value = true;
 }
 
@@ -143,8 +148,28 @@ function continueCreate() {
 }
 
 function viewCreatedOrder() {
-  selectedOrder.value = createdOrder.value;
+  selectedOrder.value = buildOrderDetail(createdOrder.value);
   detailOpen.value = true;
+}
+
+function buildOrderDetail(record = {}) {
+  const project = projectById.value.get(record.projectId) || null;
+  return {
+    orderId: record.orderId || "-",
+    projectId: record.projectId || "-",
+    merchantOrderNo: record.merchantOrderNo || "-",
+    chain: record.chain || project?.chain || "-",
+    network: record.network || project?.network || "-",
+    status: record.status || "-",
+    amount: record.amount || "-",
+    token: record.token || "-",
+    tokenAddress: record.tokenAddress || "-",
+    paymentUrl: record.paymentUrl || "-",
+    redirect: record.redirect || "-",
+    createdAt: fmtDate(record.createdAt),
+    updatedAt: fmtDate(record.updatedAt),
+    confirmedAt: fmtDate(record.confirmedAt),
+  };
 }
 
 function openPaymentPage(url) {
@@ -168,6 +193,16 @@ function resetFilters() {
 const selectedTokenOption = computed(() =>
   tokenOptions.value.find((item) => item.code === createForm.token),
 );
+const selectedProject = computed(() =>
+  projects.value.find((item) => item.projectId === createForm.projectId) || null,
+);
+const projectById = computed(() => {
+  const map = new Map();
+  projects.value.forEach((item) => {
+    map.set(item.projectId, item);
+  });
+  return map;
+});
 
 const tokenSelectOptions = computed(() =>
   tokenOptions.value.map((item) => ({
@@ -182,6 +217,8 @@ const columns = [
   { title: "订单ID", dataIndex: "orderId", key: "orderId", width: 240 },
   { title: "项目ID", dataIndex: "projectId", key: "projectId", width: 220 },
   { title: "商户单号", dataIndex: "merchantOrderNo", key: "merchantOrderNo", width: 220 },
+  { title: "链", dataIndex: "chain", key: "chain", width: 90 },
+  { title: "网络", dataIndex: "network", key: "network", width: 110 },
   { title: "金额", dataIndex: "amount", key: "amount", width: 120 },
   { title: "币种", dataIndex: "token", key: "token", width: 100 },
   { title: "状态", dataIndex: "status", key: "status", width: 110 },
@@ -191,9 +228,22 @@ const columns = [
 
 onMounted(async () => {
   await loadProjects();
-  await loadTokenOptions();
+  await loadTokenOptions({
+    chain: selectedProject.value?.chain,
+    network: selectedProject.value?.network,
+  });
   await loadOrders();
 });
+
+watch(
+  () => createForm.projectId,
+  () => {
+    loadTokenOptions({
+      chain: selectedProject.value?.chain,
+      network: selectedProject.value?.network,
+    });
+  },
+);
 </script>
 
 <template>
@@ -250,13 +300,19 @@ onMounted(async () => {
           :data-source="orders"
           :loading="loading"
           row-key="orderId"
-          :scroll="{ x: 1480 }"
+          :scroll="{ x: 1680 }"
           :pagination="orderPagination"
           @change="handleTableChange"
         >
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'orderId' || column.key === 'projectId' || column.key === 'merchantOrderNo'">
               <CopyTextValue :value="record[column.key]" :short="column.key !== 'merchantOrderNo'" />
+            </template>
+            <template v-else-if="column.key === 'chain'">
+              <a-tag color="blue">{{ String(record.chain || '-').toUpperCase() }}</a-tag>
+            </template>
+            <template v-else-if="column.key === 'network'">
+              <a-tag color="purple">{{ String(record.network || '-').toUpperCase() }}</a-tag>
             </template>
             <template v-else-if="column.key === 'status'">
               <a-tag :color="record.status === 'confirmed' ? 'green' : 'orange'">{{ record.status }}</a-tag>
@@ -290,6 +346,11 @@ onMounted(async () => {
                 v-model:value="createForm.projectId"
                 :options="projects.map((x) => ({ label: `${x.name} (${x.projectId})`, value: x.projectId }))"
               />
+            </a-form-item>
+          </a-col>
+          <a-col :xs="24" :md="12">
+            <a-form-item label="链路上下文">
+              <a-input :value="selectedProject ? `${selectedProject.chain || '-'} / ${selectedProject.network || '-'}` : '-'" disabled />
             </a-form-item>
           </a-col>
           <a-col :xs="24" :md="12">

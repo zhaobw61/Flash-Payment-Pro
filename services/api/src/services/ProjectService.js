@@ -1,7 +1,8 @@
 import { MerchantModel, ProjectModel } from "../models/index.js";
 import { newId } from "../utils/id.js";
-import { env } from "../config/env.js";
 import { packPage, parsePagination } from "../utils/pagination.js";
+import { getDefaultChainNetwork, listChainContracts } from "./ChainConfigService.js";
+import { env } from "../config/env.js";
 
 const SHARED_PROJECT_MODE = "shared";
 const PROJECT_UPDATE_FIELDS = [
@@ -124,14 +125,30 @@ export async function createProject(payload, merchant) {
   await checkProjectCreateRateLimit(merchant.merchantId);
   await checkProjectQuota(merchant);
 
+  const defaultNetwork = await getDefaultChainNetwork();
+  const chain = String(payload.chain || defaultNetwork.chain || "tron").trim();
+  const network = String(payload.network || defaultNetwork.network || "").trim();
+  const contracts = await listChainContracts({ includeInactive: false, chain, network });
+  const sharedContract = contracts.find((item) => item.contractType === "shared_payment");
+  const contractAddress = String(payload.contractAddress || sharedContract?.address || "").trim();
+
+  if (!contractAddress) {
+    throw createServiceError(
+      `shared payment contract is not configured for ${chain || "unknown"}/${network || "unknown"}`,
+      5003,
+      500,
+    );
+  }
+
   const projectId = payload.projectId || newId("proj");
   const now = new Date().toISOString();
   const project = {
     projectId,
     merchantId: merchant.merchantId,
     name: payload.name,
-    chain: payload.chain || "tron",
-    network: payload.network || "nile",
+    chain,
+    network,
+    contractType: payload.contractType || sharedContract?.contractType || "shared_payment",
     mode: SHARED_PROJECT_MODE,
     status: "active",
     webhookUrl: payload.webhookUrl || "",
@@ -141,7 +158,7 @@ export async function createProject(payload, merchant) {
     supportTelegram: payload.supportTelegram || "",
     signerAddress: payload.signerAddress || merchant.walletAddress,
     recipientAddress: payload.recipientAddress || merchant.walletAddress,
-    contractAddress: payload.contractAddress || env.tronSharedContractAddress,
+    contractAddress,
     createdAt: now,
     updatedAt: now,
   };

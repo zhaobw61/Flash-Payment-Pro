@@ -9,6 +9,7 @@ import { WebhookDeliveryModel, WebhookModel } from "./webhookModels.js";
 import { ScannerBatchModel, ScannerCursorModel, ScannerLockModel } from "./scannerModels.js";
 import { SystemSettingModel } from "./systemModels.js";
 import { PublicRateLimitModel } from "./rateLimitModels.js";
+import { ChainContractModel, ChainNetworkModel, ScannerTaskModel } from "./chainModels.js";
 
 export { COLLECTIONS };
 export { MerchantModel, ChallengeModel };
@@ -21,3 +22,4 @@ export { WebhookModel, WebhookDeliveryModel };
 export { ScannerCursorModel, ScannerLockModel, ScannerBatchModel };
 export { SystemSettingModel };
 export { PublicRateLimitModel };
+export { ChainNetworkModel, ChainContractModel, ScannerTaskModel };

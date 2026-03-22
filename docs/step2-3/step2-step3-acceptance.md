@@ -38,10 +38,13 @@
 
 1. `.env` 已配置：
    - `MONGODB_URI=.../flash-payment-test?...`
-   - `TRON_SHARED_CONTRACT_ADDRESS=...`
-   - `TRON_PRIVATE_KEY=...`
-   - `TRON_SIGNER_PRIVATE_KEY=...`
-2. 启动 API 与扫块服务（建议两终端）：
+   - `ADMIN_JWT_SECRET=...`
+   - `ADMIN_REGISTER_KEY=...`
+2. 配置中心已配置：
+   - `chain_networks`：目标网络 `rpcUrl/writePrivateKey/signerPrivateKey`
+   - `chain_contracts`：`shared_payment` 合约地址
+   - `scanner_tasks`：对应扫描任务
+3. 启动 API 与扫块服务（建议两终端）：
 
 ```bash
 # 终端 A
@@ -51,7 +54,7 @@ npm run dev:api
 npm run dev:scanner
 ```
 
-3. 启动日志应包含：
+4. 启动日志应包含：
    - `[db] connected ... db=flash-payment-test ...`
    - `[startup] database connected db=flash-payment-test`
 

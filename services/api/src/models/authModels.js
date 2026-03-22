@@ -39,6 +39,8 @@ const challengeSchema = new Schema(
     walletAddress: { type: String, required: true },
     /** 链标识。 */
     chain: { type: String, required: true },
+    /** 网络标识。 */
+    network: { type: String, required: true, default: "" },
     /** 挑战用途。 */
     purpose: { type: String, required: true, default: "login" },
     /** 待签名挑战消息文本。 */
@@ -52,7 +54,7 @@ const challengeSchema = new Schema(
   },
   BASE_SCHEMA_OPTIONS,
 );
-challengeSchema.index({ walletAddress: 1 }, { unique: true });
+challengeSchema.index({ walletAddress: 1, chain: 1, network: 1, purpose: 1 }, { unique: true });
 
 // Mongoose Model：商户。
 export const MerchantModel = createModel("Merchant", merchantSchema, COLLECTIONS.merchants);

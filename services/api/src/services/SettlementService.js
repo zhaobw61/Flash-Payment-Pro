@@ -1,10 +1,9 @@
 import { OrderModel, PaymentModel, ProjectModel, SettlementWithdrawalModel } from "../models/index.js";
-import { env } from "../config/env.js";
-import { loadTokenOptionsConfig } from "../config/tokenOptions.js";
+import { createChainAdapter } from "../adapters/index.js";
 import { listTokenOptions, resolveSupportedToken } from "./TokenService.js";
+import { getChainNetworkConfig } from "./ChainConfigService.js";
 import { ensureProjectOwnership } from "./ProjectService.js";
-import { callSharedRead } from "./TronContractService.js";
-import { getTronWeb } from "../integrations/tron/tronClient.js";
+import { callSharedContractRead } from "./SharedContractReadService.js";
 import { parseDisplayAmount, toSun } from "../lib/AmountService.js";
 import { newId } from "../utils/id.js";
 import { normalizeDateRange, packPage, parsePagination } from "../utils/pagination.js";
@@ -52,47 +51,75 @@ async function resolveProjectContext(merchantId, projectId) {
 }
 
 function resolveContractAddress(project) {
-  return String(project?.contractAddress || env.tronSharedContractAddress || "").trim();
+  return String(project?.contractAddress || "").trim();
 }
 
 function resolveMerchantWallet(merchant, project) {
   return String(project?.recipientAddress || merchant?.walletAddress || "").trim();
 }
 
-function normalizeTokenAddress(tokenOption) {
-  const native = loadTokenOptionsConfig().nativeToken;
-  if (!tokenOption) return native.contractAddress;
-  if (tokenOption.isNative || String(tokenOption.code || "").toUpperCase() === native.code) {
-    return native.contractAddress;
+function normalizeTokenAddress(tokenOption, nativeTokenProfile) {
+  const nativeAddress = String(nativeTokenProfile?.contractAddress || "").trim();
+  const nativeCode = String(nativeTokenProfile?.code || "").trim().toUpperCase();
+  if (!tokenOption) return nativeAddress;
+  if (tokenOption.isNative || String(tokenOption.code || "").toUpperCase() === nativeCode) {
+    return nativeAddress;
   }
   return String(tokenOption.contractAddress || "").trim();
 }
 
-function normalizeEventAddress(value) {
+function buildNativeTokenProfile(tokenOptions = [], networkConfig = null) {
+  const nativeTokenOption = tokenOptions.find((item) => item.isNative);
+  return {
+    code: String(nativeTokenOption?.code || networkConfig?.nativeToken || "NATIVE").toUpperCase(),
+    symbol: String(nativeTokenOption?.symbol || nativeTokenOption?.code || networkConfig?.nativeToken || "NATIVE").toUpperCase(),
+    name: String(nativeTokenOption?.name || networkConfig?.nativeToken || "Native Token"),
+    contractAddress: String(nativeTokenOption?.contractAddress || ""),
+    decimals: Number(nativeTokenOption?.decimals ?? (networkConfig?.family === "tron" || networkConfig?.chain === "tron" ? 6 : 18)),
+    icon: String(nativeTokenOption?.icon || ""),
+  };
+}
+
+function normalizeEventAddressByChain(value, scope = {}) {
   const input = String(value || "").trim();
   if (!input) return "";
   try {
-    if (input.startsWith("41") || input.startsWith("0x")) {
-      return String(getTronWeb().address.fromHex(input));
-    }
+    const adapter = createChainAdapter({
+      chain: scope.chain,
+      network: scope.network,
+      family: scope.family || scope.chain,
+    });
+    return adapter.normalizeAddress(input);
   } catch {
-    // ignore conversion errors and fallback to raw input
+    return input;
   }
-  return input;
 }
 
 export async function getSettlementBalances({ merchant, projectId }) {
   const project = await resolveProjectContext(merchant.merchantId, projectId);
   const contractAddress = resolveContractAddress(project);
-  if (!contractAddress) throw new Error("tron shared contract address is not configured");
+  if (!contractAddress) throw new Error("shared payment contract address is not configured");
 
   const merchantWallet = resolveMerchantWallet(merchant, project);
   if (!merchantWallet) throw new Error("merchant wallet address is missing");
 
-  const tokenOptions = await listTokenOptions({ includeInactive: false });
-  const native = loadTokenOptionsConfig().nativeToken;
+  const tokenOptions = await listTokenOptions({
+    includeInactive: false,
+    chain: project?.chain,
+    network: project?.network,
+  });
+  const networkConfig = project?.chain && project?.network
+    ? await getChainNetworkConfig(project.chain, project.network, { includeInactive: true }).catch(() => null)
+    : null;
+  const native = buildNativeTokenProfile(tokenOptions, networkConfig);
 
-  const nativeSummary = await callSharedRead(contractAddress, "getNativeSummary", [merchantWallet]);
+  const nativeSummary = await callSharedContractRead({
+    chain: project?.chain,
+    network: project?.network,
+    contractAddress,
+    method: "getNativeSummary",
+    args: [merchantWallet],
+  });
   const nativeRow = {
     code: native.code,
     symbol: native.symbol,
@@ -112,8 +139,14 @@ export async function getSettlementBalances({ merchant, projectId }) {
   const otherTokens = tokenOptions.filter((item) => !item.isNative);
   const tokenRows = await Promise.all(
     otherTokens.map(async (token) => {
-      const tokenAddress = normalizeTokenAddress(token);
-      const summary = await callSharedRead(contractAddress, "getTokenSummary", [merchantWallet, tokenAddress]);
+      const tokenAddress = normalizeTokenAddress(token, native);
+      const summary = await callSharedContractRead({
+        chain: project?.chain,
+        network: project?.network,
+        contractAddress,
+        method: "getTokenSummary",
+        args: [merchantWallet, tokenAddress],
+      });
       const merchantBalanceSun = stringifySun(tupleValue(summary, 0, "merchantTokenBalance"));
       const ownerFeeBalanceSun = stringifySun(tupleValue(summary, 1, "ownerTokenFeeBalance"));
       const totalContractBalanceSun = stringifySun(tupleValue(summary, 2, "totalTokenBalance"));
@@ -146,14 +179,28 @@ export async function getSettlementBalances({ merchant, projectId }) {
 export async function createSettlementWithdrawalRecord({ merchant, payload }) {
   const project = await resolveProjectContext(merchant.merchantId, payload.projectId);
   const contractAddress = resolveContractAddress(project);
-  if (!contractAddress) throw new Error("tron shared contract address is not configured");
+  if (!contractAddress) throw new Error("shared payment contract address is not configured");
 
   const merchantWallet = resolveMerchantWallet(merchant, project);
   if (!merchantWallet) throw new Error("merchant wallet address is missing");
 
+  const [tokenOptions, networkConfig] = await Promise.all([
+    listTokenOptions({
+      includeInactive: true,
+      chain: project?.chain,
+      network: project?.network,
+    }),
+    project?.chain && project?.network
+      ? getChainNetworkConfig(project.chain, project.network, { includeInactive: true }).catch(() => null)
+      : Promise.resolve(null),
+  ]);
+  const nativeTokenProfile = buildNativeTokenProfile(tokenOptions, networkConfig);
+
   const selectedToken = await resolveSupportedToken({
     token: payload.token,
     tokenAddress: payload.tokenAddress,
+    chain: project?.chain,
+    network: project?.network,
   });
   const amount = payload.amount ? parseDisplayAmount(payload.amount, selectedToken.decimals) : null;
   const amountSun = payload.amountSun
@@ -166,7 +213,7 @@ export async function createSettlementWithdrawalRecord({ merchant, payload }) {
     err.code = 3006;
     throw err;
   }
-  const tokenAddress = normalizeTokenAddress(selectedToken);
+  const tokenAddress = normalizeTokenAddress(selectedToken, nativeTokenProfile);
   const toAddress = String(payload.toAddress || merchant.walletAddress || "").trim();
   if (!toAddress) throw new Error("toAddress is required");
   const txid = String(payload.txid || "").trim();
@@ -176,9 +223,13 @@ export async function createSettlementWithdrawalRecord({ merchant, payload }) {
     throw err;
   }
 
-  const preview = await callSharedRead(contractAddress, "previewWithdraw", [merchantWallet, tokenAddress, amountSun]).catch(
-    () => null,
-  );
+  const preview = await callSharedContractRead({
+    chain: project?.chain,
+    network: project?.network,
+    contractAddress,
+    method: "previewWithdraw",
+    args: [merchantWallet, tokenAddress, amountSun],
+  }).catch(() => null);
   const feeSun = stringifySun(tupleValue(preview, 1, "fee"));
   const netAmountSun = stringifySun(tupleValue(preview, 2, "netAmount"));
 
@@ -188,10 +239,13 @@ export async function createSettlementWithdrawalRecord({ merchant, payload }) {
     withdrawalId,
     merchantId: merchant.merchantId,
     projectId: project?.projectId || "",
+    chain: project?.chain || "",
+    network: project?.network || "",
     walletAddress: merchantWallet,
     contractAddress,
     token: selectedToken.code,
     tokenAddress,
+    tokenDecimals: Number(selectedToken.decimals || 0),
     amount,
     amountSun,
     toAddress,
@@ -208,6 +262,8 @@ export async function createSettlementWithdrawalRecord({ merchant, payload }) {
     status: String(payload.status || "submitted"),
     txid,
     projectId: project?.projectId || "",
+    chain: project?.chain || "",
+    network: project?.network || "",
     token: selectedToken.code,
     tokenAddress,
     amount,
@@ -221,7 +277,7 @@ export async function createSettlementWithdrawalRecord({ merchant, payload }) {
   };
 }
 
-export async function upsertSettlementWithdrawalFromTronEvent({
+export async function upsertSettlementWithdrawalFromChainEvent({
   merchantId,
   contractAddress,
   txHash,
@@ -232,6 +288,9 @@ export async function upsertSettlementWithdrawalFromTronEvent({
   feeSun,
   netAmountSun,
   blockTimestamp,
+  chain = "tron",
+  network = "",
+  family = "tron",
 }) {
   const txid = String(txHash || "").trim();
   if (!merchantId || !txid) return null;
@@ -242,15 +301,15 @@ export async function upsertSettlementWithdrawalFromTronEvent({
 
   let selectedToken = null;
   try {
-    selectedToken = await resolveSupportedToken({ tokenAddress });
+    selectedToken = await resolveSupportedToken({ tokenAddress, chain, network });
   } catch {
     selectedToken = null;
   }
-  const normalizedTokenAddress = normalizeTokenAddress(selectedToken || { contractAddress: tokenAddress, isNative: false });
+  const normalizedTokenAddress = selectedToken?.contractAddress || String(tokenAddress || "").trim();
   const decimals = Number(selectedToken?.decimals || 6);
   const amountSun = stringifySun(grossAmountSun);
   const amount = sunToDisplay(amountSun, decimals);
-  const walletAddress = normalizeEventAddress(merchantAddress);
+  const walletAddress = normalizeEventAddressByChain(merchantAddress, { chain, network, family });
   const now = new Date().toISOString();
   const timestamp = blockTimestamp ? new Date(Number(blockTimestamp)).toISOString() : now;
 
@@ -266,8 +325,11 @@ export async function upsertSettlementWithdrawalFromTronEvent({
       errorMessage: "",
       walletAddress: existingByTx.walletAddress || walletAddress,
       contractAddress: existingByTx.contractAddress || contractAddress || "",
+      chain: existingByTx.chain || chain,
+      network: existingByTx.network || network,
       token: existingByTx.token || selectedToken?.code || "UNKNOWN",
       tokenAddress: existingByTx.tokenAddress || normalizedTokenAddress || "",
+      tokenDecimals: existingByTx.tokenDecimals || decimals,
       amount: existingByTx.amount || amount,
       amountSun: existingByTx.amountSun || amountSun,
     };
@@ -279,10 +341,13 @@ export async function upsertSettlementWithdrawalFromTronEvent({
     withdrawalId: newId("wd"),
     merchantId,
     projectId: "",
+    chain,
+    network,
     walletAddress,
     contractAddress: String(contractAddress || ""),
     token: selectedToken?.code || "UNKNOWN",
     tokenAddress: normalizedTokenAddress || "",
+    tokenDecimals: decimals,
     amount,
     amountSun,
     toAddress: walletAddress,
@@ -299,8 +364,19 @@ export async function upsertSettlementWithdrawalFromTronEvent({
   return { inserted: true, updated: false, record };
 }
 
+export async function upsertSettlementWithdrawalFromTronEvent(payload) {
+  return upsertSettlementWithdrawalFromChainEvent({
+    ...payload,
+    chain: payload.chain || "tron",
+    network: payload.network || "",
+    family: payload.family || "tron",
+  });
+}
+
 export async function listSettlementWithdrawals(filters = {}, merchantId) {
   const query = { merchantId };
+  if (filters.chain) query.chain = String(filters.chain).trim();
+  if (filters.network) query.network = String(filters.network).trim();
   if (filters.projectId) query.projectId = filters.projectId;
   if (filters.status) query.status = filters.status;
   if (filters.token) query.token = String(filters.token).toUpperCase();
@@ -318,11 +394,29 @@ export async function listSettlementWithdrawals(filters = {}, merchantId) {
   return packPage(items, total, page, pageSize);
 }
 
-export async function getDailyReconciliation({ merchantId, projectId, dateFrom, dateTo }) {
+export async function getDailyReconciliation({ merchantId, projectId, chain, network, dateFrom, dateTo }) {
+  let scope = {
+    chain: String(chain || "").trim(),
+    network: String(network || "").trim(),
+  };
+  if ((!scope.chain || !scope.network) && projectId) {
+    const project = await ProjectModel.findOne({ merchantId, projectId }).select({ chain: 1, network: 1 }).lean().exec();
+    if (project) {
+      scope = {
+        chain: scope.chain || String(project.chain || "").trim(),
+        network: scope.network || String(project.network || "").trim(),
+      };
+    }
+  }
+
   const orderQuery = { merchantId };
   if (projectId) orderQuery.projectId = projectId;
+  if (scope.chain) orderQuery.chain = scope.chain;
+  if (scope.network) orderQuery.network = scope.network;
   const paymentQuery = { merchantId };
   if (projectId) paymentQuery.projectId = projectId;
+  if (scope.chain) paymentQuery.chain = scope.chain;
+  if (scope.network) paymentQuery.network = scope.network;
 
   const range = normalizeDateRange({ dateFrom, dateTo });
   if (range) {
@@ -341,8 +435,16 @@ export async function getDailyReconciliation({ merchantId, projectId, dateFrom, 
       .exec(),
   ]);
 
-  const tokenOptions = await listTokenOptions({ includeInactive: true });
-  const native = loadTokenOptionsConfig().nativeToken;
+  const [tokenOptions, networkConfig] = await Promise.all([
+    listTokenOptions({ includeInactive: true, chain: scope.chain || undefined, network: scope.network || undefined }),
+    scope.chain && scope.network ? getChainNetworkConfig(scope.chain, scope.network, { includeInactive: true }) : Promise.resolve(null),
+  ]);
+  const nativeTokenOption = tokenOptions.find((item) => item.isNative);
+  const native = {
+    code: String(nativeTokenOption?.code || networkConfig?.nativeToken || "NATIVE").toUpperCase(),
+    contractAddress: String(nativeTokenOption?.contractAddress || ""),
+    decimals: Number(nativeTokenOption?.decimals ?? (scope.chain === "tron" ? 6 : 18)),
+  };
   const tokenByCode = new Map(tokenOptions.map((item) => [String(item.code || "").toUpperCase(), item]));
   const tokenByAddress = new Map(
     tokenOptions
@@ -359,7 +461,7 @@ export async function getDailyReconciliation({ merchantId, projectId, dateFrom, 
       || tokenUpper === native.code
       || tokenLower === "0x0000000000000000000000000000000000000000"
       || tokenLower === "410000000000000000000000000000000000000000"
-      || tokenLower === String(native.contractAddress || "").toLowerCase()
+      || (native.contractAddress && tokenLower === String(native.contractAddress || "").toLowerCase())
     ) {
       return {
         code: native.code,

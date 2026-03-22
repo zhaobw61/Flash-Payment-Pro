@@ -10,10 +10,18 @@ const orderSchema = new Schema(
     merchantId: { type: String, required: true },
     /** 所属项目ID。 */
     projectId: { type: String, required: true },
+    /** 链名称。 */
+    chain: { type: String, required: true },
+    /** 网络名称。 */
+    network: { type: String, required: true },
     /** 商户侧订单号。 */
     merchantOrderNo: { type: String, required: true },
     /** 支付代币标识（空表示原生币）。 */
     token: { type: String },
+    /** 代币合约地址。 */
+    tokenAddress: { type: String, default: "" },
+    /** 代币精度。 */
+    tokenDecimals: { type: Number, required: true },
     /** 展示给用户的金额。 */
     displayAmount: { type: String, required: true },
     /** 业务金额（标准字符串）。 */
@@ -34,8 +42,8 @@ const orderSchema = new Schema(
   BASE_SCHEMA_OPTIONS,
 );
 orderSchema.index({ orderId: 1 }, { unique: true });
-orderSchema.index({ projectId: 1, merchantOrderNo: 1 }, { unique: true });
-orderSchema.index({ merchantId: 1, projectId: 1 });
+orderSchema.index({ projectId: 1, chain: 1, network: 1, merchantOrderNo: 1 }, { unique: true });
+orderSchema.index({ merchantId: 1, projectId: 1, chain: 1, network: 1 });
 
 // 字段定义：支付链接文档结构。
 const paymentLinkSchema = new Schema(
@@ -46,6 +54,10 @@ const paymentLinkSchema = new Schema(
     merchantId: { type: String, required: true },
     /** 所属项目ID。 */
     projectId: { type: String, required: true },
+    /** 链名称。 */
+    chain: { type: String, required: true },
+    /** 网络名称。 */
+    network: { type: String, required: true },
     /** 链接名称。 */
     name: { type: String, required: true },
     /** 链接金额。 */
@@ -56,6 +68,8 @@ const paymentLinkSchema = new Schema(
     token: { type: String, default: "" },
     /** 代币合约地址。 */
     tokenAddress: { type: String, default: "" },
+    /** 代币精度。 */
+    tokenDecimals: { type: Number, required: true },
     /** 支付模式（fixed）。 */
     mode: { type: String, default: "fixed" },
     /** 支付后跳转地址。 */
@@ -80,7 +94,7 @@ const paymentLinkSchema = new Schema(
   BASE_SCHEMA_OPTIONS,
 );
 paymentLinkSchema.index({ paymentLinkId: 1 }, { unique: true });
-paymentLinkSchema.index({ merchantId: 1, projectId: 1 });
+paymentLinkSchema.index({ merchantId: 1, projectId: 1, chain: 1, network: 1 });
 
 // 字段定义：支付记录文档结构。
 const paymentSchema = new Schema(
@@ -97,6 +111,10 @@ const paymentSchema = new Schema(
     merchantOrderNo: { type: String, default: "" },
     /** 所属项目ID。 */
     projectId: { type: String, required: true },
+    /** 链名称。 */
+    chain: { type: String, required: true },
+    /** 网络名称。 */
+    network: { type: String, required: true },
     /** 交易哈希。 */
     txHash: { type: String, required: true },
     /** 区块高度。 */
@@ -109,6 +127,10 @@ const paymentSchema = new Schema(
     amount: { type: String, required: true },
     /** 支付代币（空表示原生币）。 */
     token: { type: String, default: "" },
+    /** 代币合约地址。 */
+    tokenAddress: { type: String, default: "" },
+    /** 代币精度。 */
+    tokenDecimals: { type: Number, required: true },
     /** 付款地址。 */
     payer: { type: String, default: "" },
     /** 付款地址小写索引键。 */
@@ -128,7 +150,7 @@ const paymentSchema = new Schema(
 );
 paymentSchema.index({ paymentId: 1 }, { unique: true });
 paymentSchema.index({ eventKey: 1 }, { unique: true });
-paymentSchema.index({ merchantId: 1, projectId: 1, status: 1 });
+paymentSchema.index({ merchantId: 1, projectId: 1, chain: 1, network: 1, status: 1 });
 paymentSchema.index({ payerKey: 1, createdAt: -1 });
 
 // Mongoose Model：订单。

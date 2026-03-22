@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { h, onMounted, reactive, ref } from 'vue';
+import { computed, h, onMounted, reactive, ref } from 'vue';
 import { Button, Space, Tag } from 'ant-design-vue';
 import { adminApi } from '#/api';
 import QueryTableSection from './components/QueryTableSection.vue';
@@ -9,6 +9,7 @@ import CopyTextValue from './components/CopyTextValue.vue';
 
 const loading = ref(false);
 const items = ref<any[]>([]);
+const chainOptions = ref<any[]>([]);
 const total = ref(0);
 const detailOpen = ref(false);
 const currentDetail = ref<any>(null);
@@ -21,6 +22,14 @@ const query = reactive({
   network: '',
   page: 1,
   pageSize: 20,
+});
+
+const chainList = computed(() => [...new Set((chainOptions.value || []).map((item) => String(item.chain || '').trim()).filter(Boolean))]);
+const networkList = computed(() => {
+  const chain = String(query.chain || '').trim();
+  const items = chainOptions.value || [];
+  const filtered = chain ? items.filter((item) => String(item.chain || '').trim() === chain) : items;
+  return [...new Set(filtered.map((item) => String(item.network || '').trim()).filter(Boolean))];
 });
 
 const columns = [
@@ -98,6 +107,11 @@ async function fetchList() {
   }
 }
 
+async function loadChainOptions() {
+  const data = await adminApi.listChainNetworks({ includeInactive: true });
+  chainOptions.value = data?.items || [];
+}
+
 function resetQuery() {
   query.merchantId = '';
   query.keyword = '';
@@ -109,6 +123,7 @@ function resetQuery() {
 }
 
 onMounted(fetchList);
+onMounted(loadChainOptions);
 </script>
 
 <template>
@@ -122,12 +137,11 @@ onMounted(fetchList);
             <a-select-option value="active">active</a-select-option>
             <a-select-option value="disabled">disabled</a-select-option>
           </a-select>
-          <a-select v-model:value="query.chain" placeholder="链" allow-clear style="width: 120px">
-            <a-select-option value="tron">tron</a-select-option>
+          <a-select v-model:value="query.chain" placeholder="链" allow-clear style="width: 120px" @change="() => { query.network = ''; }">
+            <a-select-option v-for="chain in chainList" :key="chain" :value="chain">{{ chain }}</a-select-option>
           </a-select>
           <a-select v-model:value="query.network" placeholder="网络" allow-clear style="width: 140px">
-            <a-select-option value="nile">nile</a-select-option>
-            <a-select-option value="mainnet">mainnet</a-select-option>
+            <a-select-option v-for="network in networkList" :key="network" :value="network">{{ network }}</a-select-option>
           </a-select>
         </a-space>
       </template>
@@ -158,6 +172,12 @@ onMounted(fetchList);
           </template>
           <template v-else-if="column.dataIndex === 'contractAddress'">
             <AddressToggleValue :value="record.contractAddress || ''" short />
+          </template>
+          <template v-else-if="column.dataIndex === 'chain'">
+            <a-tag color="blue">{{ String(record.chain || '-').toUpperCase() }}</a-tag>
+          </template>
+          <template v-else-if="column.dataIndex === 'network'">
+            <a-tag color="purple">{{ String(record.network || '-').toUpperCase() }}</a-tag>
           </template>
         </template>
       </a-table>

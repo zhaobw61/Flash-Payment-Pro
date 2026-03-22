@@ -68,7 +68,10 @@ function createRequestClient(baseURL: string, options?: RequestClientOptions) {
       config.headers.Authorization = formatToken(accessStore.accessToken);
       config.headers['Accept-Language'] = preferences.app.locale;
       const walletAddress = localStorage.getItem('flash_merchant_wallet');
-      const chain = localStorage.getItem('flash_merchant_chain') || 'tron';
+      const chain =
+        localStorage.getItem('flash_merchant_chain') ||
+        import.meta.env.VITE_DEFAULT_CHAIN ||
+        'tron';
       if (walletAddress) {
         config.headers['x-merchant-wallet'] = walletAddress;
         config.headers['x-merchant-chain'] = chain;

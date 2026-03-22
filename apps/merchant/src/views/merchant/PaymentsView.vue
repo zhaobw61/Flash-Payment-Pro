@@ -167,6 +167,8 @@ const columns = [
   { title: "订单ID", dataIndex: "orderId", key: "orderId", width: 220 },
   { title: "商户订单号", dataIndex: "merchantOrderNo", key: "merchantOrderNo", width: 220 },
   { title: "项目ID", dataIndex: "projectId", key: "projectId", width: 180 },
+  { title: "链", dataIndex: "chain", key: "chain", width: 90 },
+  { title: "网络", dataIndex: "network", key: "network", width: 110 },
   { title: "付款地址", dataIndex: "payer", key: "payer", width: 220 },
   { title: "交易Hash", dataIndex: "txHash", key: "txHash", width: 320 },
   { title: "币种", dataIndex: "token", key: "token", width: 120 },
@@ -268,6 +270,12 @@ onMounted(async () => {
           <template #bodyCell="{ column, record }">
             <template v-if="['paymentId', 'orderId', 'merchantOrderNo', 'projectId', 'txHash'].includes(column.key)">
               <CopyTextValue :value="record[column.key] || '-'" :short="column.key !== 'merchantOrderNo'" />
+            </template>
+            <template v-else-if="column.key === 'chain'">
+              <a-tag color="blue">{{ String(record.chain || '-').toUpperCase() }}</a-tag>
+            </template>
+            <template v-else-if="column.key === 'network'">
+              <a-tag color="purple">{{ String(record.network || '-').toUpperCase() }}</a-tag>
             </template>
             <template v-else-if="column.key === 'payer'">
               <AddressToggleValue :value="record.payer || ''" short />

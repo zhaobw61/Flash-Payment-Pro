@@ -1,71 +1,85 @@
 # Flash Payment API
 
-Backend scaffold with TronWeb integration for contract interaction and event listening.
+后端服务（Express + MongoDB + 配置中心驱动多链网络）。
 
-## Run
+## 运行
 
-1. Install dependencies
+1. 安装依赖
 
 ```bash
 npm install
 ```
 
-2. Create `services/api/.env`
+2. 初始化环境文件（仅基础配置）
 
-Use `services/api/.env.example` as the template. This step is intentionally manual so it works the same on Windows, macOS, and Ubuntu.
+```bash
+cp services/api/.env.example services/api/.env
+```
 
-3. Start API
+3. 启动 API
 
 ```bash
 npm run dev:api
 ```
 
-4. Start scanner (recommended as separate process)
+4. 启动扫描器（建议独立进程）
 
 ```bash
 npm run dev:scanner
 ```
 
-5. Optional demo flow (in another terminal)
+5. 可选演示
 
 ```bash
 npm run demo:api
 ```
 
-6. Syntax check
+6. 语法检查
 
 ```bash
 npm run check -w @flash-payment/api
 ```
 
-## Tron envs
+## 环境变量（极简）
 
-- `TRON_FULL_HOST` Tron node endpoint (default `https://nile.trongrid.io`)
-- `TRON_API_KEY` TronGrid API key (optional but recommended)
-- `TRON_PRIVATE_KEY` required for sending on-chain transactions
-- `TRON_SHARED_CONTRACT_ADDRESS` shared payment contract address
-- `TRON_LISTENER_ENABLED` whether auto-start listener on boot
-- `TRON_LISTENER_CONFIRMATIONS` required confirmations count (stored metadata)
-- `TRON_LISTENER_FROM_TIMESTAMP` initial min event timestamp (ms)
-- `TRON_SCANNER_ENABLED` whether block scanner is enabled
-- `TRON_SCANNER_INTERVAL_MS` scanner interval in ms (recommend `3000`)
-- `TRON_SCANNER_BATCH_BLOCKS` max blocks scanned per tick
-- `TRON_SCANNER_MAX_BATCHES_PER_TICK` max continuous batches per tick (catch-up acceleration)
-- `TRON_SCANNER_START_BLOCK` start block when no cursor exists (`0` means from latest confirmed block)
-- `TRON_SCANNER_CURSOR_FILE` persisted cursor file path
-- `TRON_SCANNER_LOCK_FILE` scanner lock file path
-- `TRON_SCANNER_LOCK_STALE_MS` lock stale timeout in ms
+服务端 env 仅保留基础能力，不再使用 `TRON_*` 私钥/节点参数：
 
-## Merchant context headers
+- `MONGODB_URI`：MongoDB 连接串（核心必填）
+- `PORT` / `LOG_LEVEL` / `NODE_ENV`
+- `WEBHOOK_DELIVERY_*`：Webhook worker 参数
+- `MERCHANT_*`：项目上限与频控参数
+- `ADMIN_JWT_SECRET` / `ADMIN_REGISTER_KEY`：管理端认证密钥
 
-Merchant-scoped APIs read headers:
+链相关配置统一从配置中心读取（Mongo）：
 
-- `x-merchant-wallet` (required)
-- `x-merchant-chain` (optional, default: `tron`)
+- `chain_networks`：`rpcUrl` / `apiKey` / `writePrivateKey` / `signerPrivateKey` / `confirmations`
+- `chain_contracts`：各网络合约地址（`shared_payment`）
+- `scanner_tasks`：扫块任务
 
-## Tron APIs
+首次迁移可执行（把旧 `.env` 的 Tron Nile 配置写入配置中心）：
 
-### Listener
+```bash
+npm run import:tron-env -w @flash-payment/api
+```
+
+## 配置中心检查命令
+
+```bash
+npm run status
+npm run doctor
+```
+
+- `status`：输出 env 基础项 + 配置中心快照（网络、合约、扫描任务）
+- `doctor`：检查 env 必填项、数据库连接、配置中心完整性与 RPC 可达性
+
+## 商户请求头
+
+- `x-merchant-wallet`（必填）
+- `x-merchant-chain`（可选，默认 `tron`）
+
+## 主要接口
+
+### Tron Listener / Scanner
 
 - `GET /api/tron/config`
 - `POST /api/tron/listener/start`
@@ -74,21 +88,13 @@ Merchant-scoped APIs read headers:
 - `GET /api/system/config`
 - `GET /api/system/tokens?includeInactive=true`
 
-Example:
-
-```bash
-curl -X POST http://127.0.0.1:3000/api/tron/listener/start \
-  -H 'Content-Type: application/json' \
-  -d '{"contractAddress":"T..."}'
-```
-
-### Contract interaction
+### 合约交互
 
 - `POST /api/tron/contracts/shared/pay`
 - `GET /api/tron/contracts/shared/serial-used?contractAddress=T...&serialNo=ORDER-001`
 - `GET /api/tron/tx/:txHash`
 
-`shared/pay` payload:
+`shared/pay` 示例：
 
 ```json
 {
@@ -107,31 +113,19 @@ curl -X POST http://127.0.0.1:3000/api/tron/listener/start \
 
 `token` 约定：
 
-- `""`（空）或省略表示 `TRX`（原生币）
-- 非空时需传合法 Tron 地址（用于 TRC20）
+- `""` 或省略表示 `TRX`
+- 非空时传 TRC20 合约地址
 
-## Event handling behavior
+## 事件入账行为
 
-Listener/scanner handle `PaymentReceived` events from shared contract.
+监听器/扫描器处理 `PaymentReceived`：
 
-When `projectId + serialNo` matches a pending order:
+1. 匹配 `projectId + serialNo` 的 pending 订单
+2. 订单置为 `confirmed`
+3. 支付记录幂等写入（`txHash + eventIndex`）
+4. 创建异步 webhook delivery
 
-1. order marked as `confirmed`
-2. payment record inserted (idempotent by `txHash + eventIndex`)
-3. webhook delivery created and marked success (mocked HTTP delivery)
+## 说明
 
-Scanner fallback:
-
-- Runs on block ranges every `TRON_SCANNER_INTERVAL_MS` (default `3000` ms)
-- Persists `lastScannedBlock` cursor to MongoDB
-- Uses scanner lock records in MongoDB to avoid duplicate scanning in multi-process setups
-
-## Notes
-
-- Business data is stored in MongoDB.
-- ABI is loaded from repository file: `contracts/tron/abis/SharedPayment.abi.json`.
-- Current scope is `Tron Nile + TRX + shared`.
-- Token options are stored in MongoDB (`tokens` collection) and seeded on boot.
-- Default seeded tokens:
-  - `TRX` (`active`)
-  - `USDT` (`inactive`, reserved for future enablement)
+- ABI 来源：`contracts/tron/abis/SharedPayment.abi.json`
+- 默认币种配置存储于 `tokens` 集合，服务启动会补齐缺省项

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { message } from 'ant-design-vue';
 
 import { adminApi } from '#/api';
@@ -8,21 +8,44 @@ import FormActionModal from './components/FormActionModal.vue';
 import AddressToggleValue from './components/AddressToggleValue.vue';
 import CopyTextValue from './components/CopyTextValue.vue';
 import {
-  ensureAddress,
+  connectTronWallet,
+  ensureAddress as ensureTronAddress,
   getSharedContract,
   hydrateTronWalletState,
-  refreshOwnerStatus,
+  refreshOwnerStatus as refreshTronOwnerStatus,
   toDisplayAddress,
-  toText,
   tronWalletState,
 } from '#/utils/tron-wallet';
 
 const NATIVE_TOKEN_HEX = '410000000000000000000000000000000000000000';
+const EVM_NATIVE_TOKEN = '0x0000000000000000000000000000000000000000';
 
 const loading = reactive({
+  connect: false,
   read: false,
   write: false,
   history: false,
+});
+
+const scope = reactive({
+  chain: '',
+  network: '',
+});
+
+const chainNetworks = ref<any[]>([]);
+const chainContracts = ref<any[]>([]);
+const tokenOptions = ref<any[]>([]);
+const ownerWithdrawals = ref<any[]>([]);
+const resultModalOpen = ref(false);
+const resultText = ref('');
+const withdrawOpen = ref(false);
+
+const evmWalletState = reactive({
+  walletAddress: '',
+  ownerAddress: '',
+  isOwner: false,
+  connected: false,
+  ready: false,
 });
 
 const viewState = reactive({
@@ -48,34 +71,49 @@ const form = reactive({
   setWithdrawFeeRate: 15,
 });
 
-const withdrawOpen = ref(false);
 const withdrawForm = reactive({
   tokenCode: '',
   amount: '',
   toAddress: '',
 });
 
-const resultModalOpen = ref(false);
-const resultText = ref('');
-const ownerWithdrawals = ref<any[]>([]);
+function normalizeChainFamily(chain: string) {
+  const family = String(chain || '').trim().toLowerCase();
+  if (['eth', 'ethereum', 'bsc', 'evm'].includes(family)) return 'evm';
+  return 'tron';
+}
 
-const ownerWithdrawalColumns = [
-  { title: '提现ID', dataIndex: 'withdrawalId', key: 'withdrawalId', width: 190 },
-  { title: '币种', dataIndex: 'token', key: 'token', width: 90 },
-  { title: '金额', dataIndex: 'amount', key: 'amount', width: 120 },
-  { title: '状态', dataIndex: 'status', key: 'status', width: 100 },
-  { title: '到账地址', dataIndex: 'toAddress', key: 'toAddress', width: 220 },
-  { title: '交易哈希', dataIndex: 'txid', key: 'txid', width: 360 },
-  { title: '时间', dataIndex: 'createdAt', key: 'createdAt', width: 180 },
-];
+function normalizeEvmAddress(address: string) {
+  const raw = String(address || '').trim();
+  if (!/^0x[0-9a-fA-F]{40}$/.test(raw)) return '';
+  return raw.toLowerCase();
+}
 
-const ownerBalanceColumns = [
-  { title: '币种', dataIndex: 'code', key: 'code', width: 100 },
-  { title: '可提手续费(展示)', dataIndex: 'balanceDisplay', key: 'balanceDisplay', width: 180 },
-  { title: '可提手续费(最小单位)', dataIndex: 'balanceSun', key: 'balanceSun', width: 200 },
-  { title: '代币地址', dataIndex: 'contractAddress', key: 'contractAddress', width: 320 },
-  { title: '操作', key: 'actions', width: 140 },
-];
+function sameEvmAddress(left: string, right: string) {
+  const l = normalizeEvmAddress(left);
+  const r = normalizeEvmAddress(right);
+  return Boolean(l) && l === r;
+}
+
+function ensureEvmAddress(address: string, fieldName: string) {
+  const raw = String(address || '').trim();
+  if (!raw) throw new Error(`${fieldName} 不能为空`);
+  if (!/^0x[0-9a-fA-F]{40}$/.test(raw)) throw new Error(`${fieldName} 不是有效的 EVM 地址`);
+  return raw;
+}
+
+function toPlainText(value: any) {
+  if (value === null || value === undefined) return '';
+  if (typeof value === 'bigint') return value.toString();
+  if (typeof value === 'object' && typeof value.toString === 'function') return value.toString();
+  return String(value);
+}
+
+function formatAddressByFamily(value: any, family: string) {
+  const raw = toPlainText(value);
+  if (!raw) return '';
+  return family === 'tron' ? toDisplayAddress(raw) : raw;
+}
 
 function formatUnits(raw: string, decimals = 6) {
   const text = String(raw || '0').trim();
@@ -90,9 +128,7 @@ function toUnits(value: string, decimals = 6) {
   const text = String(value || '').trim();
   if (!text) return '';
   if (!/^\d+(\.\d+)?$/.test(text)) return '';
-  const parts = text.split('.');
-  const wholeRaw = parts[0] || '0';
-  const fractionRaw = parts[1] || '';
+  const [wholeRaw = '0', fractionRaw = ''] = text.split('.');
   const whole = wholeRaw.replace(/^0+(?=\d)/, '') || '0';
   const frac = `${fractionRaw}${'0'.repeat(decimals)}`.slice(0, decimals);
   const units = `${whole}${frac}`.replace(/^0+(?=\d)/, '');
@@ -104,59 +140,312 @@ function toNumber(value: string) {
   return Number.isFinite(n) ? n : NaN;
 }
 
+function resetViewState() {
+  viewState.signerAddress = '';
+  viewState.paused = false;
+  viewState.paymentFeeRate = '0';
+  viewState.withdrawFeeRate = '0';
+  viewState.ownerNativeFeeBalance = '0';
+  viewState.ownerNativeFeeBalanceDisplay = '0';
+  viewState.ownerFeeRows = [];
+}
+
+function resetEvmWalletState() {
+  evmWalletState.walletAddress = '';
+  evmWalletState.ownerAddress = '';
+  evmWalletState.isOwner = false;
+  evmWalletState.connected = false;
+  evmWalletState.ready = true;
+}
+
+const currentNetworkConfig = computed(
+  () =>
+    chainNetworks.value.find(
+      (item) =>
+        String(item?.chain || '').trim().toLowerCase() === String(scope.chain || '').trim().toLowerCase()
+        && String(item?.network || '').trim().toLowerCase() === String(scope.network || '').trim().toLowerCase(),
+    ) || null,
+);
+
+const currentFamily = computed(() =>
+  normalizeChainFamily(String(currentNetworkConfig.value?.family || scope.chain || 'tron')),
+);
+
+const currentContract = computed(
+  () =>
+    chainContracts.value.find((item) => String(item?.contractType || '').trim() === 'shared_payment') || null,
+);
+
+const currentContractAddress = computed(() => String(currentContract.value?.address || '').trim());
+const currentWalletState = computed(() => (currentFamily.value === 'evm' ? evmWalletState : tronWalletState));
+const ownerTagColor = computed(() => (currentWalletState.value.isOwner ? 'green' : 'red'));
+const walletTagColor = computed(() => (currentWalletState.value.connected ? 'green' : 'default'));
+
+const chainOptions = computed(() => {
+  const seen = new Set<string>();
+  return chainNetworks.value
+    .map((item) => String(item?.chain || '').trim())
+    .filter((item) => item && !seen.has(item) && seen.add(item))
+    .map((item) => ({ label: item.toUpperCase(), value: item }));
+});
+
+const networkOptions = computed(() =>
+  chainNetworks.value
+    .filter((item) => String(item?.chain || '').trim().toLowerCase() === String(scope.chain || '').trim().toLowerCase())
+    .map((item) => ({
+      label: `${String(item?.network || '').trim()}${item?.isDefault ? '（默认）' : ''}`,
+      value: String(item?.network || '').trim(),
+    })),
+);
+
+const withdrawTokenOptions = computed(() =>
+  viewState.ownerFeeRows.map((row) => ({
+    label: `${row.code}（可提 ${row.balanceDisplay}）`,
+    value: row.code,
+  })),
+);
+
+const selectedWithdrawRow = computed(
+  () =>
+    viewState.ownerFeeRows.find(
+      (row) => String(row.code || '').toUpperCase() === String(withdrawForm.tokenCode || '').toUpperCase(),
+    ) || null,
+);
+
+const nativeTokenDecimals = computed(() => {
+  const nativeCode = String(currentNetworkConfig.value?.nativeToken || '').trim().toUpperCase();
+  const nativeToken = tokenOptions.value.find(
+    (item) =>
+      Boolean(item?.isNative)
+      || String(item?.code || '').trim().toUpperCase() === nativeCode,
+  );
+  return Number(nativeToken?.decimals || 6);
+});
+
+const ownerWithdrawalColumns = [
+  { title: '提现ID', dataIndex: 'withdrawalId', key: 'withdrawalId', width: 190 },
+  { title: '链', dataIndex: 'chain', key: 'chain', width: 90 },
+  { title: '网络', dataIndex: 'network', key: 'network', width: 110 },
+  { title: '币种', dataIndex: 'token', key: 'token', width: 90 },
+  { title: '金额', dataIndex: 'amount', key: 'amount', width: 120 },
+  { title: '状态', dataIndex: 'status', key: 'status', width: 100 },
+  { title: '到账地址', dataIndex: 'toAddress', key: 'toAddress', width: 240 },
+  { title: '交易哈希', dataIndex: 'txid', key: 'txid', width: 360 },
+  { title: '时间', dataIndex: 'createdAt', key: 'createdAt', width: 180 },
+];
+
+const ownerBalanceColumns = [
+  { title: '币种', dataIndex: 'code', key: 'code', width: 100 },
+  { title: '可提手续费(展示)', dataIndex: 'balanceDisplay', key: 'balanceDisplay', width: 180 },
+  { title: '可提手续费(最小单位)', dataIndex: 'balanceSun', key: 'balanceSun', width: 200 },
+  { title: '代币地址', dataIndex: 'contractAddress', key: 'contractAddress', width: 320 },
+  { title: '操作', key: 'actions', width: 140 },
+];
+
+async function loadChainOptions() {
+  const resp = await adminApi.listChainNetworks({ includeInactive: false });
+  chainNetworks.value = resp?.items || [];
+  if (!scope.chain || !scope.network) {
+    const defaultItem = chainNetworks.value.find((item) => item?.isDefault) || chainNetworks.value[0] || null;
+    scope.chain = String(defaultItem?.chain || '').trim();
+    scope.network = String(defaultItem?.network || '').trim();
+  }
+}
+
+async function loadScopeResources() {
+  if (!scope.chain || !scope.network) {
+    chainContracts.value = [];
+    tokenOptions.value = [];
+    resetViewState();
+    return;
+  }
+  const [contractsResp, tokenResp] = await Promise.all([
+    adminApi.listChainContracts({ includeInactive: false, chain: scope.chain, network: scope.network }),
+    adminApi.listTokenOptions({ includeInactive: true, chain: scope.chain, network: scope.network }),
+  ]);
+  chainContracts.value = contractsResp?.items || [];
+  tokenOptions.value = tokenResp?.items || [];
+}
+
+async function hydrateEvmWalletState() {
+  const ethereum = (window as any)?.ethereum;
+  if (!ethereum?.request) {
+    resetEvmWalletState();
+    return;
+  }
+  try {
+    const accounts = await ethereum.request({ method: 'eth_accounts' });
+    const walletAddress = String(accounts?.[0] || '').trim();
+    evmWalletState.walletAddress = walletAddress;
+    evmWalletState.connected = Boolean(walletAddress);
+    evmWalletState.ready = true;
+  } catch {
+    resetEvmWalletState();
+  }
+}
+
+async function getEvmContext(requireSigner = false) {
+  const ethereum = (window as any)?.ethereum;
+  if (!ethereum?.request) {
+    throw new Error('未检测到 EVM 钱包，请先安装 MetaMask、OKX Wallet 或 TokenPocket');
+  }
+  const { ethers } = await import('ethers');
+  const expectedChainId = String(currentNetworkConfig.value?.chainId || '').trim();
+  const chainIdHex = String(await ethereum.request({ method: 'eth_chainId' }) || '').trim().toLowerCase();
+  const expectedChainIdHex = expectedChainId ? `0x${BigInt(expectedChainId).toString(16)}` : '';
+  if (expectedChainIdHex && chainIdHex && expectedChainIdHex.toLowerCase() !== chainIdHex) {
+    throw new Error(`当前钱包网络不匹配，请切换到 ${scope.chain} / ${scope.network}`);
+  }
+  const provider = new ethers.BrowserProvider(ethereum, 'any');
+  if (!requireSigner) {
+    const accounts = await ethereum.request({ method: 'eth_accounts' }).catch(() => []);
+    return { ethers, provider, walletAddress: String(accounts?.[0] || '').trim() };
+  }
+  await ethereum.request({ method: 'eth_requestAccounts' });
+  const signer = await provider.getSigner();
+  const walletAddress = String(await signer.getAddress() || '').trim();
+  return { ethers, provider, signer, walletAddress };
+}
+
+async function connectCurrentWallet() {
+  loading.connect = true;
+  try {
+    if (currentFamily.value === 'evm') {
+      const { walletAddress } = await getEvmContext(true);
+      evmWalletState.walletAddress = walletAddress;
+      evmWalletState.connected = Boolean(walletAddress);
+      evmWalletState.ready = true;
+      await refreshOwnerStatus();
+      message.success(`已连接 EVM 钱包：${walletAddress}`);
+      return;
+    }
+    const wallet = await connectTronWallet();
+    await refreshTronOwnerStatus(SHARED_PAYMENT_ABI as any, currentContractAddress.value);
+    message.success(`已连接 TronLink：${wallet}`);
+  } catch (error: any) {
+    message.error(error?.message || '连接钱包失败');
+  } finally {
+    loading.connect = false;
+  }
+}
+
+async function getScopedContract(write = false) {
+  const address = currentContractAddress.value;
+  if (!address) throw new Error(`未找到 ${scope.chain} / ${scope.network} 的 shared_payment 合约配置`);
+  if (currentFamily.value === 'evm') {
+    const { ethers, provider, signer } = await getEvmContext(write);
+    return new ethers.Contract(address, SHARED_PAYMENT_ABI as any, write ? signer : provider);
+  }
+  tronWalletState.contractAddress = address;
+  return getSharedContract(SHARED_PAYMENT_ABI as any, address);
+}
+
+async function readContractValue(contract: any, method: string, args: any[] = []) {
+  if (currentFamily.value === 'evm') {
+    return contract[method](...args);
+  }
+  return contract[method](...args).call();
+}
+
+async function sendContractValue(contract: any, method: string, args: any[] = []) {
+  if (currentFamily.value === 'evm') {
+    const tx = await contract[method](...args);
+    const receipt = await tx.wait();
+    return String(receipt?.hash || tx?.hash || '').trim();
+  }
+  return String(await contract[method](...args).send() || '').trim();
+}
+
+async function refreshOwnerStatus() {
+  if (!currentContractAddress.value) return false;
+  if (currentFamily.value === 'evm') {
+    const contract = await getScopedContract(false);
+    const { walletAddress } = await getEvmContext(false);
+    evmWalletState.walletAddress = walletAddress;
+    evmWalletState.connected = Boolean(walletAddress);
+    evmWalletState.ready = true;
+    const owner = await readContractValue(contract, 'owner');
+    evmWalletState.ownerAddress = formatAddressByFamily(owner, 'evm');
+    evmWalletState.isOwner =
+      Boolean(evmWalletState.walletAddress)
+      && sameEvmAddress(evmWalletState.walletAddress, evmWalletState.ownerAddress);
+    return evmWalletState.isOwner;
+  }
+  await refreshTronOwnerStatus(SHARED_PAYMENT_ABI as any, currentContractAddress.value);
+  return tronWalletState.isOwner;
+}
+
 function ensureOwnerPermission() {
+  if (currentFamily.value === 'evm') {
+    if (!evmWalletState.walletAddress) throw new Error('请先连接 EVM 钱包');
+    if (!evmWalletState.ownerAddress) throw new Error('请先读取合约状态');
+    if (!evmWalletState.isOwner) throw new Error('当前钱包不是合约管理员（owner），无权执行写操作');
+    return;
+  }
   if (!tronWalletState.walletAddress) throw new Error('请先连接 TronLink 钱包');
   if (!tronWalletState.ownerAddress) throw new Error('请先读取合约状态');
   if (!tronWalletState.isOwner) throw new Error('当前钱包不是合约管理员（owner），无权执行写操作');
 }
 
 async function refreshContractState() {
+  if (!scope.chain || !scope.network) return;
+  if (!currentContractAddress.value) {
+    resetViewState();
+    return;
+  }
+
   loading.read = true;
   try {
-    await refreshOwnerStatus(SHARED_PAYMENT_ABI as any);
-    const contract = await getSharedContract(SHARED_PAYMENT_ABI as any);
-    const [signer, paused, paymentFeeRate, withdrawFeeRate, ownerNativeFeeBalance, tokenResp] = await Promise.all([
-      contract.signer().call(),
-      contract.paused().call(),
-      contract.paymentFeeRate().call(),
-      contract.withdrawFeeRate().call(),
-      contract.getOwnerFeeBalance(NATIVE_TOKEN_HEX).call(),
-      adminApi.listTokenOptions({ includeInactive: true }),
+    await refreshOwnerStatus();
+    const contract = await getScopedContract(false);
+    const nativeTokenFallback = currentFamily.value === 'tron' ? NATIVE_TOKEN_HEX : EVM_NATIVE_TOKEN;
+    const [
+      signer,
+      paused,
+      paymentFeeRate,
+      withdrawFeeRate,
+      nativeToken,
+      ownerNativeFeeBalance,
+    ] = await Promise.all([
+      readContractValue(contract, 'signer'),
+      readContractValue(contract, 'paused'),
+      readContractValue(contract, 'paymentFeeRate'),
+      readContractValue(contract, 'withdrawFeeRate'),
+      readContractValue(contract, 'NATIVE_TOKEN'),
+      readContractValue(contract, 'getOwnerFeeBalance', [await readContractValue(contract, 'NATIVE_TOKEN').catch(() => nativeTokenFallback)]),
     ]);
 
-    const tokenItems = tokenResp?.items || [];
+    const normalizedNativeToken = String(toPlainText(nativeToken) || nativeTokenFallback).trim() || nativeTokenFallback;
     const ownerFeeRows = await Promise.all(
-      tokenItems.map(async (token: any) => {
+      tokenOptions.value.map(async (token: any) => {
         const code = String(token?.code || '').toUpperCase();
         const decimals = Number(token?.decimals || 6);
-        const isNative = Boolean(token?.isNative || code === 'TRX');
-        const tokenAddress = isNative ? NATIVE_TOKEN_HEX : String(token?.contractAddress || '').trim();
-        const balanceSunRaw = await contract.getOwnerFeeBalance(tokenAddress).call();
-        const balanceSun = toText(balanceSunRaw);
+        const isNative = Boolean(token?.isNative || code === String(currentNetworkConfig.value?.nativeToken || '').toUpperCase());
+        const tokenAddress = isNative ? normalizedNativeToken : String(token?.contractAddress || '').trim();
+        const balanceSun = toPlainText(
+          tokenAddress ? await readContractValue(contract, 'getOwnerFeeBalance', [tokenAddress]) : '0',
+        );
         return {
-          code: code || (isNative ? 'TRX' : 'TOKEN'),
+          code: code || (isNative ? String(currentNetworkConfig.value?.nativeToken || 'NATIVE') : 'TOKEN'),
           decimals,
           balanceSun,
           balanceDisplay: formatUnits(balanceSun, decimals),
-          contractAddress: toDisplayAddress(String(token?.contractAddress || '')),
-          contractAddressRaw: String(token?.contractAddress || ''),
+          contractAddress: isNative ? '-' : formatAddressByFamily(tokenAddress, currentFamily.value),
+          contractAddressRaw: isNative ? normalizedNativeToken : tokenAddress,
           isNative,
         };
       }),
     );
 
-    viewState.signerAddress = toDisplayAddress(toText(signer));
-    viewState.paused = String(paused) === 'true' || paused === true;
-    viewState.paymentFeeRate = toText(paymentFeeRate);
-    viewState.withdrawFeeRate = toText(withdrawFeeRate);
-    viewState.ownerNativeFeeBalance = toText(ownerNativeFeeBalance);
-    viewState.ownerNativeFeeBalanceDisplay = formatUnits(viewState.ownerNativeFeeBalance, 6);
+    viewState.signerAddress = formatAddressByFamily(signer, currentFamily.value);
+    viewState.paused = String(toPlainText(paused)) === 'true' || paused === true;
+    viewState.paymentFeeRate = toPlainText(paymentFeeRate);
+    viewState.withdrawFeeRate = toPlainText(withdrawFeeRate);
+    viewState.ownerNativeFeeBalance = toPlainText(ownerNativeFeeBalance);
+    viewState.ownerNativeFeeBalanceDisplay = formatUnits(viewState.ownerNativeFeeBalance, nativeTokenDecimals.value);
     viewState.ownerFeeRows = ownerFeeRows;
-    if (!withdrawForm.tokenCode) {
-      const firstRow = ownerFeeRows[0];
-      if (firstRow) {
-        withdrawForm.tokenCode = firstRow.code;
-      }
+    if (!ownerFeeRows.some((row) => String(row.code || '').toUpperCase() === String(withdrawForm.tokenCode || '').toUpperCase())) {
+      withdrawForm.tokenCode = String(ownerFeeRows[0]?.code || '');
     }
   } catch (error: any) {
     message.error(error?.message || '读取合约状态失败');
@@ -165,13 +454,13 @@ async function refreshContractState() {
   }
 }
 
-async function runOwnerAction(actionName: string, fn: () => Promise<any>) {
+async function runOwnerAction(actionName: string, runner: () => Promise<string>) {
   loading.write = true;
   try {
-    await refreshOwnerStatus(SHARED_PAYMENT_ABI as any);
+    await refreshOwnerStatus();
     ensureOwnerPermission();
-    const txid = await fn();
-    resultText.value = `${actionName} 成功\n交易哈希: ${toText(txid)}`;
+    const txid = await runner();
+    resultText.value = `${actionName} 成功\n交易哈希: ${txid}`;
     resultModalOpen.value = true;
     message.success(`${actionName} 已提交`);
     await Promise.all([refreshContractState(), loadOwnerWithdrawalHistory()]);
@@ -185,11 +474,14 @@ async function runOwnerAction(actionName: string, fn: () => Promise<any>) {
 }
 
 async function loadOwnerWithdrawalHistory() {
+  if (!scope.chain || !scope.network) return;
   loading.history = true;
   try {
     const pageData = await adminApi.listWithdrawals({
       merchantId: '__admin__',
       source: 'admin_console',
+      chain: scope.chain,
+      network: scope.network,
       page: 1,
       pageSize: 50,
     });
@@ -204,6 +496,7 @@ async function loadOwnerWithdrawalHistory() {
 async function recordOwnerWithdrawal(payload: {
   token: string;
   tokenAddress: string;
+  tokenDecimals: number;
   amount: string;
   amountSun: string;
   toAddress: string;
@@ -211,53 +504,54 @@ async function recordOwnerWithdrawal(payload: {
 }) {
   await adminApi.createAdminSettlementWithdrawal({
     ...payload,
+    chain: scope.chain,
+    network: scope.network,
     status: 'submitted',
-    walletAddress: tronWalletState.walletAddress,
-    contractAddress: tronWalletState.contractAddress,
+    walletAddress: String(currentWalletState.value.walletAddress || '').trim(),
+    contractAddress: currentContractAddress.value,
   });
 }
 
 function setGlobalPaymentFee() {
   runOwnerAction('设置全局支付费率', async () => {
-    const contract = await getSharedContract(SHARED_PAYMENT_ABI as any);
-    return contract.setPaymentFeeRate(Number(form.setPaymentFeeRate || 0)).send();
+    const contract = await getScopedContract(true);
+    return sendContractValue(contract, 'setPaymentFeeRate', [Number(form.setPaymentFeeRate || 0)]);
   });
 }
 
 function setGlobalWithdrawFee() {
   runOwnerAction('设置全局提现费率', async () => {
-    const contract = await getSharedContract(SHARED_PAYMENT_ABI as any);
-    return contract.setWithdrawFeeRate(Number(form.setWithdrawFeeRate || 0)).send();
+    const contract = await getScopedContract(true);
+    return sendContractValue(contract, 'setWithdrawFeeRate', [Number(form.setWithdrawFeeRate || 0)]);
   });
 }
 
 function pauseContract() {
   runOwnerAction('暂停合约', async () => {
-    const contract = await getSharedContract(SHARED_PAYMENT_ABI as any);
-    return contract.pause().send();
+    const contract = await getScopedContract(true);
+    return sendContractValue(contract, 'pause');
   });
 }
 
 function unpauseContract() {
   runOwnerAction('恢复合约', async () => {
-    const contract = await getSharedContract(SHARED_PAYMENT_ABI as any);
-    return contract.unpause().send();
+    const contract = await getScopedContract(true);
+    return sendContractValue(contract, 'unpause');
   });
 }
 
 function openWithdrawModal(tokenCode?: string) {
   const firstRow = viewState.ownerFeeRows[0] || null;
-  const targetCode = String(tokenCode || firstRow?.code || '').toUpperCase();
-  withdrawForm.tokenCode = targetCode;
+  withdrawForm.tokenCode = String(tokenCode || firstRow?.code || '').toUpperCase();
   withdrawForm.amount = '';
-  withdrawForm.toAddress = String(tronWalletState.walletAddress || '').trim();
+  withdrawForm.toAddress = String(currentWalletState.value.walletAddress || '').trim();
   withdrawOpen.value = true;
 }
 
 function openWithdrawByToken(tokenCode: string) {
   const code = String(tokenCode || '').toUpperCase();
   withdrawForm.tokenCode = code;
-  withdrawForm.toAddress = String(tronWalletState.walletAddress || '').trim();
+  withdrawForm.toAddress = String(currentWalletState.value.walletAddress || '').trim();
   withdrawForm.amount = String(
     viewState.ownerFeeRows.find((row) => String(row.code || '').toUpperCase() === code)?.balanceDisplay || '0',
   );
@@ -279,7 +573,10 @@ async function submitOwnerWithdraw() {
     message.warning('请选择币种');
     return;
   }
-  const to = ensureAddress(withdrawForm.toAddress, '到账地址');
+  const to =
+    currentFamily.value === 'evm'
+      ? ensureEvmAddress(withdrawForm.toAddress, '到账地址')
+      : ensureTronAddress(withdrawForm.toAddress, '到账地址');
   const requestAmount = toNumber(withdrawForm.amount);
   const maxAmount = toNumber(row.balanceDisplay || '0');
   if (!Number.isFinite(requestAmount) || requestAmount <= 0) {
@@ -297,18 +594,26 @@ async function submitOwnerWithdraw() {
   }
 
   const ok = await runOwnerAction(`提取 ${row.code} 手续费`, async () => {
-    const contract = await getSharedContract(SHARED_PAYMENT_ABI as any);
+    const contract = await getScopedContract(true);
+    const tokenAddress = row.isNative
+      ? currentFamily.value === 'evm'
+        ? EVM_NATIVE_TOKEN
+        : NATIVE_TOKEN_HEX
+      : currentFamily.value === 'evm'
+        ? ensureEvmAddress(row.contractAddressRaw, '代币地址')
+        : ensureTronAddress(row.contractAddressRaw, '代币地址');
     const txid = row.isNative
-      ? await contract.ownerWithdrawTRXFees(amountSun, to).send()
-      : await contract.ownerWithdrawTokenFees(ensureAddress(row.contractAddressRaw, '代币地址'), amountSun, to).send();
+      ? await sendContractValue(contract, 'ownerWithdrawTRXFees', [amountSun, to])
+      : await sendContractValue(contract, 'ownerWithdrawTokenFees', [tokenAddress, amountSun, to]);
     try {
       await recordOwnerWithdrawal({
-        token: String(row.code || (row.isNative ? 'TRX' : 'TOKEN')),
-        tokenAddress: row.isNative ? NATIVE_TOKEN_HEX : String(row.contractAddressRaw || ''),
+        token: String(row.code || (row.isNative ? String(currentNetworkConfig.value?.nativeToken || 'NATIVE') : 'TOKEN')),
+        tokenAddress,
+        tokenDecimals: Number(row.decimals || 6),
         amount: String(withdrawForm.amount || ''),
         amountSun,
         toAddress: to,
-        txid: String(txid || ''),
+        txid,
       });
     } catch (error: any) {
       message.warning(error?.message || '提现已上链，但记录保存失败');
@@ -318,59 +623,100 @@ async function submitOwnerWithdraw() {
   if (ok) withdrawOpen.value = false;
 }
 
-const withdrawTokenOptions = computed(() =>
-  viewState.ownerFeeRows
-    .map((row) => ({
-      label: `${row.code}（可提 ${row.balanceDisplay}）`,
-      value: row.code,
-    })),
+watch(
+  () => scope.chain,
+  () => {
+    if (!networkOptions.value.some((item) => item.value === scope.network)) {
+      scope.network = networkOptions.value[0]?.value || '';
+    }
+  },
 );
 
-const selectedWithdrawRow = computed(
-  () =>
-    viewState.ownerFeeRows.find(
-      (row) => String(row.code || '').toUpperCase() === String(withdrawForm.tokenCode || '').toUpperCase(),
-    ) || null,
+watch(
+  () => [scope.chain, scope.network],
+  async ([chain, network]) => {
+    if (!chain || !network) return;
+    await loadScopeResources();
+    await Promise.all([refreshContractState(), loadOwnerWithdrawalHistory()]);
+  },
 );
-
-const ownerTagColor = computed(() => (tronWalletState.isOwner ? 'green' : 'red'));
 
 onMounted(async () => {
   await hydrateTronWalletState();
-  await Promise.all([refreshContractState(), loadOwnerWithdrawalHistory()]);
+  await hydrateEvmWalletState();
+  await loadChainOptions();
+  if (scope.chain && scope.network) {
+    await loadScopeResources();
+    await Promise.all([refreshContractState(), loadOwnerWithdrawalHistory()]);
+  }
 });
 </script>
 
 <template>
   <div class="merchant-page">
     <a-space direction="vertical" style="width: 100%" :size="16">
-      <a-card :bordered="false" title="合约管理（仅 TronLink + 合约管理员）">
+      <a-card :bordered="false" title="共享合约控制台（按链路作用域）">
+        <a-alert
+          type="info"
+          show-icon
+          style="margin-bottom: 12px"
+          :message="currentFamily === 'evm' ? '当前为 EVM 合约控制台' : '当前为 Tron 合约控制台'"
+          :description="currentFamily === 'evm'
+            ? '管理员读写、手续费提取、owner 判断都会绑定当前选择的 EVM 链网络与浏览器注入钱包。'
+            : '管理员读写、手续费提取、owner 判断都会绑定当前选择的 Tron 链网络与 TronLink 钱包。'"
+        />
+
         <a-space wrap>
+          <a-select
+            v-model:value="scope.chain"
+            style="width: 140px"
+            placeholder="选择链"
+            :options="chainOptions"
+          />
+          <a-select
+            v-model:value="scope.network"
+            style="width: 180px"
+            placeholder="选择网络"
+            :options="networkOptions"
+          />
+          <a-button type="primary" :loading="loading.connect" @click="connectCurrentWallet">连接当前链钱包</a-button>
           <a-button :loading="loading.read" @click="refreshContractState">读取合约状态</a-button>
           <a-tag color="blue">
             合约:
-            <AddressToggleValue :value="tronWalletState.contractAddress || ''" short />
+            <AddressToggleValue :value="currentContractAddress || ''" short />
+          </a-tag>
+          <a-tag :color="walletTagColor">
+            钱包: {{ currentWalletState.connected ? '已连接' : '未连接' }}
           </a-tag>
         </a-space>
 
         <a-descriptions bordered size="small" :column="2" style="margin-top: 16px">
-          <a-descriptions-item label="当前钱包"><AddressToggleValue :value="tronWalletState.walletAddress || ''" /></a-descriptions-item>
+          <a-descriptions-item label="当前链路">
+            {{ scope.chain || '-' }} / {{ scope.network || '-' }}
+          </a-descriptions-item>
+          <a-descriptions-item label="当前钱包">
+            <AddressToggleValue :value="currentWalletState.walletAddress || ''" />
+          </a-descriptions-item>
           <a-descriptions-item label="合约 owner">
-            <AddressToggleValue :value="tronWalletState.ownerAddress || ''" />
+            <AddressToggleValue :value="currentWalletState.ownerAddress || ''" />
             <a-tag style="margin-left: 8px" :color="ownerTagColor">
-              {{ tronWalletState.isOwner ? '当前钱包=owner' : '当前钱包不是owner' }}
+              {{ currentWalletState.isOwner ? '当前钱包=owner' : '当前钱包不是owner' }}
             </a-tag>
           </a-descriptions-item>
-          <a-descriptions-item label="签名地址"><AddressToggleValue :value="viewState.signerAddress || ''" /></a-descriptions-item>
+          <a-descriptions-item label="签名地址">
+            <AddressToggleValue :value="viewState.signerAddress || ''" />
+          </a-descriptions-item>
           <a-descriptions-item label="暂停状态">
-            <a-tag :color="viewState.paused ? 'red' : 'green'">{{ viewState.paused ? 'paused' : 'running' }}</a-tag>
+            <a-tag :color="viewState.paused ? 'red' : 'green'">
+              {{ viewState.paused ? 'paused' : 'running' }}
+            </a-tag>
           </a-descriptions-item>
           <a-descriptions-item label="全局支付费率(bps)">{{ viewState.paymentFeeRate }}</a-descriptions-item>
           <a-descriptions-item label="全局提现费率(bps)">{{ viewState.withdrawFeeRate }}</a-descriptions-item>
-          <a-descriptions-item label="owner TRX 手续费余额(sun)">
+          <a-descriptions-item :label="`owner ${currentNetworkConfig?.nativeToken || 'NATIVE'} 手续费余额(最小单位)`">
             {{ viewState.ownerNativeFeeBalance }}
           </a-descriptions-item>
-          <a-descriptions-item label="owner TRX 手续费余额(TRX)">
+          <a-descriptions-item :label="`owner ${currentNetworkConfig?.nativeToken || 'NATIVE'} 手续费余额(展示)`">
             {{ viewState.ownerNativeFeeBalanceDisplay }}
           </a-descriptions-item>
         </a-descriptions>
@@ -460,13 +806,13 @@ onMounted(async () => {
           :loading="loading.history"
           :pagination="false"
           :row-key="(record:any) => record.withdrawalId || record.txid || record._id"
-          :scroll="{ x: 1200 }"
+          :scroll="{ x: 1380 }"
         >
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'withdrawalId'">
               <CopyTextValue :value="record.withdrawalId || '-'" />
             </template>
-            <template v-if="column.key === 'toAddress'">
+            <template v-else-if="column.key === 'toAddress'">
               <AddressToggleValue :value="record.toAddress || ''" short />
             </template>
             <template v-else-if="column.key === 'txid'">
@@ -485,6 +831,9 @@ onMounted(async () => {
       @submit="submitOwnerWithdraw"
     >
       <a-form layout="vertical">
+        <a-form-item label="作用域">
+          <a-input :value="`${scope.chain || '-'} / ${scope.network || '-'}`" readonly />
+        </a-form-item>
         <a-form-item label="币种">
           <a-select v-model:value="withdrawForm.tokenCode" :options="withdrawTokenOptions" placeholder="选择币种" />
         </a-form-item>
@@ -502,7 +851,10 @@ onMounted(async () => {
           </div>
         </a-form-item>
         <a-form-item label="到账地址">
-          <a-input v-model:value="withdrawForm.toAddress" placeholder="T 开头地址" />
+          <a-input
+            v-model:value="withdrawForm.toAddress"
+            :placeholder="currentFamily === 'evm' ? '请输入 0x 开头地址' : '请输入 Tron 到账地址'"
+          />
         </a-form-item>
       </a-form>
     </FormActionModal>

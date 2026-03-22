@@ -11,6 +11,8 @@ const route = useRoute();
 const router = useRouter();
 const walletStore = useWalletStore();
 const toast = useToast();
+const envNetwork = String(import.meta.env.VITE_DEFAULT_NETWORK || "nile").toLowerCase();
+const envBadgeLabel = envNetwork === "mainnet" ? "MAINNET" : "NILE";
 const hasScrolled = ref(false);
 const mobileMenuOpen = ref(false);
 const isBuyerPage = computed(() => {
@@ -61,6 +63,7 @@ const walletButtonLabel = computed(() => {
 
 onMounted(() => {
   walletStore.hydrate();
+  walletStore.loadChainOptions().catch(() => {});
   walletStore.startAutoSync();
   onWindowScroll();
   window.addEventListener("scroll", onWindowScroll, { passive: true });
@@ -88,6 +91,9 @@ watch(
             <span class="brand-check" />
             <span>FLASHPAY</span>
             <em>PRO</em>
+            <b class="env-badge-inline" :class="envNetwork === 'mainnet' ? 'is-mainnet' : 'is-nile'">
+              {{ envBadgeLabel }}
+            </b>
           </RouterLink>
 
           <nav class="app-nav app-nav-pro app-nav-desktop">
@@ -214,3 +220,28 @@ watch(
     <SupportFloatWidget />
   </div>
 </template>
+
+<style scoped>
+.env-badge-inline {
+  margin-left: 10px;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+.env-badge-inline.is-nile {
+  color: #8ef7d0;
+  background: rgba(15, 163, 120, 0.16);
+  border: 1px solid rgba(84, 240, 187, 0.28);
+}
+
+.env-badge-inline.is-mainnet {
+  color: #ffd78c;
+  background: rgba(188, 117, 16, 0.18);
+  border: 1px solid rgba(255, 193, 96, 0.3);
+}
+</style>

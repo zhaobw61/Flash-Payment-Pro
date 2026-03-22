@@ -1,6 +1,6 @@
 <script setup>
 import { message } from "ant-design-vue";
-import { onMounted, reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref } from "vue";
 import { merchantApi } from "#/api/core/merchant";
 import QueryTableSection from "#/views/merchant/components/QueryTableSection.vue";
 
@@ -11,6 +11,30 @@ const rows = ref([]);
 const filter = reactive({
   projectId: "",
   dateRange: [],
+});
+
+const selectedProject = computed(() =>
+  projects.value.find((item) => item.projectId === filter.projectId) || null,
+);
+
+const summary = computed(() => {
+  return rows.value.reduce(
+    (acc, item) => {
+      acc.orderCount += Number(item?.orderCount || 0);
+      acc.pendingOrderCount += Number(item?.pendingOrderCount || 0);
+      acc.confirmedPaymentCount += Number(item?.confirmedPaymentCount || 0);
+      acc.grossAmount += Number(item?.grossAmount || 0);
+      acc.feeAmount += Number(item?.feeAmount || 0);
+      return acc;
+    },
+    {
+      orderCount: 0,
+      pendingOrderCount: 0,
+      confirmedPaymentCount: 0,
+      grossAmount: 0,
+      feeAmount: 0,
+    },
+  );
 });
 
 function dateStr(input) {
@@ -50,6 +74,8 @@ function resetFilters() {
 
 const columns = [
   { title: "日期", dataIndex: "date", key: "date", width: 140 },
+  { title: "链", key: "chain", width: 90 },
+  { title: "网络", key: "network", width: 110 },
   { title: "币种", dataIndex: "token", key: "token", width: 100 },
   { title: "订单数", dataIndex: "orderCount", key: "orderCount", width: 120 },
   { title: "待确认订单", dataIndex: "pendingOrderCount", key: "pendingOrderCount", width: 140 },
@@ -91,7 +117,48 @@ onMounted(async () => {
           <a-button @click="resetFilters">重置</a-button>
         </template>
 
-        <a-table :columns="columns" :data-source="rows" :loading="loading" row-key="date" :scroll="{ x: 980 }" />
+        <a-row :gutter="[16, 16]" style="margin-bottom: 16px">
+          <a-col :xs="24" :md="8">
+            <a-card size="small">
+              <div class="text-xs text-gray-500">订单总数</div>
+              <div class="text-2xl font-semibold">{{ summary.orderCount }}</div>
+            </a-card>
+          </a-col>
+          <a-col :xs="24" :md="8">
+            <a-card size="small">
+              <div class="text-xs text-gray-500">已确认支付</div>
+              <div class="text-2xl font-semibold">{{ summary.confirmedPaymentCount }}</div>
+            </a-card>
+          </a-col>
+          <a-col :xs="24" :md="8">
+            <a-card size="small">
+              <div class="text-xs text-gray-500">待确认订单</div>
+              <div class="text-2xl font-semibold">{{ summary.pendingOrderCount }}</div>
+            </a-card>
+          </a-col>
+        </a-row>
+
+        <a-descriptions bordered size="small" :column="2" style="margin-bottom: 16px">
+          <a-descriptions-item label="当前项目">
+            {{ selectedProject?.name || filter.projectId || "全部项目" }}
+          </a-descriptions-item>
+          <a-descriptions-item label="链路">
+            {{ selectedProject?.chain || "-" }} / {{ selectedProject?.network || "-" }}
+          </a-descriptions-item>
+          <a-descriptions-item label="实收金额合计">{{ summary.grossAmount }}</a-descriptions-item>
+          <a-descriptions-item label="手续费合计">{{ summary.feeAmount }}</a-descriptions-item>
+        </a-descriptions>
+
+        <a-table :columns="columns" :data-source="rows" :loading="loading" row-key="(record) => `${record.date}-${record.token}`" :scroll="{ x: 1160 }">
+          <template #bodyCell="{ column }">
+            <template v-if="column.key === 'chain'">
+              <a-tag color="blue">{{ String(selectedProject?.chain || '-').toUpperCase() }}</a-tag>
+            </template>
+            <template v-else-if="column.key === 'network'">
+              <a-tag color="purple">{{ String(selectedProject?.network || '-').toUpperCase() }}</a-tag>
+            </template>
+          </template>
+        </a-table>
       </QueryTableSection>
     </a-space>
   </div>

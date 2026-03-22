@@ -11,12 +11,15 @@
     "start": "node src/server.js",
     "scanner:start": "node src/scanner.js",
     "start:scanner": "npm run scanner:start",
+    "import:tron-env": "node scripts/importTronEnvToConfigCenter.mjs",
+    "repair:auth-indexes": "node scripts/repairAuthIndexes.mjs",
     "demo": "node scripts/demo-flow.mjs",
     "check": "node scripts/check-syntax.mjs"
   },
   "dependencies": {
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
+    "ethers": "^6.16.0",
     "express": "^4.19.2",
     "mongoose": "^8.19.2",
     "tronweb": "^6.0.4"

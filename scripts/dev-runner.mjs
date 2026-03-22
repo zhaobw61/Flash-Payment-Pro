@@ -76,10 +76,11 @@ function shutdown(code = 0) {
 
 for (const key of selected) {
   const item = processes[key];
-  const child = spawn(item.command, {
+  const command = item.command;
+  const child = spawn(command, {
     cwd: rootDir,
     shell: true,
-    env: process.env,
+    env: { ...process.env },
     stdio: ["inherit", "pipe", "pipe"],
   });
   children.push(child);

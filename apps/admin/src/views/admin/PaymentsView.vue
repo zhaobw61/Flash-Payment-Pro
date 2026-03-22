@@ -9,6 +9,7 @@ import CopyTextValue from './components/CopyTextValue.vue';
 const loading = ref(false);
 const items = ref<any[]>([]);
 const tokenOptions = ref<any[]>([]);
+const chainOptions = ref<any[]>([]);
 const total = ref(0);
 const detailOpen = ref(false);
 const currentDetail = ref<any>(null);
@@ -20,6 +21,8 @@ const query = reactive({
   payer: '',
   merchantOrderNo: '',
   status: '',
+  chain: '',
+  network: '',
   dateRange: [],
   page: 1,
   pageSize: 20,
@@ -36,6 +39,8 @@ const columns = [
   { title: '商户订单号', dataIndex: 'merchantOrderNo', width: 200 },
   { title: '商户ID', dataIndex: 'merchantId', width: 160 },
   { title: '项目ID', dataIndex: 'projectId', width: 180 },
+  { title: '链', dataIndex: 'chain', width: 90 },
+  { title: '网络', dataIndex: 'network', width: 110 },
   { title: '付款地址', dataIndex: 'payer', width: 220 },
   { title: '币种', dataIndex: 'token', width: 120 },
   { title: '金额', dataIndex: 'amount', width: 170 },
@@ -72,6 +77,13 @@ const tokenByAddress = computed(() => {
   });
   return map;
 });
+const chainList = computed(() => [...new Set((chainOptions.value || []).map((item) => String(item.chain || '').trim()).filter(Boolean))]);
+const networkList = computed(() => {
+  const chain = String(query.chain || '').trim();
+  const items = chainOptions.value || [];
+  const filtered = chain ? items.filter((item) => String(item.chain || '').trim() === chain) : items;
+  return [...new Set(filtered.map((item) => String(item.network || '').trim()).filter(Boolean))];
+});
 
 function inferToken(record: any = {}) {
   const raw = String(record?.token || '').trim();
@@ -103,8 +115,17 @@ function formatTokenAmount(record: any, field: 'amount' | 'fee') {
 }
 
 async function loadTokenOptions() {
-  const resp = await adminApi.listTokenOptions({ includeInactive: true });
+  const resp = await adminApi.listTokenOptions({
+    includeInactive: true,
+    chain: query.chain || undefined,
+    network: query.network || undefined,
+  });
   tokenOptions.value = resp?.items || [];
+}
+
+async function loadChainOptions() {
+  const resp = await adminApi.listChainNetworks({ includeInactive: true });
+  chainOptions.value = resp?.items || [];
 }
 
 async function fetchList() {
@@ -129,6 +150,7 @@ function openDetail(record: any) {
 }
 
 onMounted(async () => {
+  await loadChainOptions();
   await loadTokenOptions();
   await fetchList();
 });
@@ -145,6 +167,12 @@ onMounted(async () => {
           <a-input v-model:value="query.merchantOrderNo" placeholder="商户订单号" allow-clear style="width: 220px" />
           <a-input v-model:value="query.payer" placeholder="付款地址" allow-clear style="width: 220px" />
           <a-input v-model:value="query.token" placeholder="币种" allow-clear style="width: 120px" />
+          <a-select v-model:value="query.chain" placeholder="链" allow-clear style="width: 140px" @change="() => { query.network = ''; loadTokenOptions(); }">
+            <a-select-option v-for="chain in chainList" :key="chain" :value="chain">{{ chain }}</a-select-option>
+          </a-select>
+          <a-select v-model:value="query.network" placeholder="网络" allow-clear style="width: 160px" @change="loadTokenOptions">
+            <a-select-option v-for="network in networkList" :key="network" :value="network">{{ network }}</a-select-option>
+          </a-select>
           <a-select v-model:value="query.status" placeholder="状态" allow-clear style="width: 140px">
             <a-select-option value="confirmed">confirmed</a-select-option>
           </a-select>
@@ -154,7 +182,7 @@ onMounted(async () => {
       <template #queryActions>
         <a-space>
           <a-button type="primary" @click="() => { query.page = 1; fetchList(); }">查询</a-button>
-          <a-button @click="() => { query.merchantId = ''; query.projectId = ''; query.txHash = ''; query.token = ''; query.payer = ''; query.merchantOrderNo = ''; query.status = ''; query.dateRange = []; query.page = 1; fetchList(); }">重置</a-button>
+          <a-button @click="() => { query.merchantId = ''; query.projectId = ''; query.txHash = ''; query.token = ''; query.payer = ''; query.merchantOrderNo = ''; query.status = ''; query.chain = ''; query.network = ''; query.dateRange = []; query.page = 1; loadTokenOptions(); fetchList(); }">重置</a-button>
         </a-space>
       </template>
       <a-table
@@ -178,6 +206,12 @@ onMounted(async () => {
           </template>
           <template v-else-if="['paymentId', 'orderId', 'merchantOrderNo', 'merchantId', 'projectId', 'txHash'].includes(String(column.dataIndex || ''))">
             <CopyTextValue :value="record[column.dataIndex]" :short="String(column.dataIndex) !== 'merchantOrderNo'" />
+          </template>
+          <template v-else-if="column.dataIndex === 'chain'">
+            <a-tag color="blue">{{ String(record.chain || '-').toUpperCase() }}</a-tag>
+          </template>
+          <template v-else-if="column.dataIndex === 'network'">
+            <a-tag color="purple">{{ String(record.network || '-').toUpperCase() }}</a-tag>
           </template>
           <template v-else-if="column.dataIndex === 'token'">
             {{ inferToken(record).code }}

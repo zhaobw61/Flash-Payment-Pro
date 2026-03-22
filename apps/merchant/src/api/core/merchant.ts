@@ -78,6 +78,12 @@ export const merchantApi = {
   listPayments(params?: Record<string, any>) {
     return requestClient.get('/payments', { params });
   },
+  listChainNetworks(params?: Record<string, any>) {
+    return requestClient.get('/system/chains', { params });
+  },
+  getScannerRuntime(params?: Record<string, any>) {
+    return requestClient.get('/system/scanner-runtime', { params });
+  },
   getSystemTokens(params?: Record<string, any>) {
     return requestClient.get('/system/tokens', { params });
   },
@@ -98,9 +104,6 @@ export const merchantApi = {
   },
   testWebhook(projectId: string) {
     return requestClient.post(`/projects/${projectId}/webhook/test`);
-  },
-  getListenerStatus() {
-    return requestClient.get('/tron/listener/status');
   },
   getSettlementBalances(params?: Record<string, any>) {
     return requestClient.get('/settlements/balances', { params });

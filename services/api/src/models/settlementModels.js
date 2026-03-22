@@ -6,10 +6,13 @@ const settlementWithdrawalSchema = new Schema(
     withdrawalId: { type: String, required: true },
     merchantId: { type: String, required: true },
     projectId: { type: String, default: "" },
+    chain: { type: String, required: true },
+    network: { type: String, required: true },
     walletAddress: { type: String, required: true },
     contractAddress: { type: String, required: true },
     token: { type: String, required: true },
     tokenAddress: { type: String, required: true },
+    tokenDecimals: { type: Number, required: true },
     amount: { type: String, required: true },
     amountSun: { type: String, required: true },
     toAddress: { type: String, required: true },
@@ -26,7 +29,7 @@ const settlementWithdrawalSchema = new Schema(
 );
 
 settlementWithdrawalSchema.index({ withdrawalId: 1 }, { unique: true });
-settlementWithdrawalSchema.index({ merchantId: 1, createdAt: -1 });
+settlementWithdrawalSchema.index({ merchantId: 1, chain: 1, network: 1, createdAt: -1 });
 settlementWithdrawalSchema.index({ txid: 1 });
 settlementWithdrawalSchema.index({ eventKey: 1 }, { unique: true, sparse: true });
 

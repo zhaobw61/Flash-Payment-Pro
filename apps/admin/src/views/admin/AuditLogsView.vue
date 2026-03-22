@@ -91,7 +91,6 @@ onMounted(fetchList);
       />
     </QueryTableSection>
 
-    <JsonDetailModal v-model:open="detailOpen" title="审计日志详情" :value="currentDetail" />
+    <JsonDetailModal v-model:open="detailOpen" title="审计日志详情" :value="currentDetail" show-raw />
   </div>
 </template>
-

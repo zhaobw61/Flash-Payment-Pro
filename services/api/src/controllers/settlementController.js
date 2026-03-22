@@ -51,6 +51,8 @@ export async function getDailyReconciliationController(req, res) {
     await getDailyReconciliation({
       merchantId: req.merchant.merchantId,
       projectId: req.query.projectId,
+      chain: req.query.chain,
+      network: req.query.network,
       dateFrom: req.query.dateFrom,
       dateTo: req.query.dateTo,
     }),

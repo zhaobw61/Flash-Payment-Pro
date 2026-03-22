@@ -1,7 +1,7 @@
 import { PaymentModel } from "../models/index.js";
 import { newId } from "../utils/id.js";
 import { normalizeDateRange, packPage, parsePagination } from "../utils/pagination.js";
-import { getTronWeb } from "../integrations/tron/tronClient.js";
+import { createChainAdapter } from "../adapters/index.js";
 import { resolveSupportedToken } from "./TokenService.js";
 
 const TOKEN_CACHE_TTL_MS = 5 * 60 * 1000;
@@ -23,58 +23,102 @@ function pruneTokenResolutionCache() {
   }
 }
 
+function getTronAddressAdapter() {
+  try {
+    return createChainAdapter({ chain: "tron", family: "tron" });
+  } catch {
+    return null;
+  }
+}
+
+function getEvmAddressAdapter() {
+  try {
+    return createChainAdapter({ chain: "eth", family: "evm" });
+  } catch {
+    return null;
+  }
+}
+
 function normalizeAddress(value) {
   const input = String(value || "").trim();
   if (!input) return "";
   try {
-    const tronWeb = getTronWeb();
-    if (input.startsWith("41")) {
-      return String(tronWeb.address.fromHex(input));
-    }
-    if (input.startsWith("0x")) {
-      return String(tronWeb.address.fromHex(`41${input.slice(2)}`));
-    }
+    const tronAdapter = getTronAddressAdapter();
+    if (!tronAdapter) return input;
+    return tronAdapter.normalizeAddress(input);
   } catch {
     // ignore
   }
   return input;
 }
 
-function buildAddressCandidates(value) {
+function normalizeAddressByChain(value, scope = {}) {
+  const input = String(value || "").trim();
+  if (!input) return "";
+  try {
+    const adapter = createChainAdapter({
+      chain: scope.chain,
+      network: scope.network,
+      family: scope.family || scope.chain,
+    });
+    return adapter.normalizeAddress(input);
+  } catch {
+    return normalizeAddress(input);
+  }
+}
+
+export function buildAddressCandidates(value) {
   const input = String(value || "").trim();
   if (!input) return [];
   const candidates = new Set([input, input.toLowerCase()]);
+  const tronAdapter = getTronAddressAdapter();
+  const evmAdapter = getEvmAddressAdapter();
   try {
-    const tronWeb = getTronWeb();
-    if (input.startsWith("T")) {
-      const hex = String(tronWeb.address.toHex(input) || "").trim();
-      if (hex) {
-        candidates.add(hex);
-        candidates.add(hex.toLowerCase());
-        if (hex.startsWith("41")) {
-          const evmHex = `0x${hex.slice(2)}`;
-          candidates.add(evmHex);
-          candidates.add(evmHex.toLowerCase());
-        }
-      }
-    } else if (input.startsWith("41")) {
-      const base58 = String(tronWeb.address.fromHex(input) || "").trim();
+    if (tronAdapter) {
+      const base58 = tronAdapter.normalizeAddress(input);
       if (base58) {
         candidates.add(base58);
         candidates.add(base58.toLowerCase());
       }
+
+      if (typeof tronAdapter.toHexAddress === "function") {
+        const tronHex = String(tronAdapter.toHexAddress(base58 || input) || "").trim();
+        if (tronHex) {
+          candidates.add(tronHex);
+          candidates.add(tronHex.toLowerCase());
+          if (tronHex.startsWith("41")) {
+            const evmHex = `0x${tronHex.slice(2)}`;
+            candidates.add(evmHex);
+            candidates.add(evmHex.toLowerCase());
+          }
+        }
+      }
+    }
+
+    if (input.startsWith("41")) {
       const evmHex = `0x${input.slice(2)}`;
       candidates.add(evmHex);
       candidates.add(evmHex.toLowerCase());
-    } else if (input.startsWith("0x")) {
+    } else if (input.startsWith("0x") && input.length >= 42) {
       const tronHex = `41${input.slice(2)}`;
       candidates.add(tronHex);
       candidates.add(tronHex.toLowerCase());
-      const base58 = String(tronWeb.address.fromHex(tronHex) || "").trim();
-      if (base58) {
-        candidates.add(base58);
-        candidates.add(base58.toLowerCase());
+      if (tronAdapter) {
+        const base58 = tronAdapter.normalizeAddress(tronHex);
+        if (base58) {
+          candidates.add(base58);
+          candidates.add(base58.toLowerCase());
+        }
       }
+    }
+  } catch {
+    // ignore
+  }
+  try {
+    const evmAddress = String(evmAdapter?.normalizeAddress(input) || "").trim();
+    if (evmAddress) {
+      candidates.add(evmAddress);
+      candidates.add(evmAddress.toLowerCase());
     }
   } catch {
     // ignore
@@ -82,17 +126,17 @@ function buildAddressCandidates(value) {
   return [...candidates].filter(Boolean);
 }
 
-async function getResolvedTokenCacheEntry(value) {
+async function getResolvedTokenCacheEntry(value, scope = {}) {
   const raw = String(value || "").trim();
   if (!raw) return null;
   pruneTokenResolutionCache();
-  const key = raw.toLowerCase();
+  const key = `${String(scope.chain || "").trim().toLowerCase()}::${String(scope.network || "").trim().toLowerCase()}::${raw.toLowerCase()}`;
   const cached = tokenResolutionCache.get(key);
   if (cached && cached.expiresAt > Date.now()) {
     return cached.value;
   }
   try {
-    const token = await resolveSupportedToken({ token: raw, tokenAddress: raw });
+    const token = await resolveSupportedToken({ token: raw, tokenAddress: raw, chain: scope.chain, network: scope.network });
     const value = {
       code: String(token.code || raw).trim().toUpperCase(),
       contractAddress: String(token.contractAddress || "").trim(),
@@ -115,16 +159,16 @@ async function getResolvedTokenCacheEntry(value) {
   }
 }
 
-async function normalizeStoredToken(value) {
-  const resolved = await getResolvedTokenCacheEntry(value);
+async function normalizeStoredToken(value, scope = {}) {
+  const resolved = await getResolvedTokenCacheEntry(value, scope);
   return resolved?.code || "";
 }
 
-async function buildTokenCandidates(value) {
+export async function buildTokenCandidates(value, scope = {}) {
   const raw = String(value || "").trim();
   if (!raw) return [];
   const candidates = new Set([raw, raw.toLowerCase(), raw.toUpperCase()]);
-  const resolved = await getResolvedTokenCacheEntry(raw);
+  const resolved = await getResolvedTokenCacheEntry(raw, scope);
   if (resolved?.code) {
     candidates.add(resolved.code);
     candidates.add(resolved.code.toUpperCase());
@@ -145,14 +189,20 @@ async function buildTokenCandidates(value) {
  */
 export async function listPayments(filters = {}, merchantId) {
   const query = { merchantId };
+  if (filters.chain) query.chain = String(filters.chain).trim();
+  if (filters.network) query.network = String(filters.network).trim();
   if (filters.projectId) query.projectId = filters.projectId;
   if (filters.txHash) query.txHash = filters.txHash;
   if (filters.status) query.status = filters.status;
-  if (filters.token) query.token = { $in: await buildTokenCandidates(filters.token) };
+  if (filters.token) query.token = { $in: await buildTokenCandidates(filters.token, filters) };
   if (filters.orderId) query.orderId = String(filters.orderId).trim();
   if (filters.merchantOrderNo) query.merchantOrderNo = String(filters.merchantOrderNo).trim();
-  if (filters.payer) query.payerKey = String(filters.payer).trim().toLowerCase();
-  if (filters.recipient) query.recipient = String(filters.recipient).trim();
+  if (filters.payer) {
+    query.payerKey = { $in: buildAddressCandidates(filters.payer).map((item) => item.toLowerCase()) };
+  }
+  if (filters.recipient) {
+    query.recipient = { $in: buildAddressCandidates(filters.recipient) };
+  }
   const createdAtRange = normalizeDateRange(filters);
   if (createdAtRange) query.createdAt = createdAtRange;
 
@@ -187,7 +237,7 @@ export async function getLatestPaymentByOrderId(orderId) {
  * @param {object} payload 链上事件映射参数。
  * @returns {Promise<object|null>}
  */
-export async function upsertPaymentFromTronEvent(payload) {
+export async function upsertPaymentFromChainEvent(payload) {
   const txHash = String(payload.txHash || "");
   const eventIndexRaw = payload.eventIndex ?? 0;
   const eventIndex = Number(eventIndexRaw);
@@ -196,9 +246,18 @@ export async function upsertPaymentFromTronEvent(payload) {
 
   if (!txHash) return null;
 
-  const normalizedPayer = normalizeAddress(payload.payer);
-  const normalizedRecipient = normalizeAddress(payload.recipient);
-  const normalizedToken = await normalizeStoredToken(payload.token);
+  const scope = {
+    chain: String(payload.chain || "").trim(),
+    network: String(payload.network || ""),
+    family: String(payload.family || payload.chain || "").trim(),
+  };
+  if (!scope.chain) {
+    throw new Error("chain is required for payment event persistence");
+  }
+  if (!scope.family) scope.family = scope.chain;
+  const normalizedPayer = normalizeAddressByChain(payload.payer, scope);
+  const normalizedRecipient = normalizeAddressByChain(payload.recipient, scope);
+  const normalizedToken = await normalizeStoredToken(payload.token, scope);
   const payment = {
     paymentId: newId("pay"),
     eventKey,
@@ -206,12 +265,16 @@ export async function upsertPaymentFromTronEvent(payload) {
     orderId: payload.orderId,
     merchantOrderNo: String(payload.merchantOrderNo || ""),
     projectId: payload.projectId,
+    chain: scope.chain,
+    network: scope.network,
     txHash,
     blockNumber: payload.blockNumber ?? 0,
     confirmations: payload.confirmations ?? 0,
     fee: payload.fee ?? "0",
     amount: payload.amount ?? "0",
     token: normalizedToken,
+    tokenAddress: String(payload.tokenAddress || payload.token || ""),
+    tokenDecimals: Number(payload.tokenDecimals || 0),
     payer: normalizedPayer,
     payerKey: normalizedPayer.toLowerCase(),
     recipient: normalizedRecipient,
@@ -232,6 +295,14 @@ export async function upsertPaymentFromTronEvent(payload) {
   }
 }
 
+export async function upsertPaymentFromTronEvent(payload) {
+  return upsertPaymentFromChainEvent({
+    ...payload,
+    chain: payload.chain || "tron",
+    family: payload.family || "tron",
+  });
+}
+
 export async function listPublicPaymentsByPayer(filters = {}) {
   const payer = String(filters.payer || "").trim();
   if (!payer) return packPage([], 0, 1, 20);
@@ -246,9 +317,11 @@ export async function listPublicPaymentsByPayer(filters = {}) {
     ],
   };
 
+  if (filters.chain) query.chain = String(filters.chain).trim();
+  if (filters.network) query.network = String(filters.network).trim();
   if (filters.projectId) query.projectId = String(filters.projectId).trim();
   if (filters.status) query.status = String(filters.status).trim();
-  if (filters.token) query.token = { $in: await buildTokenCandidates(filters.token) };
+  if (filters.token) query.token = { $in: await buildTokenCandidates(filters.token, filters) };
   if (filters.txHash) query.txHash = String(filters.txHash).trim();
 
   const createdAtRange = normalizeDateRange(filters);
@@ -290,20 +363,37 @@ export async function listPublicPaymentsByPayer(filters = {}) {
   )];
   await Promise.all(
     tokenInputs.map(async (tokenValue) => {
-      tokenMap.set(tokenValue, await normalizeStoredToken(tokenValue));
+      const sourceItem = (items || []).find((item) => {
+        const rawResult = item?.rawEvent?.result || {};
+        const currentToken = String(item?.token || rawResult?.result?.token || rawResult?.token || "").trim();
+        return currentToken === tokenValue;
+      });
+      tokenMap.set(
+        tokenValue,
+        await normalizeStoredToken(tokenValue, {
+          chain: sourceItem?.chain,
+          network: sourceItem?.network,
+          family: sourceItem?.chain,
+        }),
+      );
     }),
   );
 
   const normalizedItems = (items || []).map((item) => {
     const rawResult = item?.rawEvent?.result || {};
-    const fallbackPayer = normalizeAddress(rawResult?.result?.payer || rawResult?.payer || "");
-    const fallbackRecipient = normalizeAddress(rawResult?.result?.recipient || rawResult?.recipient || "");
+    const scope = {
+      chain: String(item?.chain || filters.chain || "").trim(),
+      network: String(item?.network || filters.network || "").trim(),
+      family: String(item?.chain || filters.chain || "").trim(),
+    };
+    const fallbackPayer = normalizeAddressByChain(rawResult?.result?.payer || rawResult?.payer || "", scope);
+    const fallbackRecipient = normalizeAddressByChain(rawResult?.result?.recipient || rawResult?.recipient || "", scope);
     const fallbackToken = String(rawResult?.result?.token || rawResult?.token || "").trim();
     const tokenKey = String(item?.token || fallbackToken || "").trim();
     return {
       ...item,
-      payer: normalizeAddress(item?.payer || fallbackPayer || ""),
-      recipient: normalizeAddress(item?.recipient || fallbackRecipient || ""),
+      payer: normalizeAddressByChain(item?.payer || fallbackPayer || "", scope),
+      recipient: normalizeAddressByChain(item?.recipient || fallbackRecipient || "", scope),
       token: tokenMap.get(tokenKey) || tokenKey,
     };
   });

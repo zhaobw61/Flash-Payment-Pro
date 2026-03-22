@@ -1,16 +1,20 @@
 <script setup>
 import { message, Modal } from "ant-design-vue";
-import { onMounted, reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref } from "vue";
 import { merchantApi } from "#/api/core/merchant";
 import { fmtDate, fmtJson } from "#/utils/format";
 import AddressToggleValue from "#/views/merchant/components/AddressToggleValue.vue";
+import CopyTextValue from "#/views/merchant/components/CopyTextValue.vue";
 import FormActionModal from "#/views/merchant/components/FormActionModal.vue";
 import JsonDetailModal from "#/views/merchant/components/JsonDetailModal.vue";
 import QueryTableSection from "#/views/merchant/components/QueryTableSection.vue";
 
+const defaultChain = import.meta.env.VITE_DEFAULT_CHAIN || "tron";
+const defaultNetwork = import.meta.env.VITE_DEFAULT_NETWORK || "nile";
 const loading = ref(false);
 const submitting = ref(false);
 const projects = ref([]);
+const chainOptions = ref([]);
 const credentialText = ref("");
 const credentialOpen = ref(false);
 const detailOpen = ref(false);
@@ -35,12 +39,26 @@ const editingProject = ref(null);
 const projectForm = reactive({
   name: "",
   mode: "shared",
-  chain: "tron",
-  network: "nile",
+  chain: defaultChain,
+  network: defaultNetwork,
   brandName: "",
   recipientAddress: "",
   supportEmail: "",
   supportTelegram: "",
+});
+
+const chainList = computed(() => [...new Set((chainOptions.value || []).map((item) => String(item.chain || "").trim()).filter(Boolean))]);
+const filterNetworkList = computed(() => {
+  const chain = String(projectFilters.chain || "").trim();
+  const items = chainOptions.value || [];
+  const filtered = chain ? items.filter((item) => String(item.chain || "").trim() === chain) : items;
+  return [...new Set(filtered.map((item) => String(item.network || "").trim()).filter(Boolean))];
+});
+const formNetworkList = computed(() => {
+  const chain = String(projectForm.chain || "").trim();
+  const items = chainOptions.value || [];
+  const filtered = chain ? items.filter((item) => String(item.chain || "").trim() === chain) : items;
+  return [...new Set(filtered.map((item) => String(item.network || "").trim()).filter(Boolean))];
 });
 
 const webhookOpen = ref(false);
@@ -63,11 +81,26 @@ const webhookForm = reactive({
   enabled: true,
 });
 
+const webhookConfigView = computed(() => {
+  const project = selectedWebhookProject.value || null;
+  const config = webhookConfig.value || null;
+  return {
+    projectName: project?.name || "-",
+    projectId: project?.projectId || "-",
+    chain: project?.chain || "-",
+    network: project?.network || "-",
+    status: !config ? "未配置" : config.enabled === false ? "已禁用" : "已启用",
+    url: config?.url || "-",
+    secret: config?.secret ? "已配置" : "未配置",
+    updatedAt: fmtDate(config?.updatedAt),
+  };
+});
+
 function resetProjectForm() {
   projectForm.name = "";
   projectForm.mode = "shared";
-  projectForm.chain = "tron";
-  projectForm.network = "nile";
+  projectForm.chain = defaultChain;
+  projectForm.network = defaultNetwork;
   projectForm.brandName = "";
   projectForm.recipientAddress = "";
   projectForm.supportEmail = "";
@@ -104,13 +137,32 @@ function openEditModal(project) {
   editingProject.value = project;
   projectForm.name = project?.name || "";
   projectForm.mode = project?.mode || "shared";
-  projectForm.chain = project?.chain || "tron";
-  projectForm.network = project?.network || "nile";
+  projectForm.chain = project?.chain || defaultChain;
+  projectForm.network = project?.network || defaultNetwork;
   projectForm.brandName = project?.brandName || "";
   projectForm.recipientAddress = project?.recipientAddress || "";
   projectForm.supportEmail = project?.supportEmail || "";
   projectForm.supportTelegram = project?.supportTelegram || "";
   editOpen.value = true;
+}
+
+async function loadChainOptions() {
+  const resp = await merchantApi.listChainNetworks({ includeInactive: false });
+  const items = resp?.items || [];
+  chainOptions.value = items;
+
+  const availableChains = [...new Set(items.map((item) => String(item.chain || "").trim()).filter(Boolean))];
+  if (availableChains.length && !availableChains.includes(projectForm.chain)) {
+    projectForm.chain = availableChains[0];
+  }
+
+  const nextFormNetworks = items
+    .filter((item) => String(item.chain || "").trim() === String(projectForm.chain || "").trim())
+    .map((item) => String(item.network || "").trim())
+    .filter(Boolean);
+  if (nextFormNetworks.length && !nextFormNetworks.includes(projectForm.network)) {
+    projectForm.network = nextFormNetworks[0];
+  }
 }
 
 async function submitCreateProject() {
@@ -190,7 +242,7 @@ async function enableProject(projectId) {
 }
 
 function openProjectDetail(project) {
-  detailProject.value = project;
+  detailProject.value = buildProjectDetail(project);
   detailOpen.value = true;
 }
 
@@ -331,6 +383,25 @@ async function sendWebhookTest() {
   }
 }
 
+function buildProjectDetail(project = {}) {
+  return {
+    projectId: project.projectId || "-",
+    name: project.name || "-",
+    mode: project.mode || "-",
+    chain: project.chain || "-",
+    network: project.network || "-",
+    status: project.status || "-",
+    brandName: project.brandName || "-",
+    recipientAddress: project.recipientAddress || "-",
+    signerAddress: project.signerAddress || "-",
+    contractAddress: project.contractAddress || "-",
+    supportEmail: project.supportEmail || "-",
+    supportTelegram: project.supportTelegram || "-",
+    createdAt: fmtDate(project.createdAt),
+    updatedAt: fmtDate(project.updatedAt),
+  };
+}
+
 const columns = [
   { title: "项目ID", dataIndex: "projectId", key: "projectId" },
   { title: "名称", dataIndex: "name", key: "name" },
@@ -346,17 +417,21 @@ const columns = [
 ];
 
 const webhookColumns = [
-  { title: "deliveryId", dataIndex: "deliveryId", key: "deliveryId", width: 220 },
-  { title: "eventType", dataIndex: "eventType", key: "eventType", width: 150 },
-  { title: "status", dataIndex: "status", key: "status", width: 110 },
-  { title: "attempt", dataIndex: "attempt", key: "attempt", width: 90 },
-  { title: "responseCode", dataIndex: "responseCode", key: "responseCode", width: 120 },
-  { title: "errorMessage", dataIndex: "errorMessage", key: "errorMessage", width: 280 },
-  { title: "createdAt", dataIndex: "createdAt", key: "createdAt", width: 180 },
+  { title: "投递ID", dataIndex: "deliveryId", key: "deliveryId", width: 220 },
+  { title: "事件类型", dataIndex: "eventType", key: "eventType", width: 170 },
+  { title: "状态", dataIndex: "status", key: "status", width: 110 },
+  { title: "尝试次数", dataIndex: "attempt", key: "attempt", width: 100 },
+  { title: "响应码", dataIndex: "responseCode", key: "responseCode", width: 110 },
+  { title: "错误信息", dataIndex: "errorMessage", key: "errorMessage", width: 280 },
+  { title: "创建时间", dataIndex: "createdAt", key: "createdAt", width: 180 },
+  { title: "送达时间", dataIndex: "deliveredAt", key: "deliveredAt", width: 180 },
   { title: "操作", key: "actions", width: 120 },
 ];
 
-onMounted(loadProjects);
+onMounted(async () => {
+  await loadChainOptions();
+  await loadProjects();
+});
 </script>
 
 <template>
@@ -393,7 +468,8 @@ onMounted(loadProjects);
               v-model:value="projectFilters.chain"
               style="width: 120px"
               allow-clear
-              :options="[{ label: 'tron', value: 'tron' }]"
+              :options="chainList.map((item) => ({ label: item, value: item }))"
+              @change="() => { projectFilters.network = ''; }"
             />
           </a-form-item>
           <a-form-item label="网络">
@@ -401,10 +477,7 @@ onMounted(loadProjects);
               v-model:value="projectFilters.network"
               style="width: 140px"
               allow-clear
-              :options="[
-                { label: 'nile', value: 'nile' },
-                { label: 'mainnet', value: 'mainnet' },
-              ]"
+              :options="filterNetworkList.map((item) => ({ label: item, value: item }))"
             />
           </a-form-item>
         </template>
@@ -480,12 +553,19 @@ onMounted(loadProjects);
           </a-col>
           <a-col :xs="12" :md="4">
             <a-form-item label="链">
-              <a-input v-model:value="projectForm.chain" disabled />
+              <a-select
+                v-model:value="projectForm.chain"
+                :options="chainList.map((item) => ({ label: item, value: item }))"
+                @change="() => { projectForm.network = formNetworkList[0] || ''; }"
+              />
             </a-form-item>
           </a-col>
           <a-col :xs="12" :md="4">
             <a-form-item label="网络">
-              <a-input v-model:value="projectForm.network" disabled />
+              <a-select
+                v-model:value="projectForm.network"
+                :options="formNetworkList.map((item) => ({ label: item, value: item }))"
+              />
             </a-form-item>
           </a-col>
           <a-col :xs="24" :md="12">
@@ -587,8 +667,26 @@ onMounted(loadProjects);
             </a-space>
           </a-form>
           <a-divider />
-          <a-typography-title :level="5">当前配置（服务端脱敏）</a-typography-title>
-          <pre class="json-block">{{ fmtJson(webhookConfig) }}</pre>
+          <a-typography-title :level="5">当前配置</a-typography-title>
+          <a-descriptions bordered size="small" :column="2">
+            <a-descriptions-item label="项目">{{ webhookConfigView.projectName }}</a-descriptions-item>
+            <a-descriptions-item label="项目ID">
+              <CopyTextValue :value="webhookConfigView.projectId" />
+            </a-descriptions-item>
+            <a-descriptions-item label="链路">
+              {{ webhookConfigView.chain }} / {{ webhookConfigView.network }}
+            </a-descriptions-item>
+            <a-descriptions-item label="启用状态">
+              <a-tag :color="webhookConfigView.status === '已启用' ? 'green' : webhookConfigView.status === '已禁用' ? 'orange' : 'default'">
+                {{ webhookConfigView.status }}
+              </a-tag>
+            </a-descriptions-item>
+            <a-descriptions-item label="回调地址" :span="2">
+              <CopyTextValue :value="webhookConfigView.url" :short="false" />
+            </a-descriptions-item>
+            <a-descriptions-item label="签名密钥">{{ webhookConfigView.secret }}</a-descriptions-item>
+            <a-descriptions-item label="最近更新时间">{{ webhookConfigView.updatedAt }}</a-descriptions-item>
+          </a-descriptions>
         </a-card>
 
         <QueryTableSection title="Webhook 投递记录">
@@ -602,7 +700,7 @@ onMounted(loadProjects);
           >
             <template #bodyCell="{ column, record }">
               <template v-if="column.key === 'deliveryId'">
-                <span class="mono">{{ record.deliveryId }}</span>
+                <CopyTextValue :value="record.deliveryId" />
               </template>
               <template v-else-if="column.key === 'status'">
                 <a-tag
@@ -617,8 +715,14 @@ onMounted(loadProjects);
                   {{ record.status }}
                 </a-tag>
               </template>
+              <template v-else-if="column.key === 'responseCode'">
+                {{ record.responseCode ?? "-" }}
+              </template>
               <template v-else-if="column.key === 'createdAt'">
                 {{ fmtDate(record.createdAt) }}
+              </template>
+              <template v-else-if="column.key === 'deliveredAt'">
+                {{ fmtDate(record.deliveredAt) }}
               </template>
               <template v-else-if="column.key === 'actions'">
                 <a-button

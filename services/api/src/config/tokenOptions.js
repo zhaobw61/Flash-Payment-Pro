@@ -27,27 +27,22 @@ export function loadTokenOptionsConfig() {
   const native = raw?.nativeToken || {};
   const nativeAliases = Array.isArray(native.aliases) ? native.aliases.map(normalizeAlias).filter(Boolean) : [];
   const normalizedNative = {
-    code: String(native.code || "TRX").toUpperCase(),
-    symbol: String(native.symbol || native.code || "TRX").toUpperCase(),
-    name: String(native.name || "TRON"),
+    code: String(native.code || "").toUpperCase(),
+    symbol: String(native.symbol || native.code || "").toUpperCase(),
+    name: String(native.name || ""),
     contractAddress: String(native.contractAddress || "").trim(),
     aliases: nativeAliases,
-    decimals: Number(native.decimals ?? 6),
+    decimals: Number(native.decimals ?? 0),
     icon: String(native.icon || ""),
   };
 
   const defaultTokens = Array.isArray(raw?.defaultTokens) ? raw.defaultTokens : [];
 
   cache = {
-    chain: String(raw?.chain || "tron"),
-    network: String(raw?.network || "nile"),
+    chain: String(raw?.chain || "").trim(),
+    network: String(raw?.network || "").trim(),
     nativeToken: normalizedNative,
     defaultTokens,
   };
   return cache;
-}
-
-export function getNativeTokenProfile() {
-  const config = loadTokenOptionsConfig();
-  return config.nativeToken;
 }

@@ -17,6 +17,17 @@ const tokenOptions = ref([]);
 
 const history = computed(() => mapHistoryItems(remoteHistory.value));
 const walletLabel = computed(() => walletStore.shortAddress || "未连接钱包");
+const activeChain = computed(() => walletStore.currentChainScope);
+const activeChainLabel = computed(() => walletStore.currentChainLabel || "Tron");
+
+function buildTokenCandidatesByChain(value, chainScope) {
+  const raw = String(value || "").trim();
+  if (!raw) return [];
+  if (String(chainScope?.family || chainScope?.chain || "").trim().toLowerCase() === "evm") {
+    return [raw, raw.toLowerCase()];
+  }
+  return buildTronAddressCandidates(raw);
+}
 
 function formatUnits(raw, decimals = 6) {
   const text = String(raw ?? "").trim();
@@ -46,11 +57,11 @@ function inferTokenMeta(item) {
   const byCode = options.find((token) => String(token.code || "").toUpperCase() === upper);
   if (byCode) return byCode;
 
-  const tokenCandidates = new Set(buildTronAddressCandidates(raw).map((value) => value.toLowerCase()));
+  const tokenCandidates = new Set(buildTokenCandidatesByChain(raw, activeChain.value).map((value) => value.toLowerCase()));
   const byAddress = options.find((token) => {
     const contractAddress = String(token.contractAddress || "").trim();
     if (!contractAddress) return false;
-    return buildTronAddressCandidates(contractAddress).some((value) => tokenCandidates.has(value.toLowerCase()));
+    return buildTokenCandidatesByChain(contractAddress, activeChain.value).some((value) => tokenCandidates.has(value.toLowerCase()));
   });
   if (byAddress) return byAddress;
 
@@ -99,7 +110,7 @@ async function loadHistory(forceSign = false) {
     const apiBase = import.meta.env.VITE_API_BASE_URL || "http://localhost:3000";
     const challengeResp = await axios.post(`${apiBase}/api/public/payments/history/challenge`, {
       walletAddress: walletStore.address,
-      chain: "tron",
+      chain: activeChain.value.chain,
     });
     const challenge = String(challengeResp?.data?.data?.challenge || "");
     if (!challenge) throw new Error("获取签名挑战失败");
@@ -111,7 +122,8 @@ async function loadHistory(forceSign = false) {
       `${apiBase}/api/public/payments/history/query`,
       {
         walletAddress: walletStore.address,
-        chain: "tron",
+        chain: activeChain.value.chain,
+        network: activeChain.value.network,
         message: challenge,
         signature,
         page: 1,
@@ -134,7 +146,13 @@ async function loadHistory(forceSign = false) {
 async function loadTokenOptions() {
   try {
     const apiBase = import.meta.env.VITE_API_BASE_URL || "http://localhost:3000";
-    const { data } = await axios.get(`${apiBase}/api/system/tokens`, { timeout: 10000 });
+    const { data } = await axios.get(`${apiBase}/api/system/tokens`, {
+      timeout: 10000,
+      params: {
+        chain: activeChain.value.chain,
+        network: activeChain.value.network,
+      },
+    });
     tokenOptions.value = data?.data?.items || [];
   } catch (_error) {
     tokenOptions.value = [];
@@ -149,6 +167,10 @@ onMounted(() => {
 });
 
 watch(() => walletStore.address, loadHistory);
+watch(() => walletStore.currentChainScope.key, () => {
+  loadTokenOptions();
+  loadHistory();
+});
 </script>
 
 <template>
@@ -158,11 +180,11 @@ watch(() => walletStore.address, loadHistory);
       <h1>我的支付记录</h1>
       <p>
         当前钱包：{{ walletLabel }}。
-        这里展示的是当前浏览器中，由已连接钱包发起并完成的支付记录。
+        当前网络：{{ activeChainLabel }}。这里展示的是当前已连接钱包在该网络下发起并完成的支付记录。
       </p>
       <div class="history-hero-actions">
         <button class="hero-btn hero-btn-primary" type="button" @click="connectWallet">
-          {{ walletStore.connected ? "重新同步钱包" : "连接 TronLink" }}
+          {{ walletStore.connected ? "重新同步钱包" : `连接 ${activeChainLabel} 钱包` }}
         </button>
         <RouterLink class="hero-btn" to="/docs-center#quickstart">查看接入文档</RouterLink>
       </div>

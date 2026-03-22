@@ -14,6 +14,9 @@ const qrDataUrl = ref("");
 
 const paymentLinkId = computed(() => String(route.params.paymentLinkId || ""));
 const apiBase = computed(() => String(route.query.apiBase || "http://localhost:3000").replace(/\/+$/, ""));
+const paymentChain = computed(() => String(linkInfo.value?.chain || "").trim().toLowerCase() || "tron");
+const paymentNetwork = computed(() => String(linkInfo.value?.network || "").trim());
+const paymentChainLabel = computed(() => `${paymentChain.value}${paymentNetwork.value ? ` / ${paymentNetwork.value}` : ""}`);
 const checkoutUrl = computed(() => {
   const raw = String(linkInfo.value?.checkoutUrl || "");
   if (!raw) return window.location.href;
@@ -70,7 +73,7 @@ watch(checkoutUrl, () => {
         <div>
           <p class="checkout-brand">Flash Payment</p>
           <h1 class="checkout-title">安全支付收银台</h1>
-          <p class="checkout-subtitle">固定收款场景：每次支付会自动创建新订单并进入统一支付流程。</p>
+          <p class="checkout-subtitle">固定收款场景：每次支付会自动创建新订单并进入统一支付流程。当前网络：{{ paymentChainLabel }}</p>
         </div>
       </header>
 
@@ -93,6 +96,10 @@ watch(checkoutUrl, () => {
               <div class="detail-item">
                 <label>支付代币</label>
                 <span>{{ linkInfo.token || "TRX" }}</span>
+              </div>
+              <div class="detail-item">
+                <label>链网络</label>
+                <span>{{ paymentChainLabel }}</span>
               </div>
               <div class="amount-item">
                 <label>应付金额</label>

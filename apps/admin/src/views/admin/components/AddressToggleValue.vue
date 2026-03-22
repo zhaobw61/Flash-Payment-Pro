@@ -1,7 +1,13 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 
-import { isTronAddressLike, shortenValue, toBase58Address, toHexAddress } from '#/utils/tron-address';
+import {
+  isBase58TronAddress,
+  isHexLikeTronAddress,
+  shortenValue,
+  toBase58Address,
+  toHexAddress,
+} from '#/utils/tron-address';
 
 const props = withDefaults(
   defineProps<{
@@ -20,11 +26,13 @@ const copied = ref(false);
 let copiedTimer: null | number = null;
 
 const rawValue = computed(() => String(props.value || '').trim());
-const isAddress = computed(() => isTronAddressLike(rawValue.value));
-const base58Value = computed(() => (isAddress.value ? toBase58Address(rawValue.value) : rawValue.value));
-const hexValue = computed(() => (isAddress.value ? toHexAddress(rawValue.value) : rawValue.value));
+const isTronAddress = computed(
+  () => isBase58TronAddress(rawValue.value) || isHexLikeTronAddress(rawValue.value),
+);
+const base58Value = computed(() => (isTronAddress.value ? toBase58Address(rawValue.value) : rawValue.value));
+const hexValue = computed(() => (isTronAddress.value ? toHexAddress(rawValue.value) : rawValue.value));
 const canToggle = computed(
-  () => isAddress.value && !!base58Value.value && !!hexValue.value && base58Value.value !== hexValue.value,
+  () => isTronAddress.value && !!base58Value.value && !!hexValue.value && base58Value.value !== hexValue.value,
 );
 const displayValue = computed(() => {
   const value = mode.value === 'hex' ? hexValue.value : base58Value.value;

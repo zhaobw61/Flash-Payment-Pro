@@ -35,6 +35,12 @@ export async function postProject(req, res) {
   try {
     return ok(res, await createProject(payload, merchant));
   } catch (error) {
+    if (Number(error?.code) === 5002) {
+      return fail(res, 5002, error.message || "default chain network is not configured");
+    }
+    if (Number(error?.code) === 5003) {
+      return fail(res, 5003, error.message || "shared payment contract is not configured");
+    }
     if (Number(error?.code) === 2008) {
       return fail(res, 2008, "project quota exceeded for current merchant");
     }
@@ -92,4 +98,3 @@ export async function getCredentialStatus(req, res) {
   if (!credential) return fail(res, 2003, "credential not found");
   return ok(res, credential);
 }
-

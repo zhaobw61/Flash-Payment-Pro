@@ -1,7 +1,8 @@
 import { PaymentLinkModel } from "../models/index.js";
 import { newId } from "../utils/id.js";
-import { normalizeSharedPaymentRequest } from "../lib/SignatureService.js";
+import { normalizePaymentRequestWithProject } from "../lib/SignatureService.js";
 import { normalizeDateRange, packPage, parsePagination } from "../utils/pagination.js";
+import { getChainNetworkConfig } from "./ChainConfigService.js";
 
 function normalizeFixedLinkUrls(link) {
   if (!link) return link;
@@ -19,15 +20,20 @@ function normalizeFixedLinkUrls(link) {
  * @param {object} source 来源参数（订单/链接）。
  * @returns {object}
  */
-export function buildPayParams(project, source) {
+export async function buildPayParams(project, source) {
   const now = Math.floor(Date.now() / 1000);
   const tokenCode = String(source.token || "").trim().toUpperCase();
   const tokenAddress = String(source.tokenAddress || "").trim();
-  const tokenForSign = tokenCode === "TRX" ? "TRX" : (tokenAddress || source.token || "");
-  const tokenDecimals = Number(source.tokenDecimals ?? 6);
+  const tokenForSign = tokenAddress || tokenCode || String(source.token || "").trim();
+  const tokenDecimals = Number(source.tokenDecimals ?? 0);
   const displayAmount = String(source.displayAmount ?? source.amount ?? "");
+  const networkConfig = await getChainNetworkConfig(project?.chain, project?.network, { includeInactive: true });
+  if (!networkConfig?.chainId) {
+    throw new Error(`chainId is not configured for ${String(project?.chain || "").trim()}/${String(project?.network || "").trim()}`);
+  }
 
-  const normalized = normalizeSharedPaymentRequest({
+  const normalized = normalizePaymentRequestWithProject(project, {
+    chainId: networkConfig.chainId,
     contractAddress: project.contractAddress,
     projectId: project.projectId,
     recipient: source.recipient || project.recipientAddress,
@@ -45,9 +51,9 @@ export function buildPayParams(project, source) {
     amount: normalized.request.amount,
     serialNo: normalized.request.serialNo,
     deadline: normalized.request.deadline,
-    token: tokenCode || "TRX",
+    token: tokenCode,
     tokenAddress: normalized.request.token,
-    tokenDecimals: Number.isFinite(tokenDecimals) && tokenDecimals >= 0 ? tokenDecimals : 6,
+    tokenDecimals: Number.isFinite(tokenDecimals) && tokenDecimals >= 0 ? tokenDecimals : 0,
     displayAmount,
     redirect: source.redirect || "",
     brand: source.brand || project.brandName || "flash-payment",
@@ -70,12 +76,15 @@ export async function createFixedPriceLink(payload, project, merchantId) {
     paymentLinkId,
     merchantId,
     projectId: payload.projectId,
+    chain: project.chain,
+    network: project.network,
     mode: "fixed",
     name: payload.name,
     amount: payload.amount,
     amountSun: payload.amountSun || payload.amount,
     token: payload.token || "",
     tokenAddress: payload.tokenAddress || "",
+    tokenDecimals: Number(payload.tokenDecimals || 0),
     redirect: payload.redirect || "",
     brand: payload.brand || project.brandName || "",
     lang: payload.lang || "zh",
@@ -101,6 +110,8 @@ export async function createFixedPriceLink(payload, project, merchantId) {
  */
 export async function listPaymentLinks(filters = {}, merchantId) {
   const query = { merchantId };
+  if (filters.chain) query.chain = String(filters.chain).trim();
+  if (filters.network) query.network = String(filters.network).trim();
   if (filters.projectId) query.projectId = filters.projectId;
   if (filters.status) query.status = filters.status;
 
@@ -181,6 +192,7 @@ export async function updatePaymentLink(paymentLinkId, patch = {}) {
     amountSun: next.amountSun,
     token: next.token,
     tokenAddress: next.tokenAddress,
+    tokenDecimals: Number(next.tokenDecimals || 0),
     redirect: next.redirect || "",
   };
   await PaymentLinkModel.updateOne({ paymentLinkId }, { $set: setPayload }).exec();

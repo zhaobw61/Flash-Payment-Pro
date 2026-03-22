@@ -20,3 +20,6 @@ export function getPayTheFlyProAbi() {
   return loadJson("contracts/tron/abis/SharedPayment.abi.json");
 }
 
+export function getSharedPaymentAbi() {
+  return loadJson("contracts/tron/abis/SharedPayment.abi.json");
+}

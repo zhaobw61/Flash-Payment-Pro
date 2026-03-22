@@ -1,26 +1,46 @@
-import { tronConfig } from "../config/tron.js";
 import { ok, fail } from "../utils/response.js";
 import {
   callSharedRead,
   getTransactionInfo,
   sendSharedPay,
 } from "../services/TronContractService.js";
-import { getListenerStatus, listScannerBatches, startListener, stopListener } from "../services/TronListenerService.js";
+import {
+  getListenerStatus,
+  getTronListenerStatus,
+  listScannerBatches,
+  listTronListenerStatusesByFilter,
+  startListener,
+  stopListener,
+} from "../services/TronListenerService.js";
+import { listChainContracts, resolveChainScopeByFamily } from "../services/ChainConfigService.js";
 
-export function getTronConfig(req, res) {
+export async function getTronConfig(req, res) {
+  const networkConfig = await resolveChainScopeByFamily("tron", {
+    chain: req.query?.chain,
+    network: req.query?.network,
+    includeInactive: false,
+  });
+  const contracts = await listChainContracts({
+    includeInactive: false,
+    chain: "tron",
+    network: networkConfig.network,
+  });
+  const sharedContract = contracts.find((item) => item.contractType === "shared_payment");
+
   return ok(res, {
-    chain: tronConfig.chain,
-    network: tronConfig.network,
-    chainId: tronConfig.chainId,
-    fullHost: tronConfig.fullHost,
-    sharedContractAddress: tronConfig.contracts.shared,
-    listener: tronConfig.listener,
+    chain: networkConfig.chain,
+    network: networkConfig.network,
+    chainId: networkConfig.chainId,
+    fullHost: networkConfig.rpcUrl,
+    explorerBaseUrl: networkConfig.explorerBaseUrl,
+    nativeToken: networkConfig.nativeToken,
+    sharedContractAddress: String(sharedContract?.address || "").trim(),
   });
 }
 
 export async function postStartListener(req, res) {
   try {
-    const data = await startListener(req.body?.contractAddress);
+    const data = await startListener(req.body || {});
     return ok(res, data);
   } catch (error) {
     return fail(res, 5001, error.message, {}, 500);
@@ -29,7 +49,7 @@ export async function postStartListener(req, res) {
 
 export async function postStopListener(req, res) {
   try {
-    const data = await stopListener();
+    const data = await stopListener(req.body || {});
     return ok(res, data);
   } catch (error) {
     return fail(res, 5001, error.message, {}, 500);
@@ -37,13 +57,42 @@ export async function postStopListener(req, res) {
 }
 
 export function getListener(req, res) {
-  return ok(res, getListenerStatus());
+  const filter = {
+    taskId: req.query?.taskId,
+    taskKey: req.query?.taskKey,
+    chain: req.query?.chain,
+    network: req.query?.network,
+    contractType: req.query?.contractType,
+    contractAddress: req.query?.contractAddress,
+  };
+  const scopedStatus = getTronListenerStatus(filter);
+  return ok(res, scopedStatus || getListenerStatus());
+}
+
+export function getListenerTasks(req, res) {
+  const filter = {
+    taskId: req.query?.taskId,
+    taskKey: req.query?.taskKey,
+    chain: req.query?.chain,
+    network: req.query?.network,
+    contractType: req.query?.contractType,
+    contractAddress: req.query?.contractAddress,
+  };
+  const items = listTronListenerStatusesByFilter(filter);
+  return ok(res, {
+    total: items.length,
+    items,
+  });
 }
 
 export async function getListenerBatches(req, res) {
   try {
     const items = await listScannerBatches({
+      chain: req.query.chain,
+      network: req.query.network,
       contractAddress: req.query.contractAddress,
+      status: req.query.status,
+      recordType: req.query.recordType,
       limit: req.query.limit,
     });
     return ok(res, { items });
@@ -54,7 +103,11 @@ export async function getListenerBatches(req, res) {
 
 export async function postSharedPay(req, res) {
   try {
-    const data = await sendSharedPay(req.body || {});
+    const data = await sendSharedPay({
+      ...(req.body || {}),
+      chain: req.body?.chain || req.query?.chain,
+      network: req.body?.network || req.query?.network,
+    });
     return ok(res, data);
   } catch (error) {
     return fail(res, 5001, error.message, {}, 500);
@@ -64,10 +117,16 @@ export async function postSharedPay(req, res) {
 export async function getSharedSerialUsed(req, res) {
   try {
     const { contractAddress, serialNo } = req.query;
-    if (!contractAddress || !serialNo) {
-      return fail(res, 3001, "contractAddress and serialNo are required");
+    if (!serialNo) {
+      return fail(res, 3001, "serialNo is required");
     }
-    const used = await callSharedRead(contractAddress, "isPaymentSerialNoUsed", [serialNo]);
+    const used = await callSharedRead({
+      chain: req.query?.chain,
+      network: req.query?.network,
+      contractAddress,
+      method: "isPaymentSerialNoUsed",
+      args: [serialNo],
+    });
     return ok(res, { serialNo, used: Boolean(used) });
   } catch (error) {
     return fail(res, 5001, error.message, {}, 500);
@@ -76,10 +135,12 @@ export async function getSharedSerialUsed(req, res) {
 
 export async function getTxInfo(req, res) {
   try {
-    const data = await getTransactionInfo(req.params.txHash);
+    const data = await getTransactionInfo(req.params.txHash, {
+      chain: req.query?.chain,
+      network: req.query?.network,
+    });
     return ok(res, data);
   } catch (error) {
     return fail(res, 5001, error.message, {}, 500);
   }
 }
-

@@ -1,11 +1,14 @@
 import { requestClient } from '#/api/request';
 
 export const adminApi = {
-  getTronConfig() {
-    return requestClient.get('/tron/config');
+  getScannerRuntime() {
+    return requestClient.get('/system/scanner-runtime');
   },
-  getListenerStatus() {
-    return requestClient.get('/tron/listener/status');
+  listChainNetworks(params?: Record<string, any>) {
+    return requestClient.get('/system/chains', { params });
+  },
+  listChainContracts(params?: Record<string, any>) {
+    return requestClient.get('/system/contracts', { params });
   },
   getDashboardOverview() {
     return requestClient.get('/admin/dashboard/overview');

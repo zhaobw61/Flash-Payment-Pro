@@ -8,7 +8,7 @@ import {
 } from "../services/OrderService.js";
 import { buildPayParams } from "../services/PaymentLinkService.js";
 import { ensureProjectOwnership } from "../services/ProjectService.js";
-import { signPaymentRequest } from "../lib/SignatureService.js";
+import { signProjectPaymentRequest } from "../lib/SignatureService.js";
 import { buildPayUrl } from "../lib/UrlBuilder.js";
 import { parseDisplayAmount, toSun } from "../lib/AmountService.js";
 import { error, errorMeta, info, warn } from "../utils/logger.js";
@@ -57,7 +57,12 @@ export async function postOrder(req, res) {
 
   let selectedToken;
   try {
-    selectedToken = await resolveSupportedToken({ token: payload.token, tokenAddress: payload.tokenAddress });
+    selectedToken = await resolveSupportedToken({
+      token: payload.token,
+      tokenAddress: payload.tokenAddress,
+      chain: project.chain,
+      network: project.network,
+    });
   } catch (err) {
     warn("order.create", "unsupported token", { traceId, token: payload.token, tokenAddress: payload.tokenAddress });
     return fail(res, 3008, err.message || "unsupported token");
@@ -78,16 +83,20 @@ export async function postOrder(req, res) {
   const order = await createOrder(
     {
       ...payload,
+      chain: project.chain,
+      network: project.network,
       amount: normalizedAmount,
       amountSun,
       token: selectedToken.code,
+      tokenAddress: selectedToken.contractAddress,
+      tokenDecimals: selectedToken.decimals,
     },
     req.merchant.merchantId,
   );
 
   try {
     const platformSupport = await getPlatformSupportSettings();
-    const payParams = buildPayParams(project, {
+    const payParams = await buildPayParams(project, {
       amount: order.amount,
       amountSun,
       displayAmount: order.amount,
@@ -102,7 +111,7 @@ export async function postOrder(req, res) {
       inWallet: true,
     });
 
-    const signature = signPaymentRequest(payParams);
+    const signature = await signProjectPaymentRequest(project, payParams);
     const paymentRequest = {
       projectId: payParams.projectId,
       recipient: payParams.recipient,
