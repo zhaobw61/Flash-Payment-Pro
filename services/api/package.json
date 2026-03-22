@@ -6,9 +6,11 @@
   "main": "src/server.js",
   "scripts": {
     "dev": "node src/server.js",
-    "dev:scanner": "node src/scanner.js",
+    "scanner:dev": "node src/scanner.js",
+    "dev:scanner": "npm run scanner:dev",
     "start": "node src/server.js",
-    "start:scanner": "node src/scanner.js",
+    "scanner:start": "node src/scanner.js",
+    "start:scanner": "npm run scanner:start",
     "demo": "node scripts/demo-flow.mjs",
     "check": "node scripts/check-syntax.mjs"
   },

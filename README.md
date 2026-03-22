@@ -39,6 +39,40 @@ npm run dev:api
 npm run demo:api
 ```
 
+## 命令约定
+
+根目录：
+
+```bash
+# 一次启动全部开发进程（api + scanner + web + merchant + admin）
+npm run dev
+
+# 只启动后端核心进程
+npm run dev:core
+
+# 只启动前端三端
+npm run dev:clients
+
+# 分别启动单个项目
+npm run dev:api
+npm run dev:scanner
+npm run dev:web
+npm run dev:merchant
+npm run dev:admin
+
+# 统一检查 / 构建
+npm run check:all
+npm run build:all
+```
+
+各子项目约定：
+
+- `services/api`：`dev / start / scanner:dev / scanner:start / check / demo`
+- `apps/web`：`dev / start / build / preview / check`
+- `apps/merchant`：`dev / start / build / preview / check`
+- `apps/admin`：`dev / start / build / preview / check`
+- `contracts/tron`：`dev / start / build / deploy / deploy:shared / verify:config / check`
+
 ## 常用运维命令
 
 ```bash

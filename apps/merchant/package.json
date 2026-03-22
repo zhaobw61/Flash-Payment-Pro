@@ -23,8 +23,10 @@
     "build": "vite build --mode production",
     "build:analyze": "vite build --mode analyze",
     "dev": "vite --mode development",
+    "start": "vite --mode development",
     "preview": "vite preview",
     "typecheck": "vue-tsc --noEmit --skipLibCheck",
+    "check": "vue-tsc --noEmit --skipLibCheck",
     "postinstall": "corepack pnpm -r run stub --if-present",
     "preinstall": "npx only-allow pnpm"
   },

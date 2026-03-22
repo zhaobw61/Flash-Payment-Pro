@@ -3,8 +3,12 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "dev": "npm run verify:config",
+    "start": "npm run verify:config",
     "build": "echo \"Configure Tron compiler toolchain here\"",
+    "deploy": "npm run deploy:shared",
     "deploy:shared": "node ./scripts/deploySharedContract.js",
-    "verify:config": "node scripts/verifyDeploymentConfig.js"
+    "verify:config": "node scripts/verifyDeploymentConfig.js",
+    "check": "node scripts/verifyDeploymentConfig.js"
   }
 }
