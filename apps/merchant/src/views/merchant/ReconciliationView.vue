@@ -2,11 +2,14 @@
 import { message } from "ant-design-vue";
 import { computed, onMounted, reactive, ref } from "vue";
 import { merchantApi } from "#/api/core/merchant";
+import JsonDetailModal from "#/views/merchant/components/JsonDetailModal.vue";
 import QueryTableSection from "#/views/merchant/components/QueryTableSection.vue";
 
 const loading = ref(false);
 const projects = ref([]);
 const rows = ref([]);
+const detailOpen = ref(false);
+const currentDetail = ref(null);
 
 const filter = reactive({
   projectId: "",
@@ -16,6 +19,22 @@ const filter = reactive({
 const selectedProject = computed(() =>
   projects.value.find((item) => item.projectId === filter.projectId) || null,
 );
+
+const linkDisplay = computed(() => {
+  if (selectedProject.value?.chain || selectedProject.value?.network) {
+    return `${selectedProject.value?.chain || "-"} / ${selectedProject.value?.network || "-"}`;
+  }
+  const keySet = new Set(
+    rows.value.map((item) => `${String(item?.chain || "-")}::${String(item?.network || "-")}`),
+  );
+  if (keySet.size === 0) return "- / -";
+  if (keySet.size === 1) {
+    const [single] = keySet;
+    const [chain, network] = String(single).split("::");
+    return `${chain || "-"} / ${network || "-"}`;
+  }
+  return "多链 / 多网络";
+});
 
 const summary = computed(() => {
   return rows.value.reduce(
@@ -82,7 +101,30 @@ const columns = [
   { title: "已确认支付", dataIndex: "confirmedPaymentCount", key: "confirmedPaymentCount", width: 140 },
   { title: "实收金额", dataIndex: "grossAmount", key: "grossAmount", width: 140 },
   { title: "手续费", dataIndex: "feeAmount", key: "feeAmount", width: 140 },
+  { title: "操作", key: "actions", width: 110 },
 ];
+
+function openDetail(record) {
+  currentDetail.value = buildReconciliationDetail(record);
+  detailOpen.value = true;
+}
+
+function buildReconciliationDetail(record = {}) {
+  return {
+    date: record.date || "-",
+    chain: record.chain || "-",
+    network: record.network || "-",
+    token: record.token || "-",
+    decimals: record.decimals ?? "-",
+    orderCount: record.orderCount ?? 0,
+    pendingOrderCount: record.pendingOrderCount ?? 0,
+    confirmedPaymentCount: record.confirmedPaymentCount ?? 0,
+    grossAmount: record.grossAmount || "0",
+    grossAmountSun: record.grossAmountSun || "0",
+    feeAmount: record.feeAmount || "0",
+    feeAmountSun: record.feeAmountSun || "0",
+  };
+}
 
 onMounted(async () => {
   await loadProjects();
@@ -142,24 +184,32 @@ onMounted(async () => {
           <a-descriptions-item label="当前项目">
             {{ selectedProject?.name || filter.projectId || "全部项目" }}
           </a-descriptions-item>
-          <a-descriptions-item label="链路">
-            {{ selectedProject?.chain || "-" }} / {{ selectedProject?.network || "-" }}
-          </a-descriptions-item>
+          <a-descriptions-item label="链路">{{ linkDisplay }}</a-descriptions-item>
           <a-descriptions-item label="实收金额合计">{{ summary.grossAmount }}</a-descriptions-item>
           <a-descriptions-item label="手续费合计">{{ summary.feeAmount }}</a-descriptions-item>
         </a-descriptions>
 
-        <a-table :columns="columns" :data-source="rows" :loading="loading" row-key="(record) => `${record.date}-${record.token}`" :scroll="{ x: 1160 }">
-          <template #bodyCell="{ column }">
+        <a-table
+          :columns="columns"
+          :data-source="rows"
+          :loading="loading"
+          row-key="(record) => `${record.date}-${record.chain || ''}-${record.network || ''}-${record.token}`"
+          :scroll="{ x: 1160 }"
+        >
+          <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'chain'">
-              <a-tag color="blue">{{ String(selectedProject?.chain || '-').toUpperCase() }}</a-tag>
+              <a-tag color="blue">{{ String(record?.chain || '-').toUpperCase() }}</a-tag>
             </template>
             <template v-else-if="column.key === 'network'">
-              <a-tag color="purple">{{ String(selectedProject?.network || '-').toUpperCase() }}</a-tag>
+              <a-tag color="purple">{{ String(record?.network || '-').toUpperCase() }}</a-tag>
+            </template>
+            <template v-else-if="column.key === 'actions'">
+              <a-button size="small" @click="openDetail(record)">详情</a-button>
             </template>
           </template>
         </a-table>
       </QueryTableSection>
     </a-space>
+    <JsonDetailModal v-model:open="detailOpen" title="对账明细" :value="currentDetail" />
   </div>
 </template>

@@ -30,6 +30,9 @@ const text = computed(() => fmtJson(props.value));
 const hiddenKeys = new Set([
   '_id',
   '__v',
+  'merchant',
+  'project',
+  'admin',
   'rawEvent',
   'payload',
   'requestBody',
@@ -96,10 +99,50 @@ function normalizeObject(input: unknown): Record<string, unknown> {
   return { value: input };
 }
 
+function isPrimitive(value: unknown) {
+  return value === null || ['string', 'number', 'boolean', 'bigint'].includes(typeof value);
+}
+
+function flattenEntries(
+  input: Record<string, unknown>,
+  prefix = '',
+  result: Array<[string, unknown]> = [],
+) {
+  for (const [key, value] of Object.entries(input || {})) {
+    const nextKey = prefix ? `${prefix}.${key}` : key;
+    if (value === undefined) continue;
+
+    if (Array.isArray(value)) {
+      if (value.every((item) => isPrimitive(item))) {
+        result.push([nextKey, value.join(', ')]);
+      } else {
+        result.push([nextKey, JSON.stringify(value)]);
+      }
+      continue;
+    }
+
+    if (value && typeof value === 'object' && !(value instanceof Date)) {
+      flattenEntries(value as Record<string, unknown>, nextKey, result);
+      continue;
+    }
+
+    result.push([nextKey, value instanceof Date ? value.toISOString() : value]);
+  }
+  return result;
+}
+
 const fields = computed(() => {
   const obj = normalizeObject(props.value);
-  return Object.entries(obj)
-    .filter(([key, value]) => value !== undefined && !hiddenKeys.has(key) && (value === null || typeof value !== 'object'))
+  const flattened = flattenEntries(obj);
+  if (flattened.length === 0 && Object.keys(obj).length > 0) {
+    flattened.push(['value', JSON.stringify(obj)]);
+  }
+  return flattened
+    .filter(([key, value]) => {
+      if (value === undefined) return false;
+      const rootKey = String(key || '').split('.')[0] || '';
+      return !hiddenKeys.has(rootKey);
+    })
     .map(([key, value]) => ({
       key,
       label: humanizeKey(key),

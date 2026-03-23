@@ -413,7 +413,7 @@ const columns = [
   { title: "商户支持邮箱", dataIndex: "supportEmail", key: "supportEmail", width: 220 },
   { title: "商户支持TG", dataIndex: "supportTelegram", key: "supportTelegram", width: 180 },
   { title: "创建时间", dataIndex: "createdAt", key: "createdAt" },
-  { title: "操作", key: "actions", width: 520 },
+  { title: "操作", key: "actions", width: 180 },
 ];
 
 const webhookColumns = [
@@ -510,21 +510,26 @@ onMounted(async () => {
               {{ fmtDate(record.createdAt) }}
             </template>
             <template v-else-if="column.key === 'actions'">
-              <a-space wrap>
+              <a-space>
                 <a-button size="small" @click="openProjectDetail(record)">详情</a-button>
-                <a-button size="small" @click="openEditModal(record)">编辑</a-button>
-                <a-button size="small" @click="openWebhookModal(record)">Webhook</a-button>
-                <a-button size="small" @click="showCredentialStatus(record.projectId)">凭证状态</a-button>
-                <a-button size="small" @click="createCredential(record.projectId)">创建凭证</a-button>
-                <a-button size="small" @click="rotateCredential(record.projectId)">轮换凭证</a-button>
-                <a-button
-                  size="small"
-                  :type="record.status === 'active' ? 'default' : 'primary'"
-                  :danger="record.status === 'active'"
-                  @click="record.status === 'active' ? disableProject(record.projectId) : enableProject(record.projectId)"
-                >
-                  {{ record.status === "active" ? "禁用" : "启用" }}
-                </a-button>
+                <a-dropdown trigger="click">
+                  <a-button size="small">更多</a-button>
+                  <template #overlay>
+                    <a-menu>
+                      <a-menu-item key="edit" @click="openEditModal(record)">编辑</a-menu-item>
+                      <a-menu-item key="webhook" @click="openWebhookModal(record)">Webhook</a-menu-item>
+                      <a-menu-item key="credentialStatus" @click="showCredentialStatus(record.projectId)">凭证状态</a-menu-item>
+                      <a-menu-item key="createCredential" @click="createCredential(record.projectId)">创建凭证</a-menu-item>
+                      <a-menu-item key="rotateCredential" @click="rotateCredential(record.projectId)">轮换凭证</a-menu-item>
+                      <a-menu-item
+                        :key="`toggle-${record.projectId}`"
+                        @click="record.status === 'active' ? disableProject(record.projectId) : enableProject(record.projectId)"
+                      >
+                        {{ record.status === "active" ? "禁用项目" : "启用项目" }}
+                      </a-menu-item>
+                    </a-menu>
+                  </template>
+                </a-dropdown>
               </a-space>
             </template>
           </template>

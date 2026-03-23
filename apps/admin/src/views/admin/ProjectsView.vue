@@ -92,8 +92,28 @@ const columns = [
 ];
 
 function viewDetail(record: any) {
-  currentDetail.value = record;
+  currentDetail.value = buildProjectDetail(record);
   detailOpen.value = true;
+}
+
+function buildProjectDetail(record: any = {}) {
+  return {
+    projectId: record.projectId || '-',
+    merchantId: record.merchantId || record?.merchant?.merchantId || '-',
+    name: record.name || '-',
+    mode: record.mode || '-',
+    status: record.status || '-',
+    chain: record.chain || '-',
+    network: record.network || '-',
+    contractAddress: record.contractAddress || '-',
+    recipientAddress: record.recipientAddress || '-',
+    signerAddress: record.signerAddress || '-',
+    brandName: record.brandName || '-',
+    supportEmail: record.supportEmail || '-',
+    supportTelegram: record.supportTelegram || '-',
+    createdAt: record.createdAt || '-',
+    updatedAt: record.updatedAt || '-',
+  };
 }
 
 async function fetchList() {

@@ -4,6 +4,7 @@ import { message } from 'ant-design-vue';
 
 import { adminApi } from '#/api';
 import FormActionModal from './components/FormActionModal.vue';
+import JsonDetailModal from './components/JsonDetailModal.vue';
 import QueryTableSection from './components/QueryTableSection.vue';
 
 const loading = ref(false);
@@ -11,6 +12,8 @@ const items = ref<any[]>([]);
 const chainOptions = ref<any[]>([]);
 const editOpen = ref(false);
 const editSaving = ref(false);
+const detailOpen = ref(false);
+const currentDetail = ref<any>(null);
 const editModel = reactive({
   code: '',
   name: '',
@@ -45,7 +48,7 @@ const columns = [
   { title: '精度', dataIndex: 'decimals', width: 90 },
   { title: '是否原生币', dataIndex: 'isNative', width: 110, customRender: ({ text }: any) => (text ? '是' : '否') },
   { title: '合约地址', dataIndex: 'contractAddress', ellipsis: true },
-  { title: '操作', key: 'action', width: 100 },
+  { title: '操作', key: 'action', width: 180 },
 ];
 
 async function fetchList() {
@@ -77,6 +80,30 @@ function openEdit(record: any) {
   editModel.contractAddress = String(record?.contractAddress || '');
   editModel.decimals = Number(record?.decimals || 6);
   editOpen.value = true;
+}
+
+function openDetail(record: any) {
+  currentDetail.value = buildTokenOptionDetail(record);
+  detailOpen.value = true;
+}
+
+function buildTokenOptionDetail(record: any = {}) {
+  return {
+    token: record.code || '-',
+    code: record.code || '-',
+    name: record.name || '-',
+    symbol: record.symbol || '-',
+    chain: record.chain || '-',
+    network: record.network || '-',
+    status: record.status || '-',
+    isNative: typeof record.isNative === 'boolean' ? String(record.isNative) : '-',
+    contractAddress: record.isNative ? '-' : (record.contractAddress || '-'),
+    decimals: record.decimals ?? '-',
+    sort: record.sort ?? '-',
+    icon: record.icon || '-',
+    createdAt: record.createdAt || '-',
+    updatedAt: record.updatedAt || '-',
+  };
 }
 
 async function submitEdit() {
@@ -133,7 +160,10 @@ onMounted(loadChainOptions);
       >
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'action'">
-            <a-button size="small" type="primary" ghost @click="openEdit(record)">编辑</a-button>
+            <a-space>
+              <a-button size="small" @click="openDetail(record)">详情</a-button>
+              <a-button size="small" type="primary" ghost @click="openEdit(record)">编辑</a-button>
+            </a-space>
           </template>
         </template>
       </a-table>
@@ -194,5 +224,7 @@ onMounted(loadChainOptions);
         </a-form-item>
       </a-form>
     </FormActionModal>
+
+    <JsonDetailModal v-model:open="detailOpen" title="代币详情" :value="currentDetail" />
   </div>
 </template>

@@ -210,7 +210,7 @@ class PreferenceManager {
           });
           // 再恢复为 auto 模式，保持跟随系统的状态
           this.updatePreferences({
-            theme: { mode: 'auto' },
+            theme: { mode: 'light' },
           });
         }
       });

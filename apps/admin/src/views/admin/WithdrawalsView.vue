@@ -53,6 +53,7 @@ const columns = [
   { title: '到账地址', dataIndex: 'toAddress', width: 240 },
   { title: '交易哈希', dataIndex: 'txid', ellipsis: true },
   { title: '创建时间', dataIndex: 'createdAt', width: 180 },
+  { title: '操作', key: 'actions', width: 110, fixed: 'right' },
 ];
 
 async function fetchList() {
@@ -77,8 +78,40 @@ async function loadChainOptions() {
 }
 
 function openDetail(record: any) {
-  currentDetail.value = record;
+  currentDetail.value = buildWithdrawalDetail(record);
   detailOpen.value = true;
+}
+
+function buildWithdrawalDetail(record: any = {}) {
+  const tokenCode = String(record.token || '').trim().toUpperCase() || '-';
+  return {
+    withdrawalId: record.withdrawalId || '-',
+    merchantId: record.merchantId || record?.merchant?.merchantId || '-',
+    projectId: record.projectId || '-',
+    chain: record.chain || '-',
+    network: record.network || '-',
+    token: tokenCode,
+    tokenAddress: tokenCode === 'TRX' ? '-' : (record.tokenAddress || '-'),
+    tokenDecimals: record.tokenDecimals ?? '-',
+    amount: record.amount || '-',
+    amountSun: record.amountSun || '-',
+    fee: record.fee || '-',
+    feeSun: record.feeSun || '-',
+    netAmount: record.netAmount || '-',
+    netAmountSun: record.netAmountSun || '-',
+    status: record.status || '-',
+    source: record.source || '-',
+    txid: record.txid || '-',
+    toAddress: record.toAddress || '-',
+    walletAddress: record.walletAddress || '-',
+    contractAddress: record.contractAddress || '-',
+    eventKey: record.eventKey || '-',
+    errorMessage: record.errorMessage || '-',
+    createdAt: record.createdAt || '-',
+    updatedAt: record.updatedAt || '-',
+    finishedAt: record.finishedAt || '-',
+    confirmedAt: record.confirmedAt || '-',
+  };
 }
 
 onMounted(async () => {
@@ -134,7 +167,7 @@ onMounted(async () => {
           showSizeChanger: true,
           onChange: (page:number, pageSize:number) => { query.page = page; query.pageSize = pageSize; fetchList(); },
         }"
-        :scroll="{ x: 1620 }"
+        :scroll="{ x: 1740 }"
       >
         <template #bodyCell="{ column, record }">
           <template v-if="['withdrawalId', 'merchantId', 'projectId', 'txid'].includes(String(column.dataIndex || ''))">
@@ -148,6 +181,9 @@ onMounted(async () => {
           </template>
           <template v-else-if="column.dataIndex === 'toAddress'">
             <AddressToggleValue :value="record.toAddress || ''" short />
+          </template>
+          <template v-else-if="column.key === 'actions'">
+            <a-button size="small" @click="openDetail(record)">详情</a-button>
           </template>
         </template>
       </a-table>

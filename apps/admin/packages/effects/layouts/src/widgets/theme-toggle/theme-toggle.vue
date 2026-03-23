@@ -54,13 +54,13 @@ const PRESETS = [
 <template>
   <div>
     <VbenTooltip :disabled="!shouldOnHover" side="bottom">
-      <template #trigger>
+      <!-- <template #trigger>
         <ThemeButton
           :model-value="isDark"
           type="icon"
           @update:model-value="handleChange"
         />
-      </template>
+      </template> -->
       <ToggleGroup
         :model-value="preferences.theme.mode"
         class="gap-2"
