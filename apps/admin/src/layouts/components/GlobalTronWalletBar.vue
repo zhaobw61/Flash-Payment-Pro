@@ -51,6 +51,16 @@ function sameEvmAddress(left: string, right: string) {
   return Boolean(l) && l === r;
 }
 
+function readInjectedEvmState() {
+  const ethereum = (window as any)?.ethereum;
+  return {
+    ethereum,
+    providerReady: Boolean(ethereum?.request),
+    walletAddress: String(ethereum?.selectedAddress || '').trim(),
+    chainIdHex: String(ethereum?.chainId || '').trim().toLowerCase(),
+  };
+}
+
 const currentNetworkConfig = computed(
   () =>
     chainNetworks.value.find(
@@ -140,38 +150,34 @@ function resetEvmWalletState() {
 }
 
 async function hydrateEvmWalletState() {
-  const ethereum = (window as any)?.ethereum;
-  if (!ethereum?.request) {
+  const { providerReady, walletAddress } = readInjectedEvmState();
+  if (!providerReady) {
     resetEvmWalletState();
     return;
   }
-  try {
-    const accounts = await ethereum.request({ method: 'eth_accounts' });
-    const walletAddress = String(accounts?.[0] || '').trim();
-    evmWalletState.walletAddress = walletAddress;
-    evmWalletState.connected = Boolean(walletAddress);
-    evmWalletState.ready = true;
-  } catch {
-    resetEvmWalletState();
-  }
+  evmWalletState.walletAddress = walletAddress;
+  evmWalletState.connected = Boolean(walletAddress);
+  evmWalletState.ready = true;
 }
 
 async function getEvmContext(requireSigner = false) {
-  const ethereum = (window as any)?.ethereum;
-  if (!ethereum?.request) {
+  const injected = readInjectedEvmState();
+  if (!injected.providerReady) {
     throw new Error('未检测到 EVM 钱包，请先安装 MetaMask、OKX Wallet 或 TokenPocket');
   }
+  const { ethereum } = injected;
   const { ethers } = await import('ethers');
   const expectedChainId = String(currentNetworkConfig.value?.chainId || '').trim();
-  const chainIdHex = String(await ethereum.request({ method: 'eth_chainId' }) || '').trim().toLowerCase();
+  const chainIdHex = requireSigner
+    ? String(injected.chainIdHex || (await ethereum.request({ method: 'eth_chainId' })) || '').trim().toLowerCase()
+    : injected.chainIdHex;
   const expectedChainIdHex = expectedChainId ? `0x${BigInt(expectedChainId).toString(16)}` : '';
   if (expectedChainIdHex && chainIdHex && expectedChainIdHex.toLowerCase() !== chainIdHex) {
     throw new Error(`当前钱包网络不匹配，请切换到 ${scope.chain} / ${scope.network}`);
   }
   const provider = new ethers.BrowserProvider(ethereum, 'any');
   if (!requireSigner) {
-    const accounts = await ethereum.request({ method: 'eth_accounts' }).catch(() => []);
-    return { ethers, provider, walletAddress: String(accounts?.[0] || '').trim() };
+    return { ethers, provider, walletAddress: injected.walletAddress };
   }
   await ethereum.request({ method: 'eth_requestAccounts' });
   const signer = await provider.getSigner();

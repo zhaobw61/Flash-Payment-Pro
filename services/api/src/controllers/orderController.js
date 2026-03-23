@@ -7,7 +7,7 @@ import {
   validateSerialNo,
 } from "../services/OrderService.js";
 import { buildPayParams } from "../services/PaymentLinkService.js";
-import { ensureProjectOwnership } from "../services/ProjectService.js";
+import { ensureProjectOwnership, ensureProjectScopeActive } from "../services/ProjectService.js";
 import { signProjectPaymentRequest } from "../lib/SignatureService.js";
 import { buildPayUrl } from "../lib/UrlBuilder.js";
 import { parseDisplayAmount, toSun } from "../lib/AmountService.js";
@@ -50,6 +50,18 @@ export async function postOrder(req, res) {
   if (project.status !== "active") {
     warn("order.create", "project is disabled", { traceId, projectId: payload.projectId });
     return fail(res, 2002, "project disabled");
+  }
+  try {
+    await ensureProjectScopeActive(project);
+  } catch (scopeError) {
+    warn("order.create", "project chain/network disabled", {
+      traceId,
+      projectId: payload.projectId,
+      chain: project.chain,
+      network: project.network,
+      error: scopeError?.message || "",
+    });
+    return fail(res, 2002, scopeError?.message || "project chain/network disabled");
   }
 
   if (!(await validateSerialNo(payload.projectId, payload.merchantOrderNo))) {

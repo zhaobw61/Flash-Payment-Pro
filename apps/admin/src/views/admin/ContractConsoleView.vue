@@ -186,6 +186,16 @@ function resetEvmWalletState() {
   evmWalletState.ready = true;
 }
 
+function readInjectedEvmState() {
+  const ethereum = (window as any)?.ethereum;
+  return {
+    ethereum,
+    providerReady: Boolean(ethereum?.request),
+    walletAddress: String(ethereum?.selectedAddress || '').trim(),
+    chainIdHex: String(ethereum?.chainId || '').trim().toLowerCase(),
+  };
+}
+
 const currentNetworkConfig = computed(
   () =>
     chainNetworks.value.find(
@@ -285,9 +295,9 @@ function openNetworkConfigModal() {
   networkConfigForm.family = String(current?.family || scope.chain || 'tron').trim().toLowerCase();
   networkConfigForm.chainId = String(current?.chainId || '').trim();
   networkConfigForm.rpcUrl = String(current?.rpcUrl || '').trim();
-  networkConfigForm.apiKey = String(current?.apiKey || '').trim();
-  networkConfigForm.writePrivateKey = String(current?.writePrivateKey || '').trim();
-  networkConfigForm.signerPrivateKey = String(current?.signerPrivateKey || '').trim();
+  networkConfigForm.apiKey = '';
+  networkConfigForm.writePrivateKey = '';
+  networkConfigForm.signerPrivateKey = '';
   networkConfigForm.explorerBaseUrl = String(current?.explorerBaseUrl || '').trim();
   networkConfigForm.nativeToken = String(current?.nativeToken || 'TRX').trim().toUpperCase();
   networkConfigForm.confirmations = Number(current?.confirmations || 1);
@@ -309,22 +319,27 @@ async function submitNetworkConfig() {
 
   loading.networkConfig = true;
   try {
-    await adminApi.upsertAdminChainNetwork({
+    const payload: Record<string, any> = {
       chain: scope.chain,
       network: scope.network,
       family: String(networkConfigForm.family || scope.chain).trim().toLowerCase(),
       chainId: String(networkConfigForm.chainId || '').trim(),
       rpcUrl: String(networkConfigForm.rpcUrl || '').trim(),
-      apiKey: String(networkConfigForm.apiKey || '').trim(),
-      writePrivateKey: String(networkConfigForm.writePrivateKey || '').trim(),
-      signerPrivateKey: String(networkConfigForm.signerPrivateKey || '').trim(),
       explorerBaseUrl: String(networkConfigForm.explorerBaseUrl || '').trim(),
       nativeToken: String(networkConfigForm.nativeToken || '').trim().toUpperCase(),
       confirmations: Number(networkConfigForm.confirmations || 0),
       status: String(networkConfigForm.status || 'active').trim().toLowerCase(),
       isDefault: Boolean(networkConfigForm.isDefault),
       sort: Number(networkConfigForm.sort || 100),
-    });
+    };
+    const apiKey = String(networkConfigForm.apiKey || '').trim();
+    const writePrivateKey = String(networkConfigForm.writePrivateKey || '').trim();
+    const signerPrivateKey = String(networkConfigForm.signerPrivateKey || '').trim();
+    if (apiKey) payload.apiKey = apiKey;
+    if (writePrivateKey) payload.writePrivateKey = writePrivateKey;
+    if (signerPrivateKey) payload.signerPrivateKey = signerPrivateKey;
+
+    await adminApi.upsertAdminChainNetwork(payload);
     message.success('链网络配置已保存');
     networkConfigOpen.value = false;
     await loadChainOptions();
@@ -401,38 +416,34 @@ async function submitContractConfig() {
 }
 
 async function hydrateEvmWalletState() {
-  const ethereum = (window as any)?.ethereum;
-  if (!ethereum?.request) {
+  const { providerReady, walletAddress } = readInjectedEvmState();
+  if (!providerReady) {
     resetEvmWalletState();
     return;
   }
-  try {
-    const accounts = await ethereum.request({ method: 'eth_accounts' });
-    const walletAddress = String(accounts?.[0] || '').trim();
-    evmWalletState.walletAddress = walletAddress;
-    evmWalletState.connected = Boolean(walletAddress);
-    evmWalletState.ready = true;
-  } catch {
-    resetEvmWalletState();
-  }
+  evmWalletState.walletAddress = walletAddress;
+  evmWalletState.connected = Boolean(walletAddress);
+  evmWalletState.ready = true;
 }
 
 async function getEvmContext(requireSigner = false) {
-  const ethereum = (window as any)?.ethereum;
-  if (!ethereum?.request) {
+  const injected = readInjectedEvmState();
+  if (!injected.providerReady) {
     throw new Error('未检测到 EVM 钱包，请先安装 MetaMask、OKX Wallet 或 TokenPocket');
   }
+  const { ethereum } = injected;
   const { ethers } = await import('ethers');
   const expectedChainId = String(currentNetworkConfig.value?.chainId || '').trim();
-  const chainIdHex = String(await ethereum.request({ method: 'eth_chainId' }) || '').trim().toLowerCase();
+  const chainIdHex = requireSigner
+    ? String(injected.chainIdHex || (await ethereum.request({ method: 'eth_chainId' })) || '').trim().toLowerCase()
+    : injected.chainIdHex;
   const expectedChainIdHex = expectedChainId ? `0x${BigInt(expectedChainId).toString(16)}` : '';
   if (expectedChainIdHex && chainIdHex && expectedChainIdHex.toLowerCase() !== chainIdHex) {
     throw new Error(`当前钱包网络不匹配，请切换到 ${scope.chain} / ${scope.network}`);
   }
   const provider = new ethers.BrowserProvider(ethereum, 'any');
   if (!requireSigner) {
-    const accounts = await ethereum.request({ method: 'eth_accounts' }).catch(() => []);
-    return { ethers, provider, walletAddress: String(accounts?.[0] || '').trim() };
+    return { ethers, provider, walletAddress: injected.walletAddress };
   }
   await ethereum.request({ method: 'eth_requestAccounts' });
   const signer = await provider.getSigner();
@@ -986,12 +997,21 @@ onMounted(async () => {
         </a-form-item>
         <a-form-item label="API Key（可选）">
           <a-input-password v-model:value="networkConfigForm.apiKey" />
+          <div style="margin-top: 6px; color: #6b7280; font-size: 12px">
+            当前状态：{{ currentNetworkConfig?.apiKeyConfigured ? '已配置' : '未配置' }}；留空表示不修改。
+          </div>
         </a-form-item>
         <a-form-item label="写私钥 writePrivateKey">
           <a-input-password v-model:value="networkConfigForm.writePrivateKey" />
+          <div style="margin-top: 6px; color: #6b7280; font-size: 12px">
+            当前状态：{{ currentNetworkConfig?.writePrivateKeyConfigured ? '已配置' : '未配置' }}；留空表示不修改。
+          </div>
         </a-form-item>
         <a-form-item label="签名私钥 signerPrivateKey">
           <a-input-password v-model:value="networkConfigForm.signerPrivateKey" />
+          <div style="margin-top: 6px; color: #6b7280; font-size: 12px">
+            当前状态：{{ currentNetworkConfig?.signerPrivateKeyConfigured ? '已配置' : '未配置' }}；留空表示不修改。
+          </div>
         </a-form-item>
         <a-form-item label="浏览器地址 explorerBaseUrl">
           <a-input v-model:value="networkConfigForm.explorerBaseUrl" placeholder="例如 https://nile.tronscan.org/#" />

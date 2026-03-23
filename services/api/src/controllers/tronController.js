@@ -5,8 +5,6 @@ import {
   sendSharedPay,
 } from "../services/TronContractService.js";
 import {
-  getListenerStatus,
-  getTronListenerStatus,
   listScannerBatches,
   listTronListenerStatusesByFilter,
   startListener,
@@ -89,8 +87,8 @@ export function getListener(req, res) {
     contractType: req.query?.contractType,
     contractAddress: req.query?.contractAddress,
   };
-  const scopedStatus = getTronListenerStatus(filter);
-  return ok(res, scopedStatus || getListenerStatus());
+  const items = listTronListenerStatusesByFilter(filter);
+  return ok(res, items[0] || null);
 }
 
 /**

@@ -1,5 +1,4 @@
 import { TokenOptionModel } from "../models/index.js";
-import { loadTokenOptionsConfig } from "../config/tokenOptions.js";
 import { listChainNetworks, resolveChainNetworkScope } from "./ChainConfigService.js";
 
 const TRON_NATIVE_CONTRACT_ADDRESS = "T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb";
@@ -88,22 +87,6 @@ function normalizeTokenDoc(item, nativeTokenProfile, nativeAliases) {
   };
 }
 
-function defaultTokens() {
-  const tokenConfig = loadTokenOptionsConfig();
-  const base = {
-    chain: String(tokenConfig.chain || "").trim(),
-    network: String(tokenConfig.network || "").trim(),
-  };
-  return tokenConfig.defaultTokens
-    .map((item) => ({
-      ...base,
-      ...item,
-      chain: String(item?.chain || base.chain).trim(),
-      network: String(item?.network || base.network).trim(),
-    }))
-    .filter((item) => item.chain && item.network && item.code);
-}
-
 /**
  * ensureDefaultTokenOptions 接口函数。
  * @returns {Promise<any>}
@@ -140,29 +123,6 @@ export async function ensureDefaultTokenOptions() {
     ).exec();
   }
 
-  for (const token of defaultTokens()) {
-    const networkConfig = chainNetworks.find((item) => item.chain === token.chain && item.network === token.network);
-    const nativeProfile = buildNativeTokenProfile(networkConfig || token, null);
-    const setOnInsert = {
-      ...token,
-      createdAt: now,
-    };
-    const forceSet = { updatedAt: now };
-    if (String(token.code || "").toUpperCase() === nativeProfile.code) {
-      delete setOnInsert.contractAddress;
-      delete setOnInsert.isNative;
-      forceSet.contractAddress = nativeProfile.contractAddress;
-      forceSet.isNative = true;
-    }
-    await TokenOptionModel.updateOne(
-      { chain: token.chain, network: token.network, code: token.code },
-      {
-        $setOnInsert: setOnInsert,
-        $set: forceSet,
-      },
-      { upsert: true },
-    ).exec();
-  }
 }
 
 /**

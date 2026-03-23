@@ -8,7 +8,7 @@ import {
   listPaymentLinks,
   updatePaymentLink,
 } from "../services/PaymentLinkService.js";
-import { ensureProjectOwnership, getProject } from "../services/ProjectService.js";
+import { ensureProjectOwnership, ensureProjectScopeActive, getProject } from "../services/ProjectService.js";
 import { parseDisplayAmount, toSun } from "../lib/AmountService.js";
 import { resolveSupportedToken } from "../services/TokenService.js";
 import { createOrder, validateSerialNo } from "../services/OrderService.js";
@@ -31,6 +31,11 @@ export async function postPaymentLink(req, res) {
   const project = await ensureProjectOwnership(payload.projectId, req.merchant.merchantId);
   if (project === null) return fail(res, 2001, "project not found");
   if (project === false) return fail(res, 2004, "project is not owned by current merchant");
+  try {
+    await ensureProjectScopeActive(project);
+  } catch (scopeError) {
+    return fail(res, 2002, scopeError?.message || "project chain/network disabled");
+  }
 
   let selectedToken;
   try {
@@ -198,6 +203,11 @@ export async function getPublicPaymentLinkDetail(req, res) {
 
   const project = await getProject(link.projectId);
   if (!project || project.status !== "active") return fail(res, 2001, "project not found");
+  try {
+    await ensureProjectScopeActive(project);
+  } catch {
+    return fail(res, 3004, "payment link not found");
+  }
   const platformSupport = await getPlatformSupportSettings();
 
   return ok(res, {
@@ -234,6 +244,11 @@ export async function postPublicPaymentLinkOrder(req, res) {
 
   const project = await getProject(link.projectId);
   if (!project || project.status !== "active") return fail(res, 2001, "project not found");
+  try {
+    await ensureProjectScopeActive(project);
+  } catch (scopeError) {
+    return fail(res, 2002, scopeError?.message || "project chain/network disabled");
+  }
 
   const merchantOrderNo = await createUniqueFixedSerialNo(link.projectId, link.paymentLinkId);
   let selectedToken;

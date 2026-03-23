@@ -147,9 +147,12 @@ export async function signProjectPaymentRequest(project, params = {}) {
   const chain = String(project?.chain || "tron").trim();
   const network = String(project?.network || "").trim();
   const networkConfig = await getChainNetworkConfig(chain, network, {
-    includeInactive: true,
+    includeInactive: false,
     includeSensitive: true,
   });
+  if (!networkConfig) {
+    throw new Error(`chain/network is disabled in config center for ${chain}/${network}`);
+  }
   const signerPrivateKey = String(networkConfig?.signerPrivateKey || networkConfig?.writePrivateKey || "").trim();
   if (!signerPrivateKey) {
     throw new Error(`signerPrivateKey is not configured in chain config center for ${chain}/${network}`);

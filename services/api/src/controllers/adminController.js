@@ -173,6 +173,27 @@ export async function getAdminDashboard(req, res) {
   });
 }
 
+function sanitizeNetworkForAdmin(item = {}) {
+  return {
+    chain: String(item.chain || "").trim(),
+    family: String(item.family || "").trim(),
+    network: String(item.network || "").trim(),
+    chainId: String(item.chainId || "").trim(),
+    rpcUrl: String(item.rpcUrl || "").trim(),
+    explorerBaseUrl: String(item.explorerBaseUrl || "").trim(),
+    nativeToken: String(item.nativeToken || "").trim(),
+    confirmations: Number(item.confirmations || 0),
+    status: String(item.status || "").trim(),
+    isDefault: Boolean(item.isDefault),
+    sort: Number(item.sort || 100),
+    createdAt: String(item.createdAt || ""),
+    updatedAt: String(item.updatedAt || ""),
+    apiKeyConfigured: Boolean(String(item.apiKey || "").trim()),
+    writePrivateKeyConfigured: Boolean(String(item.writePrivateKey || "").trim()),
+    signerPrivateKeyConfigured: Boolean(String(item.signerPrivateKey || "").trim()),
+  };
+}
+
 /**
  * getAdminSystemContracts 接口函数。
  * @param {any} req
@@ -254,7 +275,7 @@ export async function getAdminSystemNetworks(req, res) {
     includeInactive,
     includeSensitive: true,
   });
-  return ok(res, { items });
+  return ok(res, { items: items.map(sanitizeNetworkForAdmin) });
 }
 
 /**
@@ -298,6 +319,9 @@ export async function patchAdminSystemNetwork(req, res) {
     status,
     isDefault,
     sort,
+    clearApiKey: req.body?.clearApiKey,
+    clearWritePrivateKey: req.body?.clearWritePrivateKey,
+    clearSignerPrivateKey: req.body?.clearSignerPrivateKey,
   });
 
   await logAdminAction(
@@ -323,15 +347,10 @@ export async function patchAdminSystemNetwork(req, res) {
       writePrivateKeyConfigured: Boolean(writePrivateKey),
       signerPrivateKeyConfigured: Boolean(signerPrivateKey),
     },
-    {
-      ...saved,
-      apiKeyConfigured: Boolean(saved?.apiKey),
-      writePrivateKeyConfigured: Boolean(saved?.writePrivateKey),
-      signerPrivateKeyConfigured: Boolean(saved?.signerPrivateKey),
-    },
+    sanitizeNetworkForAdmin(saved),
   );
 
-  return ok(res, saved);
+  return ok(res, sanitizeNetworkForAdmin(saved));
 }
 
 /**

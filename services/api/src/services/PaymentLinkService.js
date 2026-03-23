@@ -27,7 +27,7 @@ export async function buildPayParams(project, source) {
   const tokenForSign = tokenAddress || tokenCode || String(source.token || "").trim();
   const tokenDecimals = Number(source.tokenDecimals ?? 0);
   const displayAmount = String(source.displayAmount ?? source.amount ?? "");
-  const networkConfig = await getChainNetworkConfig(project?.chain, project?.network, { includeInactive: true });
+  const networkConfig = await getChainNetworkConfig(project?.chain, project?.network, { includeInactive: false });
   if (!networkConfig?.chainId) {
     throw new Error(`chainId is not configured for ${String(project?.chain || "").trim()}/${String(project?.network || "").trim()}`);
   }
@@ -151,11 +151,12 @@ export async function getPaymentLink(paymentLinkId) {
  * @returns {Promise<object|null>}
  */
 export async function disablePaymentLink(paymentLinkId) {
-  const old = await getPaymentLink(paymentLinkId);
-  if (!old) return null;
-  const updated = { ...old, status: "disabled" };
-  await PaymentLinkModel.updateOne({ paymentLinkId }, { $set: { status: "disabled" } }).exec();
-  return updated;
+  const updated = await PaymentLinkModel.findOneAndUpdate(
+    { paymentLinkId },
+    { $set: { status: "disabled" } },
+    { new: true, lean: true },
+  ).exec();
+  return normalizeFixedLinkUrls(updated);
 }
 
 /**
@@ -164,11 +165,12 @@ export async function disablePaymentLink(paymentLinkId) {
  * @returns {Promise<object|null>}
  */
 export async function enablePaymentLink(paymentLinkId) {
-  const old = await getPaymentLink(paymentLinkId);
-  if (!old) return null;
-  const updated = { ...old, status: "active" };
-  await PaymentLinkModel.updateOne({ paymentLinkId }, { $set: { status: "active" } }).exec();
-  return updated;
+  const updated = await PaymentLinkModel.findOneAndUpdate(
+    { paymentLinkId },
+    { $set: { status: "active" } },
+    { new: true, lean: true },
+  ).exec();
+  return normalizeFixedLinkUrls(updated);
 }
 
 /**
@@ -178,11 +180,11 @@ export async function enablePaymentLink(paymentLinkId) {
  * @returns {Promise<object|null>}
  */
 export async function updatePaymentLink(paymentLinkId, patch = {}) {
-  const old = await getPaymentLink(paymentLinkId);
-  if (!old) return null;
+  const current = await getPaymentLink(paymentLinkId);
+  if (!current) return null;
 
   const next = {
-    ...old,
+    ...current,
     ...patch,
   };
 
@@ -195,6 +197,10 @@ export async function updatePaymentLink(paymentLinkId, patch = {}) {
     tokenDecimals: Number(next.tokenDecimals || 0),
     redirect: next.redirect || "",
   };
-  await PaymentLinkModel.updateOne({ paymentLinkId }, { $set: setPayload }).exec();
-  return normalizeFixedLinkUrls({ ...old, ...setPayload });
+  const updated = await PaymentLinkModel.findOneAndUpdate(
+    { paymentLinkId },
+    { $set: setPayload },
+    { new: true, lean: true },
+  ).exec();
+  return normalizeFixedLinkUrls(updated);
 }

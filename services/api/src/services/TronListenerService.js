@@ -8,6 +8,7 @@ import { upsertPaymentFromChainEvent } from "./PaymentRecordService.js";
 import { getConfig, pushDelivery, triggerDeliveryAsync } from "./WebhookService.js";
 import { upsertSettlementWithdrawalFromChainEvent } from "./SettlementService.js";
 import { error, errorMeta, info } from "../utils/logger.js";
+import { clampPositiveInteger, createScanMetrics, pushUnique } from "./ScannerRuntimeUtils.js";
 
 const BATCH_EXAMPLE_LIMIT = 20;
 const DEFAULT_LOCK_STALE_MS = 15000;
@@ -15,35 +16,6 @@ const runtimes = new Map();
 
 function nowIso() {
   return new Date().toISOString();
-}
-
-function clampPositiveInteger(value, fallback, min = 1) {
-  const numeric = Number(value);
-  if (!Number.isFinite(numeric)) return fallback;
-  return Math.max(min, Math.floor(numeric));
-}
-
-function pushUnique(arr, value, limit = BATCH_EXAMPLE_LIMIT) {
-  if (!value) return;
-  if (arr.length >= limit) return;
-  if (!arr.includes(value)) arr.push(value);
-}
-
-function createMetrics(fromBlock, toBlock, latestConfirmedBlock) {
-  return {
-    fromBlock,
-    toBlock,
-    latestConfirmedBlock,
-    eventsFetched: 0,
-    eventsParsed: 0,
-    businessMatched: 0,
-    paymentEvents: 0,
-    ordersConfirmed: 0,
-    withdrawalEvents: 0,
-    idempotentSkipped: 0,
-    serialNos: [],
-    txHashes: [],
-  };
 }
 
 function normalizeTaskInput(task = {}) {
@@ -397,7 +369,12 @@ async function tick(runtime) {
     const toBlock = await runtime.scannerAdapter.resolveScanToBlock(fromBlock, targetToBlock);
     if (toBlock < fromBlock) break;
 
-    const metrics = createMetrics(fromBlock, toBlock, latestConfirmed);
+    const metrics = createScanMetrics({
+      fromBlock,
+      toBlock,
+      latestConfirmedBlock: latestConfirmed,
+      withSerialNos: true,
+    });
     const startedAt = nowIso();
     try {
       const events = await runtime.scannerAdapter.fetchEventsByBlockRange(runtime.task.contractAddress, fromBlock, toBlock);
@@ -850,14 +827,6 @@ export async function stopListener(input = {}) {
     ),
   );
   return results.find(Boolean) || getTronListenerStatus(options);
-}
-
-/**
- * getListenerStatus 接口函数。
- * @returns {any}
- */
-export function getListenerStatus() {
-  return getTronListenerStatus();
 }
 
 process.on("SIGINT", async () => {

@@ -33,7 +33,7 @@ const query = computed(() => route.query || {});
 const apiBase = computed(() => String(route.query.apiBase || "http://localhost:3000").replace(/\/+$/, ""));
 const paymentUrl = computed(() => window.location.href);
 const paidDone = computed(() => pollInfo.value.serialUsed || pollInfo.value.txSuccess);
-const autoPay = computed(() => String(query.value.autoPay || "") === "1");
+const autoPay = computed(() => String(query.value.autoPay || "1").trim() !== "0");
 const txSubmitted = computed(() => Boolean(String(payTxid.value || "").trim()));
 const redirectTarget = computed(() => {
   const raw = String(query.value.redirect || "").trim();

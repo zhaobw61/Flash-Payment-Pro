@@ -47,6 +47,7 @@
     "deploy:shared-contract": "node contracts/tron/scripts/deploySharedContract.js",
     "verify:shared-contract": "node contracts/tron/scripts/verifyDeploymentConfig.js",
     "migrate:shared-contract": "node services/api/scripts/replaceSharedContractAddress.mjs",
+    "db:disable-non-tron-nile": "node services/api/scripts/disableNonTronNileNetworks.mjs",
     "repair:auth-indexes": "node services/api/scripts/repairAuthIndexes.mjs",
     "demo:api": "node services/api/scripts/demo-flow.mjs",
     "check:api": "npm run check -w @flash-payment/api"

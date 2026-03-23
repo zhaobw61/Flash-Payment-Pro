@@ -13,6 +13,10 @@ function normalizeStatus(value, fallback = "active") {
   return raw || fallback;
 }
 
+function hasOwn(obj, key) {
+  return Object.prototype.hasOwnProperty.call(obj || {}, key);
+}
+
 function toScannerTaskStatus(contractStatus) {
   const status = normalizeStatus(contractStatus, "active");
   if (status === "active") return "active";
@@ -271,23 +275,21 @@ export async function listChainNetworks({ includeInactive = false, includeSensit
 export async function upsertChainNetwork(payload = {}) {
   const chain = String(payload.chain || "").trim().toLowerCase();
   const network = String(payload.network || "").trim().toLowerCase();
-  const family = String(payload.family || chain).trim().toLowerCase();
-  const chainId = String(payload.chainId || "").trim();
-  const rpcUrl = String(payload.rpcUrl || "").trim();
-  const apiKey = String(payload.apiKey || "").trim();
-  const writePrivateKey = String(payload.writePrivateKey || "").trim();
-  const signerPrivateKey = String(payload.signerPrivateKey || "").trim();
-  const explorerBaseUrl = String(payload.explorerBaseUrl || "").trim();
-  const nativeToken = String(payload.nativeToken || "").trim().toUpperCase();
-  const confirmations = Math.max(0, Number(payload.confirmations || 0));
-  const statusRaw = String(payload.status || "active").trim().toLowerCase();
+  const existing = chain && network ? await ChainNetworkModel.findOne({ chain, network }).lean().exec() : null;
+
+  const family = String(payload.family || existing?.family || chain).trim().toLowerCase();
+  const chainId = String(payload.chainId ?? existing?.chainId ?? "").trim();
+  const rpcUrl = String(payload.rpcUrl ?? existing?.rpcUrl ?? "").trim();
+  const explorerBaseUrl = String(payload.explorerBaseUrl ?? existing?.explorerBaseUrl ?? "").trim();
+  const nativeToken = String(payload.nativeToken ?? existing?.nativeToken ?? "").trim().toUpperCase();
+  const confirmations = Math.max(0, Number(payload.confirmations ?? existing?.confirmations ?? 0));
+  const statusRaw = String(payload.status ?? existing?.status ?? "active").trim().toLowerCase();
   const status = ["active", "draft", "inactive"].includes(statusRaw) ? statusRaw : "active";
   const isDefault =
-    payload.isDefault === true ||
-    payload.isDefault === "true" ||
-    payload.isDefault === 1 ||
-    payload.isDefault === "1";
-  const sort = Number.isFinite(Number(payload.sort)) ? Number(payload.sort) : 100;
+    hasOwn(payload, "isDefault")
+      ? payload.isDefault === true || payload.isDefault === "true" || payload.isDefault === 1 || payload.isDefault === "1"
+      : Boolean(existing?.isDefault);
+  const sort = Number.isFinite(Number(payload.sort)) ? Number(payload.sort) : Number(existing?.sort ?? 100);
 
   if (!chain || !network) {
     const error = new Error("chain and network are required");
@@ -314,6 +316,25 @@ export async function upsertChainNetwork(payload = {}) {
     error.code = 1102;
     throw error;
   }
+
+  let apiKey = String(existing?.apiKey || "").trim();
+  let writePrivateKey = String(existing?.writePrivateKey || "").trim();
+  let signerPrivateKey = String(existing?.signerPrivateKey || "").trim();
+  if (hasOwn(payload, "apiKey")) {
+    const incoming = String(payload.apiKey ?? "").trim();
+    if (incoming) apiKey = incoming;
+  }
+  if (hasOwn(payload, "writePrivateKey")) {
+    const incoming = String(payload.writePrivateKey ?? "").trim();
+    if (incoming) writePrivateKey = incoming;
+  }
+  if (hasOwn(payload, "signerPrivateKey")) {
+    const incoming = String(payload.signerPrivateKey ?? "").trim();
+    if (incoming) signerPrivateKey = incoming;
+  }
+  if (payload.clearApiKey === true || payload.clearApiKey === "true") apiKey = "";
+  if (payload.clearWritePrivateKey === true || payload.clearWritePrivateKey === "true") writePrivateKey = "";
+  if (payload.clearSignerPrivateKey === true || payload.clearSignerPrivateKey === "true") signerPrivateKey = "";
 
   const now = nowIso();
   await ChainNetworkModel.updateOne(

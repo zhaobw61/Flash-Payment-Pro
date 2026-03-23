@@ -7,7 +7,6 @@ const DEFAULT_CHAIN_LABEL = import.meta.env.VITE_DEFAULT_CHAIN_LABEL || "TronNil
 const FALLBACK_CHAINS = [
   { key: "tron-mainnet", label: "Tron", chain: "tron", network: "mainnet", family: "tron", hostHint: "trongrid", explorerBaseUrl: "https://tronscan.org/#" },
   { key: "tron-nile", label: "TronNile", chain: "tron", network: "nile", family: "tron", hostHint: "nile", explorerBaseUrl: "https://nile.tronscan.org/#" },
-  { key: "eth-sepolia", label: "Ethereum Sepolia", chain: "eth", network: "sepolia", family: "evm", chainIdHex: "0xaa36a7", explorerBaseUrl: "https://sepolia.etherscan.io" },
 ];
 let boundStore = null;
 let boundAccountsChanged = null;
@@ -86,6 +85,12 @@ function detectEvmChainKey(chainIdHex) {
   if (!normalized) return "";
   const matched = FALLBACK_CHAINS.find((item) => String(item.chainIdHex || "").trim().toLowerCase() === normalized);
   return matched?.key || "";
+}
+
+function readEvmPassiveState(ethereum) {
+  const walletAddress = String(ethereum?.selectedAddress || "").trim();
+  const chainIdHex = String(ethereum?.chainId || "").trim().toLowerCase();
+  return { walletAddress, chainIdHex };
 }
 
 function getChainByKey(chainKey, chainOptions = FALLBACK_CHAINS) {
@@ -228,8 +233,9 @@ export const useWalletStore = defineStore("wallet", {
       this.shortAddress = "";
       this.lastError = message;
     },
-    async syncWallet() {
+    async syncWallet(options = {}) {
       if (typeof window === "undefined") return;
+      const interactive = options?.interactive === true;
       const selected = this.selectedChain;
 
       if (selected?.family === "evm") {
@@ -241,11 +247,21 @@ export const useWalletStore = defineStore("wallet", {
           return;
         }
 
-        const [accounts, chainIdHex] = await Promise.all([
-          ethereum.request({ method: "eth_accounts" }).catch(() => []),
-          ethereum.request({ method: "eth_chainId" }).catch(() => ""),
-        ]);
-        const address = String(Array.isArray(accounts) ? accounts[0] || "" : "").trim();
+        let address = "";
+        let chainIdHex = "";
+        if (interactive) {
+          const [accounts, chainId] = await Promise.all([
+            ethereum.request({ method: "eth_accounts" }).catch(() => []),
+            ethereum.request({ method: "eth_chainId" }).catch(() => ""),
+          ]);
+          address = String(Array.isArray(accounts) ? accounts[0] || "" : "").trim();
+          chainIdHex = String(chainId || "").trim().toLowerCase();
+        } else {
+          const passive = readEvmPassiveState(ethereum);
+          address = passive.walletAddress;
+          chainIdHex = passive.chainIdHex;
+        }
+
         this.providerReady = true;
         this.connected = Boolean(address);
         this.address = address;
@@ -285,7 +301,7 @@ export const useWalletStore = defineStore("wallet", {
           throw new Error(this.lastError);
         }
         await ethereum.request({ method: "eth_requestAccounts" });
-        await this.syncWallet();
+        await this.syncWallet({ interactive: true });
         if (!this.connected) {
           this.lastError = "钱包未返回地址，请在 EVM 钱包中确认连接";
           throw new Error(this.lastError);

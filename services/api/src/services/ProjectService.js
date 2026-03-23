@@ -1,7 +1,7 @@
 import { MerchantModel, ProjectModel } from "../models/index.js";
 import { newId } from "../utils/id.js";
 import { packPage, parsePagination } from "../utils/pagination.js";
-import { getDefaultChainNetwork, listChainContracts } from "./ChainConfigService.js";
+import { getChainNetworkConfig, getDefaultChainNetwork, listChainContracts } from "./ChainConfigService.js";
 import { env } from "../config/env.js";
 
 const SHARED_PROJECT_MODE = "shared";
@@ -128,6 +128,10 @@ export async function createProject(payload, merchant) {
   const defaultNetwork = await getDefaultChainNetwork();
   const chain = String(payload.chain || defaultNetwork.chain || "tron").trim();
   const network = String(payload.network || defaultNetwork.network || "").trim();
+  const activeNetwork = await getChainNetworkConfig(chain, network, { includeInactive: false, includeSensitive: false });
+  if (!activeNetwork) {
+    throw createServiceError(`chain network disabled: ${chain || "unknown"}/${network || "unknown"}`, 2002, 400);
+  }
   const contracts = await listChainContracts({ includeInactive: false, chain, network });
   const sharedContract = contracts.find((item) => item.contractType === "shared_payment");
   const contractAddress = String(payload.contractAddress || sharedContract?.address || "").trim();
@@ -228,6 +232,22 @@ export async function ensureProjectOwnership(projectId, merchantId) {
   if (!project) return null;
   if (project.merchantId !== merchantId) return false;
   return project;
+}
+
+export async function ensureProjectScopeActive(project) {
+  const chain = String(project?.chain || "").trim();
+  const network = String(project?.network || "").trim();
+  if (!chain || !network) {
+    throw createServiceError("project chain/network is missing", 2002, 400);
+  }
+  const activeNetwork = await getChainNetworkConfig(chain, network, {
+    includeInactive: false,
+    includeSensitive: false,
+  });
+  if (!activeNetwork) {
+    throw createServiceError(`project chain/network is disabled: ${chain}/${network}`, 2002, 400);
+  }
+  return activeNetwork;
 }
 
 /**
