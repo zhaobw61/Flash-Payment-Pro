@@ -497,6 +497,11 @@ function createRuntime(task) {
   return runtime;
 }
 
+/**
+ * startEvmListener 接口函数。
+ * @param {any} task
+ * @returns {Promise<any>}
+ */
 export async function startEvmListener(task) {
   const normalizedTask = {
     ...task,
@@ -540,6 +545,11 @@ export async function startEvmListener(task) {
   return getRuntimeStatus(runtime);
 }
 
+/**
+ * stopEvmListener 接口函数。
+ * @param {any} task
+ * @returns {Promise<any>}
+ */
 export async function stopEvmListener(task) {
   const taskKey = buildScannerAdapter(task).createTaskKey(task);
   const runtime = runtimes.get(taskKey);
@@ -567,6 +577,10 @@ export async function stopEvmListener(task) {
   return getRuntimeStatus(runtime);
 }
 
+/**
+ * listEvmListenerStatuses 接口函数。
+ * @returns {any}
+ */
 export function listEvmListenerStatuses() {
   return Array.from(runtimes.values()).map((runtime) => getRuntimeStatus(runtime));
 }
@@ -580,3 +594,4 @@ process.on("SIGINT", async () => {
   );
   await Promise.all(tasks);
 });
+

@@ -6,6 +6,10 @@ function normalizeText(value) {
   return String(value || "").trim();
 }
 
+/**
+ * getPlatformSupportSettings 接口函数。
+ * @returns {Promise<any>}
+ */
 export async function getPlatformSupportSettings() {
   const setting = await SystemSettingModel.findOne({ key: PLATFORM_SUPPORT_KEY }).lean().exec();
   return {
@@ -16,6 +20,12 @@ export async function getPlatformSupportSettings() {
   };
 }
 
+/**
+ * updatePlatformSupportSettings 接口函数。
+ * @param {any} payload
+ * @param {any} operator
+ * @returns {Promise<any>}
+ */
 export async function updatePlatformSupportSettings(payload = {}, operator = "") {
   const now = new Date().toISOString();
   const next = {
@@ -29,3 +39,4 @@ export async function updatePlatformSupportSettings(payload = {}, operator = "")
   await SystemSettingModel.updateOne({ key: PLATFORM_SUPPORT_KEY }, { $set: next }, { upsert: true }).exec();
   return getPlatformSupportSettings();
 }
+

@@ -119,6 +119,12 @@ async function enrichWithMerchant(items, merchantIdField = "merchantId") {
   }));
 }
 
+/**
+ * getAdminDashboard 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function getAdminDashboard(req, res) {
   const [stats, latestBatch] = await Promise.all([
     getCachedAdminStats("dashboard:overview", async () => {
@@ -160,6 +166,12 @@ export async function getAdminDashboard(req, res) {
   });
 }
 
+/**
+ * getAdminMerchants 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function getAdminMerchants(req, res) {
   const { page, pageSize, skip } = parsePagination(req.query || {}, { page: 1, pageSize: 20, maxPageSize: 200 });
   const keywordRegex = toRegex(req.query?.keyword);
@@ -177,6 +189,12 @@ export async function getAdminMerchants(req, res) {
   return ok(res, packPage(items, total, page, pageSize));
 }
 
+/**
+ * getAdminMerchantDetail 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function getAdminMerchantDetail(req, res) {
   const merchantId = String(req.params?.merchantId || "").trim();
   if (!merchantId) return fail(res, 1102, "merchantId is required");
@@ -207,6 +225,12 @@ export async function getAdminMerchantDetail(req, res) {
   });
 }
 
+/**
+ * patchAdminMerchantProjectLimit 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function patchAdminMerchantProjectLimit(req, res) {
   const merchantId = String(req.params?.merchantId || "").trim();
   const projectLimit = Number(req.body?.projectLimit || 0);
@@ -234,6 +258,12 @@ export async function patchAdminMerchantProjectLimit(req, res) {
   return ok(res, updated);
 }
 
+/**
+ * patchAdminMerchantTier 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function patchAdminMerchantTier(req, res) {
   const merchantId = String(req.params?.merchantId || "").trim();
   const tier = String(req.body?.tier || "").trim();
@@ -252,6 +282,12 @@ export async function patchAdminMerchantTier(req, res) {
   return ok(res, updated);
 }
 
+/**
+ * postAdminMerchantResetCreateRate 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function postAdminMerchantResetCreateRate(req, res) {
   const merchantId = String(req.params?.merchantId || "").trim();
   if (!merchantId) return fail(res, 1102, "merchantId is required");
@@ -273,6 +309,12 @@ export async function postAdminMerchantResetCreateRate(req, res) {
   return ok(res, updated);
 }
 
+/**
+ * postAdminMerchantEnable 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function postAdminMerchantEnable(req, res) {
   const merchantId = String(req.params?.merchantId || "").trim();
   if (!merchantId) return fail(res, 1102, "merchantId is required");
@@ -287,6 +329,12 @@ export async function postAdminMerchantEnable(req, res) {
   return ok(res, updated);
 }
 
+/**
+ * postAdminMerchantDisable 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function postAdminMerchantDisable(req, res) {
   const merchantId = String(req.params?.merchantId || "").trim();
   if (!merchantId) return fail(res, 1102, "merchantId is required");
@@ -301,6 +349,12 @@ export async function postAdminMerchantDisable(req, res) {
   return ok(res, updated);
 }
 
+/**
+ * getAdminProjects 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function getAdminProjects(req, res) {
   const { page, pageSize, skip } = parsePagination(req.query || {}, { page: 1, pageSize: 20, maxPageSize: 200 });
   const query = {};
@@ -331,6 +385,12 @@ export async function getAdminProjects(req, res) {
   return ok(res, packPage(await enrichWithMerchant(items), total, page, pageSize));
 }
 
+/**
+ * getAdminPaymentLinks 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function getAdminPaymentLinks(req, res) {
   const { page, pageSize, skip } = parsePagination(req.query || {}, { page: 1, pageSize: 20, maxPageSize: 200 });
   const query = {};
@@ -362,6 +422,12 @@ export async function getAdminPaymentLinks(req, res) {
   return ok(res, packPage(await enrichWithMerchant(withProject), total, page, pageSize));
 }
 
+/**
+ * postAdminProjectEnable 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function postAdminProjectEnable(req, res) {
   const projectId = String(req.params?.projectId || "").trim();
   if (!projectId) return fail(res, 1102, "projectId is required");
@@ -376,6 +442,12 @@ export async function postAdminProjectEnable(req, res) {
   return ok(res, project);
 }
 
+/**
+ * postAdminProjectDisable 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function postAdminProjectDisable(req, res) {
   const projectId = String(req.params?.projectId || "").trim();
   if (!projectId) return fail(res, 1102, "projectId is required");
@@ -390,6 +462,12 @@ export async function postAdminProjectDisable(req, res) {
   return ok(res, project);
 }
 
+/**
+ * postAdminPaymentLinkEnable 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function postAdminPaymentLinkEnable(req, res) {
   const paymentLinkId = String(req.params?.paymentLinkId || "").trim();
   if (!paymentLinkId) return fail(res, 1102, "paymentLinkId is required");
@@ -403,6 +481,12 @@ export async function postAdminPaymentLinkEnable(req, res) {
   return ok(res, link);
 }
 
+/**
+ * postAdminPaymentLinkDisable 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function postAdminPaymentLinkDisable(req, res) {
   const paymentLinkId = String(req.params?.paymentLinkId || "").trim();
   if (!paymentLinkId) return fail(res, 1102, "paymentLinkId is required");
@@ -416,6 +500,12 @@ export async function postAdminPaymentLinkDisable(req, res) {
   return ok(res, link);
 }
 
+/**
+ * getAdminOrders 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function getAdminOrders(req, res) {
   const { page, pageSize, skip } = parsePagination(req.query || {}, { page: 1, pageSize: 20, maxPageSize: 200 });
   const query = {};
@@ -438,6 +528,12 @@ export async function getAdminOrders(req, res) {
   return ok(res, packPage(await enrichWithMerchant(items), total, page, pageSize));
 }
 
+/**
+ * getAdminPayments 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function getAdminPayments(req, res) {
   const { page, pageSize, skip } = parsePagination(req.query || {}, { page: 1, pageSize: 20, maxPageSize: 200 });
   const query = {};
@@ -469,6 +565,12 @@ export async function getAdminPayments(req, res) {
   return ok(res, packPage(await enrichWithMerchant(items), total, page, pageSize));
 }
 
+/**
+ * getAdminWithdrawals 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function getAdminWithdrawals(req, res) {
   const { page, pageSize, skip } = parsePagination(req.query || {}, { page: 1, pageSize: 20, maxPageSize: 200 });
   const query = {};
@@ -499,10 +601,22 @@ export async function getAdminWithdrawals(req, res) {
   return ok(res, packPage(await enrichWithMerchant(items), total, page, pageSize));
 }
 
+/**
+ * getAdminPlatformSupport 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function getAdminPlatformSupport(req, res) {
   return ok(res, await getPlatformSupportSettings());
 }
 
+/**
+ * patchAdminPlatformSupport 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function patchAdminPlatformSupport(req, res) {
   const payload = {
     supportEmail: String(req.body?.supportEmail || "").trim(),
@@ -513,6 +627,12 @@ export async function patchAdminPlatformSupport(req, res) {
   return ok(res, result);
 }
 
+/**
+ * postAdminWithdrawalRecord 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function postAdminWithdrawalRecord(req, res) {
   const txid = String(req.body?.txid || "").trim();
   const token = String(req.body?.token || "").trim().toUpperCase();
@@ -576,6 +696,12 @@ export async function postAdminWithdrawalRecord(req, res) {
   return ok(res, record);
 }
 
+/**
+ * getAdminWebhookDeliveries 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function getAdminWebhookDeliveries(req, res) {
   const { page, pageSize, skip } = parsePagination(req.query || {}, { page: 1, pageSize: 20, maxPageSize: 200 });
   const query = {};
@@ -607,6 +733,12 @@ export async function getAdminWebhookDeliveries(req, res) {
   return ok(res, packPage(await enrichWithMerchant(withProject, "project.merchantId"), total, page, pageSize));
 }
 
+/**
+ * postAdminWebhookDeliveryRetry 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function postAdminWebhookDeliveryRetry(req, res) {
   const deliveryId = String(req.params?.deliveryId || "").trim();
   if (!deliveryId) return fail(res, 1102, "deliveryId is required");
@@ -620,6 +752,12 @@ export async function postAdminWebhookDeliveryRetry(req, res) {
   return ok(res, retried);
 }
 
+/**
+ * getAdminScannerBatches 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function getAdminScannerBatches(req, res) {
   const { page, pageSize, skip } = parsePagination(req.query || {}, { page: 1, pageSize: 50, maxPageSize: 200 });
   const query = {};
@@ -641,6 +779,12 @@ export async function getAdminScannerBatches(req, res) {
   return ok(res, packPage(items, total, page, pageSize));
 }
 
+/**
+ * getAdminTokenOptions 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function getAdminTokenOptions(req, res) {
   const includeInactive = String(req.query?.includeInactive || "").toLowerCase() === "true";
   const scope = await resolveScopeFromQuery(req.query || {});
@@ -654,6 +798,12 @@ export async function getAdminTokenOptions(req, res) {
   return ok(res, { items });
 }
 
+/**
+ * patchAdminTokenOption 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function patchAdminTokenOption(req, res) {
   const code = String(req.params?.code || "").trim().toUpperCase();
   if (!code) return fail(res, 1102, "token code is required");
@@ -708,6 +858,12 @@ export async function patchAdminTokenOption(req, res) {
   return ok(res, updated);
 }
 
+/**
+ * getAdminAuditLogs 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function getAdminAuditLogs(req, res) {
   const { page, pageSize, skip } = parsePagination(req.query || {}, { page: 1, pageSize: 20, maxPageSize: 200 });
   const query = {};
@@ -726,3 +882,4 @@ export async function getAdminAuditLogs(req, res) {
   ]);
   return ok(res, packPage(items, total, page, pageSize));
 }
+

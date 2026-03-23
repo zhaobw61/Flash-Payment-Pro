@@ -194,6 +194,15 @@ export async function verifyWalletSignature(
   }
 }
 
+/**
+ * verifyTronSignature 接口函数。
+ * @param {any} message
+ * @param {any} signature
+ * @param {any} walletAddress
+ * @param {any} purpose
+ * @returns {Promise<any>}
+ */
 export async function verifyTronSignature(message, signature, walletAddress, purpose = "login") {
   return verifyWalletSignature(message, signature, walletAddress, "tron", "", purpose);
 }
+

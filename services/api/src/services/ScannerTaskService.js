@@ -45,6 +45,14 @@ function isRunnableAddressByFamily(address, family) {
   return isRunnableAddress(input);
 }
 
+/**
+ * 列出扫描任务。
+ * @param {object} [options]
+ * @param {boolean} [options.includeInactive=false] 是否包含禁用任务。
+ * @param {string} [options.chain] 链标识过滤。
+ * @param {string} [options.network] 网络标识过滤。
+ * @returns {Promise<object[]>}
+ */
 export async function listScannerTasks({ includeInactive = false, chain, network } = {}) {
   const query = {};
   if (!includeInactive) query.status = "active";
@@ -76,6 +84,10 @@ export async function listScannerTasks({ includeInactive = false, chain, network
   });
 }
 
+/**
+ * listRunnableScannerTasks 接口函数。
+ * @returns {Promise<any>}
+ */
 export async function listRunnableScannerTasks() {
   const items = await listScannerTasks({ includeInactive: false });
   return items.filter((item) => isRunnableAddressByFamily(item.contractAddress, item.family));

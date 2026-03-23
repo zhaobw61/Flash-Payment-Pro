@@ -13,6 +13,12 @@ function toSafeAdminProfile(admin) {
   };
 }
 
+/**
+ * postAdminLogin 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function postAdminLogin(req, res) {
   const username = String(req.body?.username || "").trim();
   const password = String(req.body?.password || "");
@@ -31,6 +37,12 @@ export async function postAdminLogin(req, res) {
   });
 }
 
+/**
+ * postAdminRegister 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function postAdminRegister(req, res) {
   const registerKey = String(req.headers["x-admin-register-key"] || "").trim();
   if (!registerKey || registerKey !== env.adminRegisterKey) {
@@ -52,6 +64,12 @@ export async function postAdminRegister(req, res) {
   }
 }
 
+/**
+ * getAdminMe 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function getAdminMe(req, res) {
   const admin = await getAdminById(req.admin?.adminId);
   if (!admin || admin.status !== "active") {
@@ -60,6 +78,13 @@ export async function getAdminMe(req, res) {
   return ok(res, toSafeAdminProfile(admin));
 }
 
+/**
+ * postAdminLogout 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function postAdminLogout(req, res) {
   return ok(res, { loggedOut: true });
 }
+

@@ -5,6 +5,12 @@ import { issueAccessToken } from "../lib/SessionService.js";
 import { getOptions } from "../lib/WalletOptionService.js";
 import { resolveChainNetworkScope } from "../services/ChainConfigService.js";
 
+/**
+ * postChallenge 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function postChallenge(req, res) {
   const { walletAddress, chain, purpose = "login" } = req.body || {};
   if (!walletAddress) return fail(res, 1001, "walletAddress is required");
@@ -14,6 +20,12 @@ export async function postChallenge(req, res) {
   return ok(res, { challenge: await createChallenge(walletAddress, scope.chain, scope.network, purpose) });
 }
 
+/**
+ * postLogin 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function postLogin(req, res) {
   const { walletAddress, chain, message, signature } = req.body || {};
   if (!walletAddress || !message || !signature) {
@@ -31,7 +43,14 @@ export async function postLogin(req, res) {
   return ok(res, { merchant, accessToken });
 }
 
+/**
+ * getWalletOptions 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function getWalletOptions(req, res) {
   const scope = await resolveChainNetworkScope(req.query?.chain, req.query?.network, { includeInactive: false });
   return ok(res, getOptions(scope.chain, scope.network));
 }
+

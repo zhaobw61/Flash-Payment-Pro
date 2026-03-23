@@ -14,6 +14,12 @@ import {
 } from "../services/TronListenerService.js";
 import { listChainContracts, resolveChainScopeByFamily } from "../services/ChainConfigService.js";
 
+/**
+ * getTronConfig 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function getTronConfig(req, res) {
   const networkConfig = await resolveChainScopeByFamily("tron", {
     chain: req.query?.chain,
@@ -38,6 +44,12 @@ export async function getTronConfig(req, res) {
   });
 }
 
+/**
+ * postStartListener 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function postStartListener(req, res) {
   try {
     const data = await startListener(req.body || {});
@@ -47,6 +59,12 @@ export async function postStartListener(req, res) {
   }
 }
 
+/**
+ * postStopListener 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function postStopListener(req, res) {
   try {
     const data = await stopListener(req.body || {});
@@ -56,6 +74,12 @@ export async function postStopListener(req, res) {
   }
 }
 
+/**
+ * getListener 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {any}
+ */
 export function getListener(req, res) {
   const filter = {
     taskId: req.query?.taskId,
@@ -69,6 +93,12 @@ export function getListener(req, res) {
   return ok(res, scopedStatus || getListenerStatus());
 }
 
+/**
+ * getListenerTasks 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {any}
+ */
 export function getListenerTasks(req, res) {
   const filter = {
     taskId: req.query?.taskId,
@@ -85,6 +115,12 @@ export function getListenerTasks(req, res) {
   });
 }
 
+/**
+ * getListenerBatches 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function getListenerBatches(req, res) {
   try {
     const items = await listScannerBatches({
@@ -101,6 +137,12 @@ export async function getListenerBatches(req, res) {
   }
 }
 
+/**
+ * postSharedPay 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function postSharedPay(req, res) {
   try {
     const data = await sendSharedPay({
@@ -114,6 +156,12 @@ export async function postSharedPay(req, res) {
   }
 }
 
+/**
+ * getSharedSerialUsed 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function getSharedSerialUsed(req, res) {
   try {
     const { contractAddress, serialNo } = req.query;
@@ -133,6 +181,12 @@ export async function getSharedSerialUsed(req, res) {
   }
 }
 
+/**
+ * getTxInfo 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function getTxInfo(req, res) {
   try {
     const data = await getTransactionInfo(req.params.txHash, {
@@ -144,3 +198,4 @@ export async function getTxInfo(req, res) {
     return fail(res, 5001, error.message, {}, 500);
   }
 }
+

@@ -15,6 +15,12 @@ import { error, errorMeta, info, warn } from "../utils/logger.js";
 import { resolveSupportedToken } from "../services/TokenService.js";
 import { getPlatformSupportSettings } from "../services/SystemSettingService.js";
 
+/**
+ * postOrder 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function postOrder(req, res) {
   const payload = req.body || {};
   const traceId = req.traceId || "";
@@ -157,16 +163,34 @@ export async function postOrder(req, res) {
   }
 }
 
+/**
+ * getOrderList 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function getOrderList(req, res) {
   return ok(res, await listOrders(req.query || {}, req.merchant.merchantId));
 }
 
+/**
+ * getOrderDetail 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function getOrderDetail(req, res) {
   const order = await getOrder(req.params.orderId);
   if (!order || order.merchantId !== req.merchant.merchantId) return fail(res, 3001, "order not found");
   return ok(res, order);
 }
 
+/**
+ * getOrderByMerchantNo 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function getOrderByMerchantNo(req, res) {
   const { projectId } = req.query;
   if (!projectId) return fail(res, 3003, "projectId query is required");
@@ -174,3 +198,4 @@ export async function getOrderByMerchantNo(req, res) {
   if (!order) return fail(res, 3001, "order not found");
   return ok(res, order);
 }
+

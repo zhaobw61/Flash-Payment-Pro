@@ -67,6 +67,11 @@ function normalizeAddressByChain(value, scope = {}) {
   }
 }
 
+/**
+ * buildAddressCandidates 接口函数。
+ * @param {any} value
+ * @returns {any}
+ */
 export function buildAddressCandidates(value) {
   const input = String(value || "").trim();
   if (!input) return [];
@@ -164,6 +169,12 @@ async function normalizeStoredToken(value, scope = {}) {
   return resolved?.code || "";
 }
 
+/**
+ * buildTokenCandidates 接口函数。
+ * @param {any} value
+ * @param {any} scope
+ * @returns {Promise<any>}
+ */
 export async function buildTokenCandidates(value, scope = {}) {
   const raw = String(value || "").trim();
   if (!raw) return [];
@@ -295,6 +306,11 @@ export async function upsertPaymentFromChainEvent(payload) {
   }
 }
 
+/**
+ * upsertPaymentFromTronEvent 接口函数。
+ * @param {any} payload
+ * @returns {Promise<any>}
+ */
 export async function upsertPaymentFromTronEvent(payload) {
   return upsertPaymentFromChainEvent({
     ...payload,
@@ -303,6 +319,11 @@ export async function upsertPaymentFromTronEvent(payload) {
   });
 }
 
+/**
+ * listPublicPaymentsByPayer 接口函数。
+ * @param {any} filters
+ * @returns {Promise<any>}
+ */
 export async function listPublicPaymentsByPayer(filters = {}) {
   const payer = String(filters.payer || "").trim();
   if (!payer) return packPage([], 0, 1, 20);
@@ -400,3 +421,4 @@ export async function listPublicPaymentsByPayer(filters = {}) {
 
   return packPage(normalizedItems, total, page, pageSize);
 }
+

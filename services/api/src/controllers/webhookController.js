@@ -23,18 +23,36 @@ async function checkOwnedProject(projectId, merchantId, res) {
   return project;
 }
 
+/**
+ * postWebhookConfig 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function postWebhookConfig(req, res) {
   const project = await checkOwnedProject(req.params.projectId, req.merchant.merchantId, res);
   if (!project) return;
   return ok(res, await saveConfig(project.projectId, req.body || {}));
 }
 
+/**
+ * patchWebhookConfig 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function patchWebhookConfig(req, res) {
   const project = await checkOwnedProject(req.params.projectId, req.merchant.merchantId, res);
   if (!project) return;
   return ok(res, await saveConfig(project.projectId, req.body || {}));
 }
 
+/**
+ * getWebhookConfig 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function getWebhookConfig(req, res) {
   const project = await checkOwnedProject(req.params.projectId, req.merchant.merchantId, res);
   if (!project) return;
@@ -44,12 +62,24 @@ export async function getWebhookConfig(req, res) {
   return ok(res, { ...config, secret: config.secret ? "********" : "" });
 }
 
+/**
+ * getWebhookDeliveries 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function getWebhookDeliveries(req, res) {
   const project = await checkOwnedProject(req.params.projectId, req.merchant.merchantId, res);
   if (!project) return;
   return ok(res, await listDeliveries(project.projectId, req.query || {}));
 }
 
+/**
+ * postRetryWebhookDelivery 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function postRetryWebhookDelivery(req, res) {
   const project = await checkOwnedProject(req.params.projectId, req.merchant.merchantId, res);
   if (!project) return;
@@ -64,6 +94,12 @@ export async function postRetryWebhookDelivery(req, res) {
   return ok(res, await deliverEvent(updated.deliveryId));
 }
 
+/**
+ * postTestWebhookDelivery 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function postTestWebhookDelivery(req, res) {
   const project = await checkOwnedProject(req.params.projectId, req.merchant.merchantId, res);
   if (!project) return;
@@ -80,4 +116,5 @@ export async function postTestWebhookDelivery(req, res) {
   });
   return ok(res, await deliverEvent(delivery.deliveryId));
 }
+
 

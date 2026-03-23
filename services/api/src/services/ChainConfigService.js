@@ -155,6 +155,10 @@ function normalizeScannerTaskDoc(item) {
   };
 }
 
+/**
+ * ensureDefaultChainConfigs 接口函数。
+ * @returns {Promise<any>}
+ */
 export async function ensureDefaultChainConfigs() {
   const now = nowIso();
 
@@ -224,6 +228,13 @@ export async function ensureDefaultChainConfigs() {
   ).exec();
 }
 
+/**
+ * 列出链/网络配置。
+ * @param {object} [options]
+ * @param {boolean} [options.includeInactive=false] 是否包含禁用网络。
+ * @param {boolean} [options.includeSensitive=false] 是否返回敏感字段（如 API Key）。
+ * @returns {Promise<object[]>}
+ */
 export async function listChainNetworks({ includeInactive = false, includeSensitive = false } = {}) {
   const query = {};
   if (!includeInactive) query.status = "active";
@@ -231,6 +242,15 @@ export async function listChainNetworks({ includeInactive = false, includeSensit
   return items.map((item) => normalizeNetworkDoc(item, { includeSensitive }));
 }
 
+/**
+ * 查询单个链网络配置。
+ * @param {string} chain 链标识。
+ * @param {string} network 网络标识。
+ * @param {object} [options]
+ * @param {boolean} [options.includeInactive=false] 是否允许返回禁用网络。
+ * @param {boolean} [options.includeSensitive=true] 是否返回敏感字段。
+ * @returns {Promise<object|null>}
+ */
 export async function getChainNetworkConfig(chain, network, { includeInactive = false, includeSensitive = true } = {}) {
   const query = {
     chain: String(chain || "").trim(),
@@ -242,6 +262,14 @@ export async function getChainNetworkConfig(chain, network, { includeInactive = 
   return normalizeNetworkDoc(item, { includeSensitive });
 }
 
+/**
+ * 列出链上合约配置。
+ * @param {object} [options]
+ * @param {boolean} [options.includeInactive=false] 是否包含禁用合约。
+ * @param {string} [options.chain] 链标识过滤。
+ * @param {string} [options.network] 网络标识过滤。
+ * @returns {Promise<object[]>}
+ */
 export async function listChainContracts({ includeInactive = false, chain, network } = {}) {
   const query = {};
   if (!includeInactive) query.status = "active";
@@ -251,6 +279,14 @@ export async function listChainContracts({ includeInactive = false, chain, netwo
   return items.map(normalizeContractDoc);
 }
 
+/**
+ * 列出扫描任务配置（原始配置中心视角）。
+ * @param {object} [options]
+ * @param {boolean} [options.includeInactive=false] 是否包含禁用任务。
+ * @param {string} [options.chain] 链标识过滤。
+ * @param {string} [options.network] 网络标识过滤。
+ * @returns {Promise<object[]>}
+ */
 export async function listScannerTasks({ includeInactive = false, chain, network } = {}) {
   const query = {};
   if (!includeInactive) query.status = "active";
@@ -260,6 +296,10 @@ export async function listScannerTasks({ includeInactive = false, chain, network
   return items.map(normalizeScannerTaskDoc);
 }
 
+/**
+ * getDefaultChainNetwork 接口函数。
+ * @returns {Promise<any>}
+ */
 export async function getDefaultChainNetwork() {
   const item =
     (await ChainNetworkModel.findOne({ status: "active", isDefault: true }).sort({ sort: 1, chain: 1, network: 1 }).lean().exec()) ||
@@ -272,6 +312,15 @@ export async function getDefaultChainNetwork() {
   return normalizeNetworkDoc(item);
 }
 
+/**
+ * 解析链/网络作用域（支持传空走默认）。
+ * @param {string} [chain] 链标识。
+ * @param {string} [network] 网络标识。
+ * @param {object} [options]
+ * @param {boolean} [options.includeInactive=false] 是否允许命中禁用网络。
+ * @param {boolean} [options.includeSensitive=true] 是否包含敏感字段。
+ * @returns {Promise<object>}
+ */
 export async function resolveChainNetworkScope(chain, network, { includeInactive = false, includeSensitive = true } = {}) {
   const chainText = String(chain || "").trim();
   const networkText = String(network || "").trim();

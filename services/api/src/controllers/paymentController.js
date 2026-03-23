@@ -12,20 +12,44 @@ import { getProjectsByIds } from "../services/ProjectService.js";
 import { createChallenge, verifyWalletSignature } from "../services/AuthService.js";
 import { resolveChainNetworkScope } from "../services/ChainConfigService.js";
 
+/**
+ * getPaymentList 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function getPaymentList(req, res) {
   return ok(res, await listPayments(req.query || {}, req.merchant.merchantId));
 }
 
+/**
+ * getPaymentDetail 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function getPaymentDetail(req, res) {
   const payment = await getPayment(req.params.paymentId);
   if (!payment || payment.merchantId !== req.merchant.merchantId) return fail(res, 3005, "payment not found");
   return ok(res, payment);
 }
 
+/**
+ * getPublicPaymentHistory 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function getPublicPaymentHistory(req, res) {
   return fail(res, 3003, "public payment history requires signed query", {}, 403);
 }
 
+/**
+ * postPublicPaymentHistoryChallenge 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function postPublicPaymentHistoryChallenge(req, res) {
   const walletAddress = String(req.body?.walletAddress || "").trim();
   if (!walletAddress) return fail(res, 3001, "walletAddress is required");
@@ -35,6 +59,12 @@ export async function postPublicPaymentHistoryChallenge(req, res) {
   });
 }
 
+/**
+ * postSignedPaymentHistory 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function postSignedPaymentHistory(req, res) {
   const walletAddress = String(req.body?.walletAddress || "").trim();
   const message = String(req.body?.message || "").trim();
@@ -84,6 +114,12 @@ export async function postSignedPaymentHistory(req, res) {
   });
 }
 
+/**
+ * getOrderStatus 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function getOrderStatus(req, res) {
   const order = await getOrder(req.params.orderId);
   if (!order || order.merchantId !== req.merchant.merchantId) return fail(res, 3001, "order not found");
@@ -99,3 +135,4 @@ export async function getOrderStatus(req, res) {
     webhookDelivery: delivery,
   });
 }
+

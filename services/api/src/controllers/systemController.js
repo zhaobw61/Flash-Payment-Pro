@@ -6,6 +6,12 @@ import { listChainContracts, listChainNetworks, resolveChainNetworkScope } from 
 import { listRuntimeScannerStatuses } from "../services/ScannerRegistryService.js";
 import { listScannerTasks } from "../services/ScannerTaskService.js";
 
+/**
+ * getSystemConfig 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function getSystemConfig(req, res) {
   const [tokenOptions, platformSupport, chainNetworks, effectiveNetwork, contracts, scannerTasks] = await Promise.all([
     listTokenOptions({
@@ -34,6 +40,12 @@ export async function getSystemConfig(req, res) {
   });
 }
 
+/**
+ * getSystemTokenOptions 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function getSystemTokenOptions(req, res) {
   const includeInactive = String(req.query.includeInactive || "").toLowerCase() === "true";
   return ok(res, {
@@ -45,10 +57,22 @@ export async function getSystemTokenOptions(req, res) {
   });
 }
 
+/**
+ * getSystemSupportConfig 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function getSystemSupportConfig(req, res) {
   return ok(res, await getPlatformSupportSettings());
 }
 
+/**
+ * getSystemChainNetworks 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function getSystemChainNetworks(req, res) {
   const includeInactive = String(req.query.includeInactive || "").toLowerCase() === "true";
   return ok(res, {
@@ -56,6 +80,12 @@ export async function getSystemChainNetworks(req, res) {
   });
 }
 
+/**
+ * getSystemChainContracts 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function getSystemChainContracts(req, res) {
   const includeInactive = String(req.query.includeInactive || "").toLowerCase() === "true";
   return ok(res, {
@@ -67,6 +97,12 @@ export async function getSystemChainContracts(req, res) {
   });
 }
 
+/**
+ * getSystemScannerTasks 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function getSystemScannerTasks(req, res) {
   const includeInactive = String(req.query.includeInactive || "").toLowerCase() === "true";
   return ok(res, {
@@ -78,8 +114,15 @@ export async function getSystemScannerTasks(req, res) {
   });
 }
 
+/**
+ * getSystemScannerRuntime 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function getSystemScannerRuntime(req, res) {
   return ok(res, {
     items: await listRuntimeScannerStatuses(),
   });
 }
+

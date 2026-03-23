@@ -558,6 +558,11 @@ function shouldRebuildRuntime(runtime, task, networkConfig) {
   return oldRpcUrl !== newRpcUrl || oldApiKey !== newApiKey;
 }
 
+/**
+ * startTronListener 接口函数。
+ * @param {any} task
+ * @returns {Promise<any>}
+ */
 export async function startTronListener(task = {}) {
   const normalizedTask = normalizeTaskInput(task);
   if (!normalizedTask.network) {
@@ -617,6 +622,11 @@ export async function startTronListener(task = {}) {
   return getRuntimeStatus(runtime);
 }
 
+/**
+ * stopTronListener 接口函数。
+ * @param {any} task
+ * @returns {Promise<any>}
+ */
 export async function stopTronListener(task = {}) {
   const normalizedTask = normalizeTaskInput(task);
   const taskKey = createScannerAdapter({
@@ -649,6 +659,10 @@ export async function stopTronListener(task = {}) {
   return getRuntimeStatus(runtime);
 }
 
+/**
+ * listTronListenerStatuses 接口函数。
+ * @returns {any}
+ */
 export function listTronListenerStatuses() {
   return Array.from(runtimes.values()).map((runtime) => getRuntimeStatus(runtime));
 }
@@ -675,12 +689,22 @@ function filterRuntimeByTask(runtime, task = {}) {
   return true;
 }
 
+/**
+ * listTronListenerStatusesByFilter 接口函数。
+ * @param {any} task
+ * @returns {any}
+ */
 export function listTronListenerStatusesByFilter(task = {}) {
   return Array.from(runtimes.values())
     .filter((runtime) => filterRuntimeByTask(runtime, task))
     .map((runtime) => getRuntimeStatus(runtime));
 }
 
+/**
+ * getTronListenerStatus 接口函数。
+ * @param {any} task
+ * @returns {any}
+ */
 export function getTronListenerStatus(task = null) {
   if (task) {
     const hit = Array.from(runtimes.values()).find((runtime) => filterRuntimeByTask(runtime, task));
@@ -700,6 +724,11 @@ export function getTronListenerStatus(task = null) {
   return getRuntimeStatus(first);
 }
 
+/**
+ * listScannerBatches 接口函数。
+ * @param {any} query
+ * @returns {Promise<any>}
+ */
 export async function listScannerBatches(query = {}) {
   const limitRaw = Number(query.limit || 100);
   const limit = Number.isFinite(limitRaw) ? Math.min(Math.max(limitRaw, 1), 500) : 100;
@@ -763,6 +792,11 @@ async function resolveConfiguredTronTask(options = {}) {
   return normalizeTaskInput(candidates[0]);
 }
 
+/**
+ * startListener 接口函数。
+ * @param {any} input
+ * @returns {Promise<any>}
+ */
 export async function startListener(input = {}) {
   const options = typeof input === "string" ? { contractAddress: input } : { ...(input || {}) };
   if (hasTaskIdentityFilter(options)) {
@@ -777,6 +811,11 @@ export async function startListener(input = {}) {
   return startTronListener(task);
 }
 
+/**
+ * stopListener 接口函数。
+ * @param {any} input
+ * @returns {Promise<any>}
+ */
 export async function stopListener(input = {}) {
   const options = typeof input === "string" ? { contractAddress: input } : { ...(input || {}) };
   const hasTaskFilters = Boolean(
@@ -813,6 +852,10 @@ export async function stopListener(input = {}) {
   return results.find(Boolean) || getTronListenerStatus(options);
 }
 
+/**
+ * getListenerStatus 接口函数。
+ * @returns {any}
+ */
 export function getListenerStatus() {
   return getTronListenerStatus();
 }
@@ -826,3 +869,4 @@ process.on("SIGINT", async () => {
   );
   await Promise.all(stopTasks);
 });
+

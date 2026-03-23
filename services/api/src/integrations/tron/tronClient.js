@@ -3,6 +3,7 @@ import TronWeb from "tronweb";
 let defaultTronWeb = null;
 const scopedTronWebCache = new Map();
 const DEFAULT_TRON_FULL_HOST = "https://api.trongrid.io";
+const DEFAULT_TRON_OWNER_ADDRESS = "T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb";
 
 function buildCacheKey(options = {}) {
   const fullHost = String(options.fullHost || "").trim().toLowerCase();
@@ -15,13 +16,23 @@ function buildTronWeb(options = {}) {
   const fullHost = String(options.fullHost || DEFAULT_TRON_FULL_HOST).trim();
   const apiKey = String(options.apiKey || "").trim();
   const privateKey = String(options.privateKey || "").trim();
+  const ownerAddress = String(options.ownerAddress || "").trim();
   const headers = apiKey ? { "TRON-PRO-API-KEY": apiKey } : undefined;
 
-  return new TronWeb.TronWeb({
+  const tronWeb = new TronWeb.TronWeb({
     fullHost,
     privateKey: privateKey || undefined,
     headers,
   });
+
+  // 只读调用时 TronWeb 也需要 owner_address，上默认地址避免触发 owner_address isn't set。
+  if (!privateKey) {
+    tronWeb.setAddress(ownerAddress || DEFAULT_TRON_OWNER_ADDRESS);
+  } else if (ownerAddress) {
+    tronWeb.setAddress(ownerAddress);
+  }
+
+  return tronWeb;
 }
 
 export function getTronWeb(options = {}) {

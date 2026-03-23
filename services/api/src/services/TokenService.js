@@ -104,6 +104,10 @@ function defaultTokens() {
     .filter((item) => item.chain && item.network && item.code);
 }
 
+/**
+ * ensureDefaultTokenOptions 接口函数。
+ * @returns {Promise<any>}
+ */
 export async function ensureDefaultTokenOptions() {
   const now = nowIso();
   const chainNetworks = await listChainNetworks({ includeInactive: true });
@@ -161,6 +165,14 @@ export async function ensureDefaultTokenOptions() {
   }
 }
 
+/**
+ * 列出指定链/网络下的代币配置。
+ * @param {object} [options]
+ * @param {boolean} [options.includeInactive=false] 是否包含禁用代币。
+ * @param {string} [options.chain] 链标识。
+ * @param {string} [options.network] 网络标识。
+ * @returns {Promise<object[]>}
+ */
 export async function listTokenOptions({ includeInactive = false, chain, network } = {}) {
   const scope = await resolveChainNetworkScope(chain, network, { includeInactive: true });
   const query = {
@@ -176,6 +188,15 @@ export async function listTokenOptions({ includeInactive = false, chain, network
   return items.map((item) => normalizeTokenDoc(item, nativeTokenProfile, nativeAliases));
 }
 
+/**
+ * 解析并校验可用代币（支持 code 或地址）。
+ * @param {object} [options]
+ * @param {string} [options.token] 代币代码或地址别名。
+ * @param {string} [options.tokenAddress] 代币合约地址。
+ * @param {string} [options.chain] 链标识。
+ * @param {string} [options.network] 网络标识。
+ * @returns {Promise<object>} 规范化后的代币配置。
+ */
 export async function resolveSupportedToken({ token, tokenAddress, chain, network } = {}) {
   const scope = await resolveChainNetworkScope(chain, network, { includeInactive: false });
   const activeTokens = await listTokenOptions({ includeInactive: false, chain: scope.chain, network: scope.network });

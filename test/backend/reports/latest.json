@@ -1,0 +1,583 @@
+{
+  "generatedAt": "2026-03-22T17:14:15.655Z",
+  "durationMs": 28908,
+  "apiBase": "http://127.0.0.1:3000",
+  "defaultScope": {
+    "chain": "tron",
+    "network": "nile"
+  },
+  "systemConfig": {
+    "chain": "tron",
+    "network": "nile",
+    "chainId": "3448148188",
+    "nativeToken": "TRX",
+    "wallets": [
+      "TronLink",
+      "TokenPocket"
+    ],
+    "contracts": [
+      {
+        "chain": "tron",
+        "network": "nile",
+        "contractType": "shared_payment",
+        "address": "TTr9ivBw9GN1RjRkzRwBDxQyV3J6s15dzq",
+        "version": "v1",
+        "abiKey": "shared_payment_tron",
+        "status": "active",
+        "deployedAt": "2026-03-22T16:40:16.460Z",
+        "createdAt": "2026-03-22T16:32:00.718Z",
+        "updatedAt": "2026-03-22T16:40:16.460Z"
+      }
+    ],
+    "tokenOptions": [
+      {
+        "_id": "69ba856a16ab9b1c945dbdb0",
+        "code": "TRX",
+        "chain": "tron",
+        "network": "nile",
+        "contractAddress": "T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb",
+        "createdAt": "2026-03-18T10:58:50.458Z",
+        "decimals": 6,
+        "icon": "https://static.tronscan.org/production/logo/trx.png",
+        "isNative": true,
+        "name": "TRON",
+        "sort": 1,
+        "status": "active",
+        "symbol": "TRX",
+        "updatedAt": "2026-03-22T17:13:54.119Z"
+      },
+      {
+        "_id": "69ba856a16ab9b1c945dbdb1",
+        "chain": "tron",
+        "code": "USDT",
+        "network": "nile",
+        "contractAddress": "TXYZopYRdj2D9XRtbG411XZZ3kM5VkAeBf",
+        "createdAt": "2026-03-18T10:58:50.458Z",
+        "decimals": 6,
+        "icon": "https://static.tronscan.org/production/upload/logo/usdtlogo.png",
+        "isNative": false,
+        "name": "Tether USD",
+        "sort": 2,
+        "status": "active",
+        "symbol": "USDT",
+        "updatedAt": "2026-03-22T17:13:54.119Z"
+      }
+    ],
+    "platformSupport": {
+      "supportEmail": "",
+      "supportTelegram": "",
+      "updatedAt": "",
+      "updatedBy": ""
+    },
+    "chainNetworks": [
+      {
+        "chain": "tron",
+        "family": "tron",
+        "network": "nile",
+        "chainId": "3448148188",
+        "rpcUrl": "https://nile.trongrid.io",
+        "explorerBaseUrl": "https://nile.tronscan.org/#",
+        "nativeToken": "TRX",
+        "confirmations": 1,
+        "status": "active",
+        "isDefault": true,
+        "sort": 100,
+        "createdAt": "2026-03-22T16:32:00.718Z",
+        "updatedAt": "2026-03-22T17:13:53.471Z"
+      },
+      {
+        "chain": "tron",
+        "family": "tron",
+        "network": "mainnet",
+        "chainId": "728126428",
+        "rpcUrl": "https://api.trongrid.io",
+        "explorerBaseUrl": "https://tronscan.org/#",
+        "nativeToken": "TRX",
+        "confirmations": 19,
+        "status": "active",
+        "isDefault": false,
+        "sort": 110,
+        "createdAt": "2026-03-22T17:11:45.136Z",
+        "updatedAt": "2026-03-22T17:13:53.471Z"
+      },
+      {
+        "chain": "eth",
+        "family": "evm",
+        "network": "sepolia",
+        "chainId": "11155111",
+        "rpcUrl": "",
+        "explorerBaseUrl": "https://sepolia.etherscan.io",
+        "nativeToken": "ETH",
+        "confirmations": 12,
+        "status": "active",
+        "isDefault": false,
+        "sort": 200,
+        "createdAt": "2026-03-22T17:11:45.136Z",
+        "updatedAt": "2026-03-22T17:13:53.471Z"
+      }
+    ],
+    "scannerTasks": [
+      {
+        "taskId": "tron:nile:shared_payment:TTr9ivBw9GN1RjRkzRwBDxQyV3J6s15dzq",
+        "chain": "tron",
+        "family": "tron",
+        "network": "nile",
+        "contractType": "shared_payment",
+        "contractAddress": "TTr9ivBw9GN1RjRkzRwBDxQyV3J6s15dzq",
+        "startBlock": 0,
+        "confirmations": 1,
+        "intervalMs": 3000,
+        "batchSize": 200,
+        "status": "active",
+        "createdAt": "2026-03-22T16:32:00.718Z",
+        "updatedAt": "2026-03-22T16:40:16.460Z"
+      }
+    ]
+  },
+  "summary": {
+    "total": 18,
+    "passed": 18,
+    "failed": 0,
+    "skipped": 0
+  },
+  "checks": [
+    {
+      "label": "system.config",
+      "status": "passed",
+      "durationMs": 496,
+      "detail": {
+        "chain": "tron",
+        "network": "nile",
+        "chainId": "3448148188",
+        "nativeToken": "TRX",
+        "wallets": [
+          "TronLink",
+          "TokenPocket"
+        ],
+        "contracts": [
+          {
+            "chain": "tron",
+            "network": "nile",
+            "contractType": "shared_payment",
+            "address": "TTr9ivBw9GN1RjRkzRwBDxQyV3J6s15dzq",
+            "version": "v1",
+            "abiKey": "shared_payment_tron",
+            "status": "active",
+            "deployedAt": "2026-03-22T16:40:16.460Z",
+            "createdAt": "2026-03-22T16:32:00.718Z",
+            "updatedAt": "2026-03-22T16:40:16.460Z"
+          }
+        ],
+        "tokenOptions": [
+          {
+            "_id": "69ba856a16ab9b1c945dbdb0",
+            "code": "TRX",
+            "chain": "tron",
+            "network": "nile",
+            "contractAddress": "T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb",
+            "createdAt": "2026-03-18T10:58:50.458Z",
+            "decimals": 6,
+            "icon": "https://static.tronscan.org/production/logo/trx.png",
+            "isNative": true,
+            "name": "TRON",
+            "sort": 1,
+            "status": "active",
+            "symbol": "TRX",
+            "updatedAt": "2026-03-22T17:13:54.119Z"
+          },
+          {
+            "_id": "69ba856a16ab9b1c945dbdb1",
+            "chain": "tron",
+            "code": "USDT",
+            "network": "nile",
+            "contractAddress": "TXYZopYRdj2D9XRtbG411XZZ3kM5VkAeBf",
+            "createdAt": "2026-03-18T10:58:50.458Z",
+            "decimals": 6,
+            "icon": "https://static.tronscan.org/production/upload/logo/usdtlogo.png",
+            "isNative": false,
+            "name": "Tether USD",
+            "sort": 2,
+            "status": "active",
+            "symbol": "USDT",
+            "updatedAt": "2026-03-22T17:13:54.119Z"
+          }
+        ],
+        "platformSupport": {
+          "supportEmail": "",
+          "supportTelegram": "",
+          "updatedAt": "",
+          "updatedBy": ""
+        },
+        "chainNetworks": [
+          {
+            "chain": "tron",
+            "family": "tron",
+            "network": "nile",
+            "chainId": "3448148188",
+            "rpcUrl": "https://nile.trongrid.io",
+            "explorerBaseUrl": "https://nile.tronscan.org/#",
+            "nativeToken": "TRX",
+            "confirmations": 1,
+            "status": "active",
+            "isDefault": true,
+            "sort": 100,
+            "createdAt": "2026-03-22T16:32:00.718Z",
+            "updatedAt": "2026-03-22T17:13:53.471Z"
+          },
+          {
+            "chain": "tron",
+            "family": "tron",
+            "network": "mainnet",
+            "chainId": "728126428",
+            "rpcUrl": "https://api.trongrid.io",
+            "explorerBaseUrl": "https://tronscan.org/#",
+            "nativeToken": "TRX",
+            "confirmations": 19,
+            "status": "active",
+            "isDefault": false,
+            "sort": 110,
+            "createdAt": "2026-03-22T17:11:45.136Z",
+            "updatedAt": "2026-03-22T17:13:53.471Z"
+          },
+          {
+            "chain": "eth",
+            "family": "evm",
+            "network": "sepolia",
+            "chainId": "11155111",
+            "rpcUrl": "",
+            "explorerBaseUrl": "https://sepolia.etherscan.io",
+            "nativeToken": "ETH",
+            "confirmations": 12,
+            "status": "active",
+            "isDefault": false,
+            "sort": 200,
+            "createdAt": "2026-03-22T17:11:45.136Z",
+            "updatedAt": "2026-03-22T17:13:53.471Z"
+          }
+        ],
+        "scannerTasks": [
+          {
+            "taskId": "tron:nile:shared_payment:TTr9ivBw9GN1RjRkzRwBDxQyV3J6s15dzq",
+            "chain": "tron",
+            "family": "tron",
+            "network": "nile",
+            "contractType": "shared_payment",
+            "contractAddress": "TTr9ivBw9GN1RjRkzRwBDxQyV3J6s15dzq",
+            "startBlock": 0,
+            "confirmations": 1,
+            "intervalMs": 3000,
+            "batchSize": 200,
+            "status": "active",
+            "createdAt": "2026-03-22T16:32:00.718Z",
+            "updatedAt": "2026-03-22T16:40:16.460Z"
+          }
+        ]
+      }
+    },
+    {
+      "label": "system.chains",
+      "status": "passed",
+      "durationMs": 148,
+      "detail": [
+        {
+          "chain": "tron",
+          "family": "tron",
+          "network": "nile",
+          "chainId": "3448148188",
+          "rpcUrl": "https://nile.trongrid.io",
+          "explorerBaseUrl": "https://nile.tronscan.org/#",
+          "nativeToken": "TRX",
+          "confirmations": 1,
+          "status": "active",
+          "isDefault": true,
+          "sort": 100,
+          "createdAt": "2026-03-22T16:32:00.718Z",
+          "updatedAt": "2026-03-22T17:13:53.471Z"
+        },
+        {
+          "chain": "tron",
+          "family": "tron",
+          "network": "mainnet",
+          "chainId": "728126428",
+          "rpcUrl": "https://api.trongrid.io",
+          "explorerBaseUrl": "https://tronscan.org/#",
+          "nativeToken": "TRX",
+          "confirmations": 19,
+          "status": "active",
+          "isDefault": false,
+          "sort": 110,
+          "createdAt": "2026-03-22T17:11:45.136Z",
+          "updatedAt": "2026-03-22T17:13:53.471Z"
+        },
+        {
+          "chain": "eth",
+          "family": "evm",
+          "network": "sepolia",
+          "chainId": "11155111",
+          "rpcUrl": "",
+          "explorerBaseUrl": "https://sepolia.etherscan.io",
+          "nativeToken": "ETH",
+          "confirmations": 12,
+          "status": "active",
+          "isDefault": false,
+          "sort": 200,
+          "createdAt": "2026-03-22T17:11:45.136Z",
+          "updatedAt": "2026-03-22T17:13:53.471Z"
+        }
+      ]
+    },
+    {
+      "label": "system.tokens",
+      "status": "passed",
+      "durationMs": 281,
+      "detail": [
+        {
+          "_id": "69ba856a16ab9b1c945dbdb0",
+          "code": "TRX",
+          "chain": "tron",
+          "network": "nile",
+          "contractAddress": "T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb",
+          "createdAt": "2026-03-18T10:58:50.458Z",
+          "decimals": 6,
+          "icon": "https://static.tronscan.org/production/logo/trx.png",
+          "isNative": true,
+          "name": "TRON",
+          "sort": 1,
+          "status": "active",
+          "symbol": "TRX",
+          "updatedAt": "2026-03-22T17:13:54.119Z"
+        },
+        {
+          "_id": "69ba856a16ab9b1c945dbdb1",
+          "chain": "tron",
+          "code": "USDT",
+          "network": "nile",
+          "contractAddress": "TXYZopYRdj2D9XRtbG411XZZ3kM5VkAeBf",
+          "createdAt": "2026-03-18T10:58:50.458Z",
+          "decimals": 6,
+          "icon": "https://static.tronscan.org/production/upload/logo/usdtlogo.png",
+          "isNative": false,
+          "name": "Tether USD",
+          "sort": 2,
+          "status": "active",
+          "symbol": "USDT",
+          "updatedAt": "2026-03-22T17:13:54.119Z"
+        }
+      ]
+    },
+    {
+      "label": "auth.challenge-login",
+      "status": "passed",
+      "durationMs": 1424,
+      "detail": {
+        "merchantId": "mch_52c124d6a600"
+      }
+    },
+    {
+      "label": "merchant.project.create",
+      "status": "passed",
+      "durationMs": 897,
+      "detail": {
+        "projectId": "proj_40f9731fabea",
+        "merchantId": "mch_52c124d6a600",
+        "name": "autotest-project-1774199635797",
+        "chain": "tron",
+        "network": "nile",
+        "contractType": "shared_payment",
+        "mode": "shared",
+        "status": "active",
+        "webhookUrl": "",
+        "feeRate": "0.01",
+        "brandName": "",
+        "supportEmail": "merchant-autotest@example.com",
+        "supportTelegram": "@autotestmerchant",
+        "signerAddress": "TGb3sKq1FX3i94cvBeYxfFD3VTx8HXJUsG",
+        "recipientAddress": "TGb3sKq1FX3i94cvBeYxfFD3VTx8HXJUsG",
+        "contractAddress": "TTr9ivBw9GN1RjRkzRwBDxQyV3J6s15dzq",
+        "createdAt": "2026-03-22T17:13:58.884Z",
+        "updatedAt": "2026-03-22T17:13:58.884Z"
+      }
+    },
+    {
+      "label": "merchant.project.list",
+      "status": "passed",
+      "durationMs": 335,
+      "detail": {
+        "total": 1
+      }
+    },
+    {
+      "label": "merchant.project.patch",
+      "status": "passed",
+      "durationMs": 654,
+      "detail": {
+        "projectId": "proj_40f9731fabea"
+      }
+    },
+    {
+      "label": "merchant.project.credentials",
+      "status": "passed",
+      "durationMs": 1322,
+      "detail": {
+        "hasApiKey": false,
+        "hasRotatedSecret": false
+      }
+    },
+    {
+      "label": "merchant.order.create",
+      "status": "passed",
+      "durationMs": 1377,
+      "detail": {
+        "mode": "order",
+        "orderId": "ord_a235c7aeb55d",
+        "merchantId": "mch_52c124d6a600",
+        "projectId": "proj_40f9731fabea",
+        "chain": "tron",
+        "network": "nile",
+        "merchantOrderNo": "MNO-1774199635797",
+        "token": "USDT",
+        "tokenAddress": "TXYZopYRdj2D9XRtbG411XZZ3kM5VkAeBf",
+        "tokenDecimals": 6,
+        "displayAmount": "1.5",
+        "amount": "1.5",
+        "amountSun": "1500000",
+        "status": "pending",
+        "expiredAt": null,
+        "redirect": "",
+        "createdAt": "2026-03-22T17:14:02.192Z",
+        "updatedAt": "2026-03-22T17:14:02.192Z",
+        "signature": "0xea2c45fc19533414a90b0203d445da24a56ab74845309e3c9c6f7e8abf9c79d2174686a7d74cd7e9ccd149cfc0bb575e20fc7c78404613b1ef0017934fe3bd1f1c",
+        "paymentRequest": {
+          "projectId": "proj_40f9731fabea",
+          "recipient": "TGb3sKq1FX3i94cvBeYxfFD3VTx8HXJUsG",
+          "token": "USDT",
+          "amount": "1500000",
+          "serialNo": "MNO-1774199635797",
+          "deadline": 1774201442
+        },
+        "payParams": {
+          "chainId": "3448148188",
+          "contractAddress": "TTr9ivBw9GN1RjRkzRwBDxQyV3J6s15dzq",
+          "projectId": "proj_40f9731fabea",
+          "recipient": "TGb3sKq1FX3i94cvBeYxfFD3VTx8HXJUsG",
+          "amount": "1500000",
+          "serialNo": "MNO-1774199635797",
+          "deadline": 1774201442,
+          "token": "USDT",
+          "tokenAddress": "TXYZopYRdj2D9XRtbG411XZZ3kM5VkAeBf",
+          "tokenDecimals": 6,
+          "displayAmount": "1.5",
+          "redirect": "",
+          "brand": "flash-payment",
+          "lang": "zh",
+          "in_wallet": "1"
+        },
+        "paymentUrl": "/pay?chainId=3448148188&contractAddress=TTr9ivBw9GN1RjRkzRwBDxQyV3J6s15dzq&projectId=proj_40f9731fabea&recipient=TGb3sKq1FX3i94cvBeYxfFD3VTx8HXJUsG&amount=1500000&serialNo=MNO-1774199635797&deadline=1774201442&token=USDT&tokenAddress=TXYZopYRdj2D9XRtbG411XZZ3kM5VkAeBf&tokenDecimals=6&displayAmount=1.5&brand=flash-payment&lang=zh&in_wallet=1&signature=0xea2c45fc19533414a90b0203d445da24a56ab74845309e3c9c6f7e8abf9c79d2174686a7d74cd7e9ccd149cfc0bb575e20fc7c78404613b1ef0017934fe3bd1f1c&flow=order&merchantSupportEmail=merchant-autotest%40example.com&merchantSupportTelegram=%40autotestmerchant_v2",
+        "merchantSupport": {
+          "email": "merchant-autotest@example.com",
+          "telegram": "@autotestmerchant_v2"
+        },
+        "platformSupport": {
+          "supportEmail": "",
+          "supportTelegram": "",
+          "updatedAt": "",
+          "updatedBy": ""
+        }
+      }
+    },
+    {
+      "label": "merchant.order.query",
+      "status": "passed",
+      "durationMs": 715,
+      "detail": {
+        "orderId": "ord_a235c7aeb55d"
+      }
+    },
+    {
+      "label": "merchant.payment-link.create",
+      "status": "passed",
+      "durationMs": 903,
+      "detail": {
+        "paymentLinkId": "plink_62d756d66ff7",
+        "merchantId": "mch_52c124d6a600",
+        "projectId": "proj_40f9731fabea",
+        "chain": "tron",
+        "network": "nile",
+        "mode": "fixed",
+        "name": "autotest-fixed-link-1774199635797",
+        "amount": "1",
+        "amountSun": "1000000",
+        "token": "USDT",
+        "tokenAddress": "TXYZopYRdj2D9XRtbG411XZZ3kM5VkAeBf",
+        "tokenDecimals": 6,
+        "redirect": "",
+        "brand": "",
+        "lang": "zh",
+        "inWallet": false,
+        "recipient": "TGb3sKq1FX3i94cvBeYxfFD3VTx8HXJUsG",
+        "status": "active",
+        "createdAt": "2026-03-22T17:14:04.208Z",
+        "checkoutUrl": "/fixed-pay/plink_62d756d66ff7",
+        "paymentUrl": "/fixed-pay/plink_62d756d66ff7"
+      }
+    },
+    {
+      "label": "merchant.payment-link.query",
+      "status": "passed",
+      "durationMs": 1285,
+      "detail": {
+        "paymentLinkId": "plink_62d756d66ff7"
+      }
+    },
+    {
+      "label": "merchant.payments",
+      "status": "passed",
+      "durationMs": 273,
+      "detail": {
+        "total": 0
+      }
+    },
+    {
+      "label": "merchant.webhook",
+      "status": "passed",
+      "durationMs": 2154,
+      "detail": {
+        "webhookEnabled": true,
+        "deliveries": 0
+      }
+    },
+    {
+      "label": "merchant.settlement",
+      "status": "passed",
+      "durationMs": 3639,
+      "detail": {
+        "balanceTokens": 2,
+        "withdrawals": 0
+      }
+    },
+    {
+      "label": "public.payment-history",
+      "status": "passed",
+      "durationMs": 1692,
+      "detail": {
+        "total": 0
+      }
+    },
+    {
+      "label": "tron.scanner-endpoints",
+      "status": "passed",
+      "durationMs": 355,
+      "detail": {
+        "runtimeCount": 0
+      }
+    },
+    {
+      "label": "admin.auth-and-endpoints",
+      "status": "passed",
+      "durationMs": 1886,
+      "detail": {
+        "adminUsername": "autoadmin_1774199635797"
+      }
+    }
+  ]
+}

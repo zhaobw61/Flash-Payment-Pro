@@ -377,6 +377,10 @@ export function triggerDeliveryAsync(deliveryId) {
   }, 0);
 }
 
+/**
+ * startWebhookDeliveryWorker 接口函数。
+ * @returns {any}
+ */
 export function startWebhookDeliveryWorker() {
   if (workerState.running) return;
   workerState.running = true;
@@ -390,8 +394,13 @@ export function startWebhookDeliveryWorker() {
   scheduleNextWorkerTick(0);
 }
 
+/**
+ * stopWebhookDeliveryWorker 接口函数。
+ * @returns {any}
+ */
 export function stopWebhookDeliveryWorker() {
   workerState.running = false;
   clearTimeout(workerState.timer);
   workerState.timer = null;
 }
+

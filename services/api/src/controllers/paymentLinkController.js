@@ -16,6 +16,12 @@ import { signProjectPaymentRequest } from "../lib/SignatureService.js";
 import { buildPayUrl } from "../lib/UrlBuilder.js";
 import { getPlatformSupportSettings } from "../services/SystemSettingService.js";
 
+/**
+ * postPaymentLink 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function postPaymentLink(req, res) {
   const payload = req.body || {};
   if (!payload.projectId || !payload.name || !payload.amount) {
@@ -63,28 +69,58 @@ export async function postPaymentLink(req, res) {
   }
 }
 
+/**
+ * getPaymentLinkList 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function getPaymentLinkList(req, res) {
   return ok(res, await listPaymentLinks(req.query || {}, req.merchant.merchantId));
 }
 
+/**
+ * getPaymentLinkDetail 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function getPaymentLinkDetail(req, res) {
   const link = await getPaymentLink(req.params.paymentLinkId);
   if (!link || link.merchantId !== req.merchant.merchantId) return fail(res, 3004, "payment link not found");
   return ok(res, link);
 }
 
+/**
+ * postDisablePaymentLink 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function postDisablePaymentLink(req, res) {
   const link = await getPaymentLink(req.params.paymentLinkId);
   if (!link || link.merchantId !== req.merchant.merchantId) return fail(res, 3004, "payment link not found");
   return ok(res, await disablePaymentLink(req.params.paymentLinkId));
 }
 
+/**
+ * postEnablePaymentLink 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function postEnablePaymentLink(req, res) {
   const link = await getPaymentLink(req.params.paymentLinkId);
   if (!link || link.merchantId !== req.merchant.merchantId) return fail(res, 3004, "payment link not found");
   return ok(res, await enablePaymentLink(req.params.paymentLinkId));
 }
 
+/**
+ * patchPaymentLink 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function patchPaymentLink(req, res) {
   const payload = req.body || {};
   const link = await getPaymentLink(req.params.paymentLinkId);
@@ -150,6 +186,12 @@ async function createUniqueFixedSerialNo(projectId, paymentLinkId) {
   throw new Error("failed to allocate serialNo for fixed payment link");
 }
 
+/**
+ * getPublicPaymentLinkDetail 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function getPublicPaymentLinkDetail(req, res) {
   const link = await getPaymentLink(req.params.paymentLinkId);
   if (!link || link.status !== "active") return fail(res, 3004, "payment link not found");
@@ -180,6 +222,12 @@ export async function getPublicPaymentLinkDetail(req, res) {
   });
 }
 
+/**
+ * postPublicPaymentLinkOrder 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function postPublicPaymentLinkOrder(req, res) {
   const link = await getPaymentLink(req.params.paymentLinkId);
   if (!link || link.status !== "active") return fail(res, 3004, "payment link not found");
@@ -271,3 +319,4 @@ export async function postPublicPaymentLinkOrder(req, res) {
     platformSupport,
   });
 }
+

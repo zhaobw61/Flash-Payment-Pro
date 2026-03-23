@@ -95,6 +95,13 @@ function normalizeEventAddressByChain(value, scope = {}) {
   }
 }
 
+/**
+ * 查询商户在共享合约中的可提现与手续费余额。
+ * @param {object} input 查询参数。
+ * @param {object} input.merchant 当前商户对象。
+ * @param {string} [input.projectId] 项目ID（可选，空则按商户默认项目）。
+ * @returns {Promise<object>}
+ */
 export async function getSettlementBalances({ merchant, projectId }) {
   const project = await resolveProjectContext(merchant.merchantId, projectId);
   const contractAddress = resolveContractAddress(project);
@@ -176,6 +183,13 @@ export async function getSettlementBalances({ merchant, projectId }) {
   };
 }
 
+/**
+ * 创建提现记录（提交链上交易后由服务端登记）。
+ * @param {object} input 入参。
+ * @param {object} input.merchant 当前商户对象。
+ * @param {object} input.payload 提现请求参数。
+ * @returns {Promise<object>}
+ */
 export async function createSettlementWithdrawalRecord({ merchant, payload }) {
   const project = await resolveProjectContext(merchant.merchantId, payload.projectId);
   const contractAddress = resolveContractAddress(project);
@@ -364,6 +378,11 @@ export async function upsertSettlementWithdrawalFromChainEvent({
   return { inserted: true, updated: false, record };
 }
 
+/**
+ * upsertSettlementWithdrawalFromTronEvent 接口函数。
+ * @param {any} payload
+ * @returns {Promise<any>}
+ */
 export async function upsertSettlementWithdrawalFromTronEvent(payload) {
   return upsertSettlementWithdrawalFromChainEvent({
     ...payload,
@@ -373,6 +392,12 @@ export async function upsertSettlementWithdrawalFromTronEvent(payload) {
   });
 }
 
+/**
+ * listSettlementWithdrawals 接口函数。
+ * @param {any} filters
+ * @param {any} merchantId
+ * @returns {Promise<any>}
+ */
 export async function listSettlementWithdrawals(filters = {}, merchantId) {
   const query = { merchantId };
   if (filters.chain) query.chain = String(filters.chain).trim();
@@ -394,6 +419,17 @@ export async function listSettlementWithdrawals(filters = {}, merchantId) {
   return packPage(items, total, page, pageSize);
 }
 
+/**
+ * 获取日对账汇总。
+ * @param {object} input 查询参数。
+ * @param {string} input.merchantId 商户ID。
+ * @param {string} [input.projectId] 项目ID。
+ * @param {string} [input.chain] 链标识。
+ * @param {string} [input.network] 网络标识。
+ * @param {string} [input.dateFrom] 开始日期。
+ * @param {string} [input.dateTo] 结束日期。
+ * @returns {Promise<object>}
+ */
 export async function getDailyReconciliation({ merchantId, projectId, chain, network, dateFrom, dateTo }) {
   let scope = {
     chain: String(chain || "").trim(),

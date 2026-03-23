@@ -34,8 +34,14 @@
 2. `docs/common/system-architecture.md`：系统架构（当前实现 + 演进建议）
 3. `docs/common/cross-chain-refactor-plan.md`：跨链重构拆分步骤
 4. `docs/common/cross-chain-progress.md`：跨链重构进度追踪
-5. `docs/common/vercel-github-auto-deploy.md`：`apps/*` 自动部署
-6. `docs/common/admin-console.md`：管理端功能与登录
+5. `docs/common/latest-project-summary.md`：最新项目状态摘要
+6. `docs/common/operations-manual.md`：运营/运维操作手册
+7. `docs/common/deployment-manual.md`：部署与回滚手册
+8. `docs/common/backend-onboarding-guide.md`：后端新人快速上手
+9. `test/backend/README.md`：后端自动化回归说明
+10. `test/backend/TEST_REPORT.md`：最近一次后端回归报告
+11. `docs/common/vercel-github-auto-deploy.md`：`apps/*` 自动部署
+12. `docs/common/admin-console.md`：管理端功能与登录
 
 Step 1（合约）：
 
@@ -77,3 +83,9 @@ Step 4（Webhook）：
 1. 执行拆分：见 `docs/common/cross-chain-refactor-plan.md`。
 2. 当前进度：见 `docs/common/cross-chain-progress.md`。
 3. 当前结论：后续不继续沿“按链扩张 env”的方式演进，而是重构为“环境只分 test/prod，链网络配置入库，业务按 adapter 驱动”。
+
+## 6. 2026-03-23 文档与测试更新
+
+1. 新增后端自动化回归套件：`test/backend/full-suite.mjs`。
+2. 新增后端测试说明与产物：`test/backend/README.md`、`test/backend/TEST_REPORT.md`。
+3. 新增并扩写“最新总结 / 操作手册 / 部署手册 / 新人引导”四份文档。

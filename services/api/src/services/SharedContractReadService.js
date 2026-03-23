@@ -36,6 +36,15 @@ async function callSharedReadOnEvm(networkConfig, contractAddress, method, args 
   return fn(...args);
 }
 
+/**
+ * callSharedContractRead 接口函数。
+ * @param {any} param1
+ * @param {any} network
+ * @param {any} contractAddress
+ * @param {any} method
+ * @param {any} args
+ * @returns {Promise<any>}
+ */
 export async function callSharedContractRead({ chain, network, contractAddress, method, args = [] }) {
   const chainText = String(chain || "").trim();
   const networkText = String(network || "").trim();
@@ -57,3 +66,4 @@ export async function callSharedContractRead({ chain, network, contractAddress, 
 
   throw new Error(`shared contract read is not implemented for chain family: ${family || "unknown"}`);
 }
+

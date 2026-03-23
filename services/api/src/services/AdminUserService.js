@@ -19,6 +19,14 @@ function ensurePasswordStrength(password) {
   }
 }
 
+/**
+ * 创建管理员账号。
+ * @param {object} payload 创建参数。
+ * @param {string} payload.username 管理员用户名。
+ * @param {string} payload.password 管理员密码（最少 8 位）。
+ * @param {string} [payload.displayName] 展示名称。
+ * @returns {Promise<object>} 已创建管理员（脱敏字段）。
+ */
 export async function createAdminUser({ username, password, displayName }) {
   const user = normalizeUsername(username);
   const pwd = String(password || "");
@@ -62,6 +70,12 @@ export async function createAdminUser({ username, password, displayName }) {
   };
 }
 
+/**
+ * 校验管理员用户名密码。
+ * @param {string} username 用户名。
+ * @param {string} password 密码。
+ * @returns {Promise<object|null>} 认证成功返回管理员信息。
+ */
 export async function authenticateAdmin(username, password) {
   const key = normalizeUsername(username);
   const rawPassword = String(password || "");
@@ -84,6 +98,11 @@ export async function authenticateAdmin(username, password) {
   };
 }
 
+/**
+ * 根据 adminId 查询管理员。
+ * @param {string} adminId 管理员ID。
+ * @returns {Promise<object|null>}
+ */
 export async function getAdminById(adminId) {
   const id = String(adminId || "").trim();
   if (!id) return null;

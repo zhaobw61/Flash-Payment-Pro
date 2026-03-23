@@ -42,6 +42,7 @@
     "check:admin": "corepack pnpm -C apps/admin run check",
     "check:contracts": "npm run check -w @flash-payment/contracts-tron",
     "check:all": "npm run check:api && npm run check:web && npm run check:merchant && npm run check:admin && npm run check:contracts",
+    "test:backend": "node test/backend/full-suite.mjs",
     "sync:tron-artifacts": "node scripts/sync-tron-artifacts.mjs",
     "deploy:shared-contract": "node contracts/tron/scripts/deploySharedContract.js",
     "verify:shared-contract": "node contracts/tron/scripts/verifyDeploymentConfig.js",

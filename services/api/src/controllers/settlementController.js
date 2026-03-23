@@ -6,6 +6,12 @@ import {
   listSettlementWithdrawals,
 } from "../services/SettlementService.js";
 
+/**
+ * getSettlementBalancesController 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function getSettlementBalancesController(req, res) {
   try {
     return ok(
@@ -22,6 +28,12 @@ export async function getSettlementBalancesController(req, res) {
   }
 }
 
+/**
+ * postSettlementWithdraw 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function postSettlementWithdraw(req, res) {
   try {
     return ok(
@@ -41,10 +53,22 @@ export async function postSettlementWithdraw(req, res) {
   }
 }
 
+/**
+ * getSettlementWithdrawals 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function getSettlementWithdrawals(req, res) {
   return ok(res, await listSettlementWithdrawals(req.query || {}, req.merchant.merchantId));
 }
 
+/**
+ * getDailyReconciliationController 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
 export async function getDailyReconciliationController(req, res) {
   return ok(
     res,
@@ -58,3 +82,4 @@ export async function getDailyReconciliationController(req, res) {
     }),
   );
 }
+

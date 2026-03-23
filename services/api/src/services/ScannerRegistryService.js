@@ -30,6 +30,10 @@ async function startEvmScannerTask(task) {
   };
 }
 
+/**
+ * startConfiguredScannerTasks 接口函数。
+ * @returns {Promise<any>}
+ */
 export async function startConfiguredScannerTasks() {
   const tasks = await listRunnableScannerTasks();
   const started = [];
@@ -113,6 +117,10 @@ export async function startConfiguredScannerTasks() {
   };
 }
 
+/**
+ * listRuntimeScannerStatuses 接口函数。
+ * @returns {Promise<any>}
+ */
 export async function listRuntimeScannerStatuses() {
   const { listTronListenerStatuses } = await import("./TronListenerService.js");
   const { listEvmListenerStatuses } = await import("./EvmListenerService.js");
@@ -122,3 +130,4 @@ export async function listRuntimeScannerStatuses() {
   items.push(...listEvmListenerStatuses());
   return items;
 }
+
