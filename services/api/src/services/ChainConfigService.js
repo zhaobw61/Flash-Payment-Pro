@@ -13,6 +13,13 @@ function normalizeStatus(value, fallback = "active") {
   return raw || fallback;
 }
 
+function toScannerTaskStatus(contractStatus) {
+  const status = normalizeStatus(contractStatus, "active");
+  if (status === "active") return "active";
+  if (status === "draft") return "draft";
+  return "inactive";
+}
+
 function defaultTronNetworkConfigs() {
   return [
     {
@@ -243,6 +250,122 @@ export async function listChainNetworks({ includeInactive = false, includeSensit
 }
 
 /**
+ * 创建或更新链网络配置。
+ * @param {object} payload 网络配置。
+ * @param {string} payload.chain 链标识。
+ * @param {string} payload.network 网络标识。
+ * @param {string} payload.family 链族（tron/evm）。
+ * @param {string} payload.chainId 链ID。
+ * @param {string} payload.rpcUrl RPC 地址。
+ * @param {string} [payload.apiKey] API key。
+ * @param {string} [payload.writePrivateKey] 写私钥。
+ * @param {string} [payload.signerPrivateKey] 签名私钥。
+ * @param {string} [payload.explorerBaseUrl] 浏览器地址。
+ * @param {string} payload.nativeToken 原生币代码。
+ * @param {number|string} [payload.confirmations] 确认数。
+ * @param {string} [payload.status] 状态。
+ * @param {boolean|string|number} [payload.isDefault] 是否默认网络。
+ * @param {number|string} [payload.sort] 排序权重。
+ * @returns {Promise<object>}
+ */
+export async function upsertChainNetwork(payload = {}) {
+  const chain = String(payload.chain || "").trim().toLowerCase();
+  const network = String(payload.network || "").trim().toLowerCase();
+  const family = String(payload.family || chain).trim().toLowerCase();
+  const chainId = String(payload.chainId || "").trim();
+  const rpcUrl = String(payload.rpcUrl || "").trim();
+  const apiKey = String(payload.apiKey || "").trim();
+  const writePrivateKey = String(payload.writePrivateKey || "").trim();
+  const signerPrivateKey = String(payload.signerPrivateKey || "").trim();
+  const explorerBaseUrl = String(payload.explorerBaseUrl || "").trim();
+  const nativeToken = String(payload.nativeToken || "").trim().toUpperCase();
+  const confirmations = Math.max(0, Number(payload.confirmations || 0));
+  const statusRaw = String(payload.status || "active").trim().toLowerCase();
+  const status = ["active", "draft", "inactive"].includes(statusRaw) ? statusRaw : "active";
+  const isDefault =
+    payload.isDefault === true ||
+    payload.isDefault === "true" ||
+    payload.isDefault === 1 ||
+    payload.isDefault === "1";
+  const sort = Number.isFinite(Number(payload.sort)) ? Number(payload.sort) : 100;
+
+  if (!chain || !network) {
+    const error = new Error("chain and network are required");
+    error.code = 1102;
+    throw error;
+  }
+  if (!family) {
+    const error = new Error("family is required");
+    error.code = 1102;
+    throw error;
+  }
+  if (!chainId) {
+    const error = new Error("chainId is required");
+    error.code = 1102;
+    throw error;
+  }
+  if (!rpcUrl) {
+    const error = new Error("rpcUrl is required");
+    error.code = 1102;
+    throw error;
+  }
+  if (!nativeToken) {
+    const error = new Error("nativeToken is required");
+    error.code = 1102;
+    throw error;
+  }
+
+  const now = nowIso();
+  await ChainNetworkModel.updateOne(
+    { chain, network },
+    {
+      $set: {
+        chain,
+        network,
+        family,
+        chainId,
+        rpcUrl,
+        apiKey,
+        writePrivateKey,
+        signerPrivateKey,
+        explorerBaseUrl,
+        nativeToken,
+        confirmations,
+        status,
+        isDefault,
+        sort,
+        updatedAt: now,
+      },
+      $setOnInsert: {
+        createdAt: now,
+      },
+    },
+    { upsert: true },
+  ).exec();
+
+  if (isDefault) {
+    await ChainNetworkModel.updateMany(
+      { chain, network: { $ne: network }, isDefault: true },
+      { $set: { isDefault: false, updatedAt: now } },
+    ).exec();
+  }
+
+  // 网络确认数更新后，同步当前链路扫描任务的确认数，避免两套配置漂移。
+  await ScannerTaskModel.updateMany(
+    { chain, network },
+    {
+      $set: {
+        confirmations,
+        updatedAt: now,
+      },
+    },
+  ).exec();
+
+  const saved = await ChainNetworkModel.findOne({ chain, network }).lean().exec();
+  return normalizeNetworkDoc(saved, { includeSensitive: true });
+}
+
+/**
  * 查询单个链网络配置。
  * @param {string} chain 链标识。
  * @param {string} network 网络标识。
@@ -347,6 +470,66 @@ export async function upsertChainContract(payload = {}) {
     },
     { upsert: true },
   ).exec();
+
+  // shared_payment 合约配置变更时，自动同步 scanner_tasks：
+  // 1) 当前地址 upsert 一条任务
+  // 2) 同作用域旧地址任务自动置为 inactive，避免继续扫旧合约
+  if (contractType === "shared_payment") {
+    const family = String(scopedNetwork.family || chain).trim().toLowerCase();
+    const taskId = buildTaskId({
+      chain,
+      network,
+      contractType,
+      contractAddress: address,
+    });
+    const existingTask = await ScannerTaskModel.findOne({ taskId }).lean().exec();
+    const scannerTaskStatus = toScannerTaskStatus(status);
+
+    await ScannerTaskModel.updateMany(
+      {
+        chain,
+        network,
+        contractType,
+        contractAddress: { $ne: address },
+        status: { $in: ["active", "draft"] },
+      },
+      {
+        $set: {
+          status: "inactive",
+          updatedAt: now,
+        },
+      },
+    ).exec();
+
+    await ScannerTaskModel.updateOne(
+      { taskId },
+      {
+        $set: {
+          taskId,
+          chain,
+          network,
+          contractType,
+          contractAddress: address,
+          confirmations: Math.max(
+            0,
+            Number(existingTask?.confirmations ?? scopedNetwork.confirmations ?? 0),
+          ),
+          intervalMs: Math.max(500, Number(existingTask?.intervalMs || 3000)),
+          batchSize: Math.max(
+            1,
+            Number(existingTask?.batchSize || (family === "evm" ? 2000 : 200)),
+          ),
+          status: scannerTaskStatus,
+          updatedAt: now,
+        },
+        $setOnInsert: {
+          createdAt: now,
+          startBlock: 0,
+        },
+      },
+      { upsert: true },
+    ).exec();
+  }
 
   const saved = await ChainContractModel.findOne({ chain, network, contractType }).lean().exec();
   return normalizeContractDoc(saved);

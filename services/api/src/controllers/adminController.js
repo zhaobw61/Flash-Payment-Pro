@@ -18,7 +18,9 @@ import {
   getChainNetworkConfig,
   getDefaultChainNetwork,
   listChainContracts,
+  listChainNetworks,
   upsertChainContract,
+  upsertChainNetwork,
 } from "../services/ChainConfigService.js";
 import { buildAddressCandidates, buildTokenCandidates } from "../services/PaymentRecordService.js";
 import { getPlatformSupportSettings, updatePlatformSupportSettings } from "../services/SystemSettingService.js";
@@ -235,6 +237,98 @@ export async function patchAdminSystemContract(req, res) {
       deployedAt,
     },
     saved,
+  );
+
+  return ok(res, saved);
+}
+
+/**
+ * getAdminSystemNetworks 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
+export async function getAdminSystemNetworks(req, res) {
+  const includeInactive = String(req.query?.includeInactive || "true").toLowerCase() === "true";
+  const items = await listChainNetworks({
+    includeInactive,
+    includeSensitive: true,
+  });
+  return ok(res, { items });
+}
+
+/**
+ * patchAdminSystemNetwork 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
+export async function patchAdminSystemNetwork(req, res) {
+  const chain = String(req.body?.chain || "").trim().toLowerCase();
+  const network = String(req.body?.network || "").trim().toLowerCase();
+  const family = String(req.body?.family || chain).trim().toLowerCase();
+  const chainId = String(req.body?.chainId || "").trim();
+  const rpcUrl = String(req.body?.rpcUrl || "").trim();
+  const apiKey = String(req.body?.apiKey || "").trim();
+  const writePrivateKey = String(req.body?.writePrivateKey || "").trim();
+  const signerPrivateKey = String(req.body?.signerPrivateKey || "").trim();
+  const explorerBaseUrl = String(req.body?.explorerBaseUrl || "").trim();
+  const nativeToken = String(req.body?.nativeToken || "").trim().toUpperCase();
+  const confirmations = Number(req.body?.confirmations ?? 0);
+  const status = String(req.body?.status || "active").trim().toLowerCase();
+  const isDefault = req.body?.isDefault;
+  const sort = Number(req.body?.sort ?? 100);
+
+  if (!chain || !network || !family || !chainId || !rpcUrl || !nativeToken) {
+    return fail(res, 1102, "chain/network/family/chainId/rpcUrl/nativeToken are required");
+  }
+
+  const saved = await upsertChainNetwork({
+    chain,
+    network,
+    family,
+    chainId,
+    rpcUrl,
+    apiKey,
+    writePrivateKey,
+    signerPrivateKey,
+    explorerBaseUrl,
+    nativeToken,
+    confirmations,
+    status,
+    isDefault,
+    sort,
+  });
+
+  await logAdminAction(
+    req,
+    "system.network.upsert",
+    "chain_network",
+    `${chain}:${network}`,
+    "success",
+    {
+      chain,
+      network,
+      family,
+      chainId,
+      rpcUrl,
+      explorerBaseUrl,
+      nativeToken,
+      confirmations,
+      status,
+      isDefault:
+        isDefault === true || isDefault === "true" || isDefault === 1 || isDefault === "1",
+      sort,
+      apiKeyConfigured: Boolean(apiKey),
+      writePrivateKeyConfigured: Boolean(writePrivateKey),
+      signerPrivateKeyConfigured: Boolean(signerPrivateKey),
+    },
+    {
+      ...saved,
+      apiKeyConfigured: Boolean(saved?.apiKey),
+      writePrivateKeyConfigured: Boolean(saved?.writePrivateKey),
+      signerPrivateKeyConfigured: Boolean(saved?.signerPrivateKey),
+    },
   );
 
   return ok(res, saved);

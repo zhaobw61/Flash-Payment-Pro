@@ -26,6 +26,7 @@ const loading = reactive({
   write: false,
   history: false,
   contractConfig: false,
+  networkConfig: false,
 });
 
 const scope = reactive({
@@ -41,6 +42,7 @@ const resultModalOpen = ref(false);
 const resultText = ref('');
 const withdrawOpen = ref(false);
 const contractConfigOpen = ref(false);
+const networkConfigOpen = ref(false);
 
 const contractConfigForm = reactive({
   contractType: 'shared_payment',
@@ -49,6 +51,21 @@ const contractConfigForm = reactive({
   abiKey: '',
   status: 'active',
   deployedAt: '',
+});
+
+const networkConfigForm = reactive({
+  family: 'tron',
+  chainId: '',
+  rpcUrl: '',
+  apiKey: '',
+  writePrivateKey: '',
+  signerPrivateKey: '',
+  explorerBaseUrl: '',
+  nativeToken: 'TRX',
+  confirmations: 1,
+  status: 'active',
+  isDefault: false,
+  sort: 100,
 });
 
 const evmWalletState = reactive({
@@ -254,12 +271,69 @@ const ownerBalanceColumns = [
 ];
 
 async function loadChainOptions() {
-  const resp = await adminApi.listChainNetworks({ includeInactive: false });
+  const resp = await adminApi.listAdminChainNetworks({ includeInactive: true });
   chainNetworks.value = resp?.items || [];
   if (!scope.chain || !scope.network) {
     const defaultItem = chainNetworks.value.find((item) => item?.isDefault) || chainNetworks.value[0] || null;
     scope.chain = String(defaultItem?.chain || '').trim();
     scope.network = String(defaultItem?.network || '').trim();
+  }
+}
+
+function openNetworkConfigModal() {
+  const current = currentNetworkConfig.value || null;
+  networkConfigForm.family = String(current?.family || scope.chain || 'tron').trim().toLowerCase();
+  networkConfigForm.chainId = String(current?.chainId || '').trim();
+  networkConfigForm.rpcUrl = String(current?.rpcUrl || '').trim();
+  networkConfigForm.apiKey = String(current?.apiKey || '').trim();
+  networkConfigForm.writePrivateKey = String(current?.writePrivateKey || '').trim();
+  networkConfigForm.signerPrivateKey = String(current?.signerPrivateKey || '').trim();
+  networkConfigForm.explorerBaseUrl = String(current?.explorerBaseUrl || '').trim();
+  networkConfigForm.nativeToken = String(current?.nativeToken || 'TRX').trim().toUpperCase();
+  networkConfigForm.confirmations = Number(current?.confirmations || 1);
+  networkConfigForm.status = String(current?.status || 'active').trim().toLowerCase();
+  networkConfigForm.isDefault = Boolean(current?.isDefault);
+  networkConfigForm.sort = Number(current?.sort ?? 100);
+  networkConfigOpen.value = true;
+}
+
+async function submitNetworkConfig() {
+  if (!scope.chain || !scope.network) {
+    message.warning('请先选择链和网络');
+    return;
+  }
+  if (!networkConfigForm.family || !networkConfigForm.chainId || !networkConfigForm.rpcUrl || !networkConfigForm.nativeToken) {
+    message.warning('family / chainId / rpcUrl / nativeToken 不能为空');
+    return;
+  }
+
+  loading.networkConfig = true;
+  try {
+    await adminApi.upsertAdminChainNetwork({
+      chain: scope.chain,
+      network: scope.network,
+      family: String(networkConfigForm.family || scope.chain).trim().toLowerCase(),
+      chainId: String(networkConfigForm.chainId || '').trim(),
+      rpcUrl: String(networkConfigForm.rpcUrl || '').trim(),
+      apiKey: String(networkConfigForm.apiKey || '').trim(),
+      writePrivateKey: String(networkConfigForm.writePrivateKey || '').trim(),
+      signerPrivateKey: String(networkConfigForm.signerPrivateKey || '').trim(),
+      explorerBaseUrl: String(networkConfigForm.explorerBaseUrl || '').trim(),
+      nativeToken: String(networkConfigForm.nativeToken || '').trim().toUpperCase(),
+      confirmations: Number(networkConfigForm.confirmations || 0),
+      status: String(networkConfigForm.status || 'active').trim().toLowerCase(),
+      isDefault: Boolean(networkConfigForm.isDefault),
+      sort: Number(networkConfigForm.sort || 100),
+    });
+    message.success('链网络配置已保存');
+    networkConfigOpen.value = false;
+    await loadChainOptions();
+    await loadScopeResources();
+    await refreshContractState();
+  } catch (error: any) {
+    message.error(error?.message || '保存链网络配置失败');
+  } finally {
+    loading.networkConfig = false;
   }
 }
 
@@ -738,6 +812,7 @@ onMounted(async () => {
             placeholder="选择网络"
             :options="networkOptions"
           />
+          <a-button @click="openNetworkConfigModal">配置当前链网络</a-button>
           <a-button @click="openContractConfigModal">配置当前链合约</a-button>
           <a-button type="primary" :loading="loading.connect" @click="connectCurrentWallet">连接当前链钱包</a-button>
           <a-button :loading="loading.read" @click="refreshContractState">读取合约状态</a-button>
@@ -882,6 +957,69 @@ onMounted(async () => {
         </a-table>
       </a-card>
     </a-space>
+
+    <FormActionModal
+      v-model:open="networkConfigOpen"
+      title="配置当前链网络"
+      :loading="loading.networkConfig"
+      ok-text="保存配置"
+      @submit="submitNetworkConfig"
+    >
+      <a-form layout="vertical">
+        <a-form-item label="作用域">
+          <a-input :value="`${scope.chain || '-'} / ${scope.network || '-'}`" readonly />
+        </a-form-item>
+        <a-form-item label="链族 family">
+          <a-select
+            v-model:value="networkConfigForm.family"
+            :options="[
+              { label: 'tron', value: 'tron' },
+              { label: 'evm', value: 'evm' },
+            ]"
+          />
+        </a-form-item>
+        <a-form-item label="Chain ID">
+          <a-input v-model:value="networkConfigForm.chainId" placeholder="例如 3448148188 / 11155111" />
+        </a-form-item>
+        <a-form-item label="RPC URL">
+          <a-input v-model:value="networkConfigForm.rpcUrl" placeholder="例如 https://nile.trongrid.io" />
+        </a-form-item>
+        <a-form-item label="API Key（可选）">
+          <a-input-password v-model:value="networkConfigForm.apiKey" />
+        </a-form-item>
+        <a-form-item label="写私钥 writePrivateKey">
+          <a-input-password v-model:value="networkConfigForm.writePrivateKey" />
+        </a-form-item>
+        <a-form-item label="签名私钥 signerPrivateKey">
+          <a-input-password v-model:value="networkConfigForm.signerPrivateKey" />
+        </a-form-item>
+        <a-form-item label="浏览器地址 explorerBaseUrl">
+          <a-input v-model:value="networkConfigForm.explorerBaseUrl" placeholder="例如 https://nile.tronscan.org/#" />
+        </a-form-item>
+        <a-form-item label="原生币代码 nativeToken">
+          <a-input v-model:value="networkConfigForm.nativeToken" placeholder="例如 TRX / ETH" />
+        </a-form-item>
+        <a-form-item label="确认数 confirmations">
+          <a-input-number v-model:value="networkConfigForm.confirmations" :min="0" :max="1000" style="width: 100%" />
+        </a-form-item>
+        <a-form-item label="状态">
+          <a-select
+            v-model:value="networkConfigForm.status"
+            :options="[
+              { label: 'active', value: 'active' },
+              { label: 'draft', value: 'draft' },
+              { label: 'inactive', value: 'inactive' },
+            ]"
+          />
+        </a-form-item>
+        <a-form-item label="默认网络">
+          <a-switch v-model:checked="networkConfigForm.isDefault" />
+        </a-form-item>
+        <a-form-item label="排序 sort">
+          <a-input-number v-model:value="networkConfigForm.sort" :min="0" style="width: 100%" />
+        </a-form-item>
+      </a-form>
+    </FormActionModal>
 
     <FormActionModal
       v-model:open="contractConfigOpen"

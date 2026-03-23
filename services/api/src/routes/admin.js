@@ -8,6 +8,7 @@ import {
   getAdminPaymentLinks,
   getAdminPayments,
   getAdminPlatformSupport,
+  getAdminSystemNetworks,
   getAdminProjects,
   getAdminScannerBatches,
   getAdminTokenOptions,
@@ -21,6 +22,7 @@ import {
   patchAdminMerchantProjectLimit,
   patchAdminMerchantTier,
   patchAdminPlatformSupport,
+  patchAdminSystemNetwork,
   patchAdminTokenOption,
   patchAdminSystemContract,
   postAdminMerchantResetCreateRate,
@@ -54,6 +56,8 @@ router.get("/api/admin/orders", asyncHandler(getAdminOrders));
 router.get("/api/admin/payments", asyncHandler(getAdminPayments));
 router.get("/api/admin/system/support", asyncHandler(getAdminPlatformSupport));
 router.patch("/api/admin/system/support", asyncHandler(patchAdminPlatformSupport));
+router.get("/api/admin/system/networks", asyncHandler(getAdminSystemNetworks));
+router.patch("/api/admin/system/networks", asyncHandler(patchAdminSystemNetwork));
 router.get("/api/admin/system/contracts", asyncHandler(getAdminSystemContracts));
 router.patch("/api/admin/system/contracts", asyncHandler(patchAdminSystemContract));
 router.get("/api/admin/settlements/withdrawals", asyncHandler(getAdminWithdrawals));
