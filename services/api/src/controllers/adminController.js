@@ -14,7 +14,12 @@ import { parsePagination, packPage } from "../utils/pagination.js";
 import { fail, ok } from "../utils/response.js";
 import { deliverEvent, getDeliveryById, retryDelivery } from "../services/WebhookService.js";
 import { newId } from "../utils/id.js";
-import { getChainNetworkConfig, getDefaultChainNetwork } from "../services/ChainConfigService.js";
+import {
+  getChainNetworkConfig,
+  getDefaultChainNetwork,
+  listChainContracts,
+  upsertChainContract,
+} from "../services/ChainConfigService.js";
 import { buildAddressCandidates, buildTokenCandidates } from "../services/PaymentRecordService.js";
 import { getPlatformSupportSettings, updatePlatformSupportSettings } from "../services/SystemSettingService.js";
 
@@ -164,6 +169,75 @@ export async function getAdminDashboard(req, res) {
         }
       : null,
   });
+}
+
+/**
+ * getAdminSystemContracts 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
+export async function getAdminSystemContracts(req, res) {
+  const includeInactive = String(req.query?.includeInactive || "true").toLowerCase() === "true";
+  const items = await listChainContracts({
+    includeInactive,
+    chain: req.query?.chain,
+    network: req.query?.network,
+  });
+  return ok(res, { items });
+}
+
+/**
+ * patchAdminSystemContract 接口函数。
+ * @param {any} req
+ * @param {any} res
+ * @returns {Promise<any>}
+ */
+export async function patchAdminSystemContract(req, res) {
+  const chain = String(req.body?.chain || "").trim();
+  const network = String(req.body?.network || "").trim();
+  const contractType = String(req.body?.contractType || "").trim();
+  const address = String(req.body?.address || "").trim();
+  const version = String(req.body?.version || "v1").trim();
+  const abiKey = String(req.body?.abiKey || "").trim();
+  const status = String(req.body?.status || "active").trim().toLowerCase();
+  const deployedAt = String(req.body?.deployedAt || "").trim();
+
+  if (!chain || !network || !contractType || !address) {
+    return fail(res, 1102, "chain/network/contractType/address are required");
+  }
+
+  const saved = await upsertChainContract({
+    chain,
+    network,
+    contractType,
+    address,
+    version: version || "v1",
+    abiKey,
+    status,
+    deployedAt,
+  });
+
+  await logAdminAction(
+    req,
+    "system.contract.upsert",
+    "chain_contract",
+    `${chain}:${network}:${contractType}`,
+    "success",
+    {
+      chain,
+      network,
+      contractType,
+      address,
+      status,
+      abiKey,
+      version: version || "v1",
+      deployedAt,
+    },
+    saved,
+  );
+
+  return ok(res, saved);
 }
 
 /**

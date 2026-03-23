@@ -49,6 +49,6 @@
     "migrate:shared-contract": "node services/api/scripts/replaceSharedContractAddress.mjs",
     "repair:auth-indexes": "node services/api/scripts/repairAuthIndexes.mjs",
     "demo:api": "node services/api/scripts/demo-flow.mjs",
-    "check:api": "find services/api/src -name '*.js' -print0 | xargs -0 -n1 node --check"
+    "check:api": "npm run check -w @flash-payment/api"
   }
 }

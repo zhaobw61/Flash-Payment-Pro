@@ -280,6 +280,79 @@ export async function listChainContracts({ includeInactive = false, chain, netwo
 }
 
 /**
+ * 创建或更新链合约配置。
+ * @param {object} payload 合约配置。
+ * @param {string} payload.chain 链标识。
+ * @param {string} payload.network 网络标识。
+ * @param {string} payload.contractType 合约类型。
+ * @param {string} payload.address 合约地址。
+ * @param {string} [payload.version] 版本号。
+ * @param {string} [payload.abiKey] ABI key。
+ * @param {string} [payload.status] 状态：active/draft/inactive。
+ * @param {string} [payload.deployedAt] 部署时间（ISO 字符串，可为空）。
+ * @returns {Promise<object>}
+ */
+export async function upsertChainContract(payload = {}) {
+  const chain = String(payload.chain || "").trim();
+  const network = String(payload.network || "").trim();
+  const contractType = String(payload.contractType || "").trim();
+  const address = String(payload.address || "").trim();
+  const version = String(payload.version || "v1").trim() || "v1";
+  const abiKey = String(payload.abiKey || "").trim();
+  const statusRaw = String(payload.status || "active").trim().toLowerCase();
+  const status = ["active", "draft", "inactive"].includes(statusRaw) ? statusRaw : "active";
+  const deployedAt = String(payload.deployedAt || "").trim();
+
+  if (!chain || !network) {
+    const error = new Error("chain and network are required");
+    error.code = 1102;
+    throw error;
+  }
+  if (!contractType) {
+    const error = new Error("contractType is required");
+    error.code = 1102;
+    throw error;
+  }
+  if (!address) {
+    const error = new Error("address is required");
+    error.code = 1102;
+    throw error;
+  }
+
+  const scopedNetwork = await getChainNetworkConfig(chain, network, {
+    includeInactive: true,
+    includeSensitive: false,
+  });
+  if (!scopedNetwork) {
+    const error = new Error(`chain network is not configured: ${chain}/${network}`);
+    error.code = 5004;
+    throw error;
+  }
+
+  const now = nowIso();
+  await ChainContractModel.updateOne(
+    { chain, network, contractType },
+    {
+      $set: {
+        address,
+        version,
+        abiKey,
+        status,
+        deployedAt,
+        updatedAt: now,
+      },
+      $setOnInsert: {
+        createdAt: now,
+      },
+    },
+    { upsert: true },
+  ).exec();
+
+  const saved = await ChainContractModel.findOne({ chain, network, contractType }).lean().exec();
+  return normalizeContractDoc(saved);
+}
+
+/**
  * 列出扫描任务配置（原始配置中心视角）。
  * @param {object} [options]
  * @param {boolean} [options.includeInactive=false] 是否包含禁用任务。

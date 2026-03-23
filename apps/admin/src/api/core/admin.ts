@@ -67,6 +67,15 @@ export const adminApi = {
   getPlatformSupport() {
     return requestClient.get('/admin/system/support');
   },
+  listAdminChainContracts(params?: Record<string, any>) {
+    return requestClient.get('/admin/system/contracts', { params });
+  },
+  upsertAdminChainContract(data: Record<string, any>) {
+    return requestClient.request('/admin/system/contracts', {
+      method: 'PATCH',
+      data,
+    });
+  },
   updatePlatformSupport(data: Record<string, any>) {
     return requestClient.request('/admin/system/support', {
       method: 'PATCH',

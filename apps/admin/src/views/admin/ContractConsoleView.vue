@@ -25,6 +25,7 @@ const loading = reactive({
   read: false,
   write: false,
   history: false,
+  contractConfig: false,
 });
 
 const scope = reactive({
@@ -39,6 +40,16 @@ const ownerWithdrawals = ref<any[]>([]);
 const resultModalOpen = ref(false);
 const resultText = ref('');
 const withdrawOpen = ref(false);
+const contractConfigOpen = ref(false);
+
+const contractConfigForm = reactive({
+  contractType: 'shared_payment',
+  address: '',
+  version: 'v1',
+  abiKey: '',
+  status: 'active',
+  deployedAt: '',
+});
 
 const evmWalletState = reactive({
   walletAddress: '',
@@ -260,11 +271,59 @@ async function loadScopeResources() {
     return;
   }
   const [contractsResp, tokenResp] = await Promise.all([
-    adminApi.listChainContracts({ includeInactive: false, chain: scope.chain, network: scope.network }),
+    adminApi.listAdminChainContracts({ includeInactive: true, chain: scope.chain, network: scope.network }),
     adminApi.listTokenOptions({ includeInactive: true, chain: scope.chain, network: scope.network }),
   ]);
   chainContracts.value = contractsResp?.items || [];
   tokenOptions.value = tokenResp?.items || [];
+}
+
+function openContractConfigModal() {
+  const current = currentContract.value || null;
+  contractConfigForm.contractType = String(current?.contractType || 'shared_payment').trim() || 'shared_payment';
+  contractConfigForm.address = String(current?.address || '').trim();
+  contractConfigForm.version = String(current?.version || 'v1').trim() || 'v1';
+  contractConfigForm.abiKey = String(current?.abiKey || '').trim();
+  contractConfigForm.status = String(current?.status || 'active').trim() || 'active';
+  contractConfigForm.deployedAt = String(current?.deployedAt || '').trim();
+  contractConfigOpen.value = true;
+}
+
+async function submitContractConfig() {
+  if (!scope.chain || !scope.network) {
+    message.warning('请先选择链和网络');
+    return;
+  }
+  if (!contractConfigForm.contractType) {
+    message.warning('合约类型不能为空');
+    return;
+  }
+  if (!contractConfigForm.address) {
+    message.warning('合约地址不能为空');
+    return;
+  }
+
+  loading.contractConfig = true;
+  try {
+    await adminApi.upsertAdminChainContract({
+      chain: scope.chain,
+      network: scope.network,
+      contractType: contractConfigForm.contractType,
+      address: String(contractConfigForm.address || '').trim(),
+      version: String(contractConfigForm.version || 'v1').trim() || 'v1',
+      abiKey: String(contractConfigForm.abiKey || '').trim(),
+      status: String(contractConfigForm.status || 'active').trim() || 'active',
+      deployedAt: String(contractConfigForm.deployedAt || '').trim(),
+    });
+    message.success('合约配置已保存');
+    contractConfigOpen.value = false;
+    await loadScopeResources();
+    await refreshContractState();
+  } catch (error: any) {
+    message.error(error?.message || '保存合约配置失败');
+  } finally {
+    loading.contractConfig = false;
+  }
 }
 
 async function hydrateEvmWalletState() {
@@ -679,6 +738,7 @@ onMounted(async () => {
             placeholder="选择网络"
             :options="networkOptions"
           />
+          <a-button @click="openContractConfigModal">配置当前链合约</a-button>
           <a-button type="primary" :loading="loading.connect" @click="connectCurrentWallet">连接当前链钱包</a-button>
           <a-button :loading="loading.read" @click="refreshContractState">读取合约状态</a-button>
           <a-tag color="blue">
@@ -822,6 +882,45 @@ onMounted(async () => {
         </a-table>
       </a-card>
     </a-space>
+
+    <FormActionModal
+      v-model:open="contractConfigOpen"
+      title="配置当前链合约"
+      :loading="loading.contractConfig"
+      ok-text="保存配置"
+      @submit="submitContractConfig"
+    >
+      <a-form layout="vertical">
+        <a-form-item label="作用域">
+          <a-input :value="`${scope.chain || '-'} / ${scope.network || '-'}`" readonly />
+        </a-form-item>
+        <a-form-item label="合约类型">
+          <a-input v-model:value="contractConfigForm.contractType" placeholder="例如 shared_payment" />
+        </a-form-item>
+        <a-form-item label="合约地址">
+          <a-input v-model:value="contractConfigForm.address" placeholder="Tron 或 EVM 合约地址" />
+        </a-form-item>
+        <a-form-item label="版本">
+          <a-input v-model:value="contractConfigForm.version" placeholder="例如 v1" />
+        </a-form-item>
+        <a-form-item label="ABI Key">
+          <a-input v-model:value="contractConfigForm.abiKey" placeholder="例如 shared_payment_evm" />
+        </a-form-item>
+        <a-form-item label="状态">
+          <a-select
+            v-model:value="contractConfigForm.status"
+            :options="[
+              { label: 'active', value: 'active' },
+              { label: 'draft', value: 'draft' },
+              { label: 'inactive', value: 'inactive' },
+            ]"
+          />
+        </a-form-item>
+        <a-form-item label="部署时间（ISO，可选）">
+          <a-input v-model:value="contractConfigForm.deployedAt" placeholder="例如 2026-03-23T10:00:00.000Z" />
+        </a-form-item>
+      </a-form>
+    </FormActionModal>
 
     <FormActionModal
       v-model:open="withdrawOpen"
