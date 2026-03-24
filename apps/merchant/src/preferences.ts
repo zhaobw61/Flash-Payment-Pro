@@ -9,5 +9,18 @@ export const overridesPreferences = defineOverridesPreferences({
   // overrides
   app: {
     name: import.meta.env.VITE_APP_TITLE,
+    enablePreferences: false,
+  },
+  theme: {
+    mode: "light",
+    semiDarkHeader: false,
+    semiDarkSidebar: false,
+    semiDarkSidebarSub: false,
+  },
+  widget: {
+    themeToggle: false,
+  },
+  shortcutKeys: {
+    globalPreferences: false,
   },
 });

@@ -11,9 +11,6 @@ import { VbenFullScreen, VbenIconButton } from '@vben-core/shadcn-ui';
 import {
   GlobalSearch,
   LanguageToggle,
-  PreferencesButton,
-  ThemeToggle,
-  TimezoneButton,
 } from '../../widgets';
 
 interface Props {
@@ -30,8 +27,6 @@ defineOptions({
 withDefaults(defineProps<Props>(), {
   theme: 'light',
 });
-
-const emit = defineEmits<{ clearPreferencesAndLogout: [] }>();
 
 const REFERENCE_VALUE = 50;
 
@@ -114,9 +109,6 @@ const leftSlots = computed(() => {
   return list.toSorted((a, b) => a.index - b.index);
 });
 
-function clearPreferencesAndLogout() {
-  emit('clearPreferencesAndLogout');
-}
 </script>
 
 <template>
