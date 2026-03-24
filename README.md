@@ -4,11 +4,17 @@
 
 ## 快速开始
 
-1. 安装依赖
+1. 安装依赖（推荐 Node `20.19+`，并启用 Corepack）
 
 ```bash
-npm install
+corepack enable
+npm run install:all
 ```
+
+说明：
+
+- 根目录（api/web/contracts）使用 `npm` workspace 安装。
+- `apps/admin`、`apps/merchant` 是各自独立的 `pnpm` monorepo（包含 `catalog:` 与内部 `workspace:*`），必须在各自目录安装。
 
 2. 准备 API 环境变量
 

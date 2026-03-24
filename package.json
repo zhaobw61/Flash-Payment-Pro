@@ -2,14 +2,18 @@
   "name": "flash-payment",
   "private": true,
   "version": "0.1.0",
+  "packageManager": "pnpm@10.32.1",
+  "engines": {
+    "node": "^20.19.0 || ^22.18.0 || ^24.0.0",
+    "pnpm": ">=10.0.0"
+  },
   "workspaces": [
     "services/*",
-    "apps/admin",
-    "apps/merchant",
     "apps/web",
     "contracts/*"
   ],
   "scripts": {
+    "install:all": "npm ci && corepack pnpm -C apps/admin install --frozen-lockfile && corepack pnpm -C apps/merchant install --frozen-lockfile",
     "dev": "node scripts/dev-runner.mjs all",
     "dev:all": "node scripts/dev-runner.mjs all",
     "dev:core": "node scripts/dev-runner.mjs core",
