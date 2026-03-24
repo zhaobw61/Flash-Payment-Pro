@@ -3,14 +3,30 @@ import { newId } from "../utils/id.js";
 import { normalizePaymentRequestWithProject } from "../lib/SignatureService.js";
 import { normalizeDateRange, packPage, parsePagination } from "../utils/pagination.js";
 import { getChainNetworkConfig } from "./ChainConfigService.js";
+import { toPublicWebUrl } from "../lib/UrlBuilder.js";
 
-function normalizeFixedLinkUrls(link) {
+function buildFixedEntryPath(paymentLinkId) {
+  return `/fixed-pay/${String(paymentLinkId || "").trim()}`;
+}
+
+function normalizeStoredFixedUrls(link) {
   if (!link) return link;
-  const checkoutUrl = link.checkoutUrl || `/fixed-pay/${link.paymentLinkId}`;
+  const fallbackPath = buildFixedEntryPath(link.paymentLinkId);
   return {
     ...link,
+    checkoutUrl: String(link.checkoutUrl || "").trim() || fallbackPath,
+    paymentUrl: String(link.paymentUrl || "").trim() || String(link.checkoutUrl || "").trim() || fallbackPath,
+  };
+}
+
+function withPublicFixedUrls(link) {
+  if (!link) return link;
+  const normalized = normalizeStoredFixedUrls(link);
+  const checkoutUrl = toPublicWebUrl(normalized.checkoutUrl);
+  return {
+    ...normalized,
     checkoutUrl,
-    paymentUrl: checkoutUrl,
+    paymentUrl: toPublicWebUrl(normalized.paymentUrl),
   };
 }
 
@@ -71,7 +87,7 @@ export async function buildPayParams(project, source) {
  */
 export async function createFixedPriceLink(payload, project, merchantId) {
   const paymentLinkId = newId("plink");
-  const checkoutUrl = `/fixed-pay/${paymentLinkId}`;
+  const checkoutPath = buildFixedEntryPath(paymentLinkId);
   const base = {
     paymentLinkId,
     merchantId,
@@ -92,14 +108,14 @@ export async function createFixedPriceLink(payload, project, merchantId) {
     recipient: payload.recipient || project.recipientAddress,
     status: "active",
     createdAt: new Date().toISOString(),
-    checkoutUrl,
+    checkoutUrl: checkoutPath,
     // 固定收款场景下，paymentUrl 即固定入口地址（可长期复用），
     // 实际链上支付链接会在买家打开入口后动态生成。
-    paymentUrl: checkoutUrl,
+    paymentUrl: checkoutPath,
   };
 
   await PaymentLinkModel.create(base);
-  return normalizeFixedLinkUrls(base);
+  return withPublicFixedUrls(base);
 }
 
 /**
@@ -132,7 +148,7 @@ export async function listPaymentLinks(filters = {}, merchantId) {
     PaymentLinkModel.countDocuments(query).exec(),
   ]);
 
-  return packPage(items.map(normalizeFixedLinkUrls), total, page, pageSize);
+  return packPage(items.map(withPublicFixedUrls), total, page, pageSize);
 }
 
 /**
@@ -142,7 +158,7 @@ export async function listPaymentLinks(filters = {}, merchantId) {
  */
 export async function getPaymentLink(paymentLinkId) {
   const link = await PaymentLinkModel.findOne({ paymentLinkId }).lean().exec();
-  return normalizeFixedLinkUrls(link);
+  return withPublicFixedUrls(link);
 }
 
 /**
@@ -156,7 +172,7 @@ export async function disablePaymentLink(paymentLinkId) {
     { $set: { status: "disabled" } },
     { new: true, lean: true },
   ).exec();
-  return normalizeFixedLinkUrls(updated);
+  return withPublicFixedUrls(updated);
 }
 
 /**
@@ -170,7 +186,7 @@ export async function enablePaymentLink(paymentLinkId) {
     { $set: { status: "active" } },
     { new: true, lean: true },
   ).exec();
-  return normalizeFixedLinkUrls(updated);
+  return withPublicFixedUrls(updated);
 }
 
 /**
@@ -202,5 +218,5 @@ export async function updatePaymentLink(paymentLinkId, patch = {}) {
     { $set: setPayload },
     { new: true, lean: true },
   ).exec();
-  return normalizeFixedLinkUrls(updated);
+  return withPublicFixedUrls(updated);
 }

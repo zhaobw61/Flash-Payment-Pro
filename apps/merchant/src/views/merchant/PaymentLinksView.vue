@@ -45,6 +45,16 @@ const editForm = reactive({
   token: "",
   redirect: "",
 });
+const buyerWebBase = String(import.meta.env.VITE_PUBLIC_WEB_BASE_URL || "").trim().replace(/\/+$/, "");
+
+function resolveBuyerUrl(url = "") {
+  const raw = String(url || "").trim();
+  if (!raw) return "";
+  if (/^https?:\/\//i.test(raw)) return raw;
+  if (!buyerWebBase) return raw;
+  if (raw.startsWith("/")) return `${buyerWebBase}${raw}`;
+  return `${buyerWebBase}/${raw}`;
+}
 
 function dateStr(input) {
   if (!input) return "";
@@ -175,7 +185,7 @@ async function enableLink(paymentLinkId) {
 }
 
 function copyText(text) {
-  navigator.clipboard.writeText(text || "");
+  navigator.clipboard.writeText(resolveBuyerUrl(text || ""));
   message.success("已复制");
 }
 
@@ -224,7 +234,7 @@ function openCheckoutUrl(url) {
     message.warning("暂无收款链接");
     return;
   }
-  const target = raw.startsWith("/") ? `${window.location.origin}${raw}` : raw;
+  const target = resolveBuyerUrl(raw) || raw;
   window.open(target, "_blank", "noopener,noreferrer");
 }
 
@@ -245,7 +255,7 @@ function buildPaymentLinkDetail(record = {}) {
     amount: record.amount || "-",
     token: record.token || "-",
     tokenAddress: record.tokenAddress || "-",
-    checkoutUrl: record.checkoutUrl || "-",
+    checkoutUrl: resolveBuyerUrl(record.checkoutUrl) || "-",
     redirect: record.redirect || "-",
     createdAt: fmtDate(record.createdAt),
     updatedAt: fmtDate(record.updatedAt),

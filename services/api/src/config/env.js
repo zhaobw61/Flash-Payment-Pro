@@ -25,6 +25,9 @@ export const env = {
   logLevel: process.env.LOG_LEVEL || "info",
   // API 服务监听端口
   port: Number(process.env.PORT || 3000),
+  // 公开可访问的买家 Web 站点地址（用于返回完整 paymentUrl/checkoutUrl）
+  // 示例：http://43.160.196.242:8080
+  publicWebBaseUrl: String(process.env.PUBLIC_WEB_BASE_URL || "").trim(),
   // MongoDB 连接串
   mongodbUri: process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/flash_payment",
 

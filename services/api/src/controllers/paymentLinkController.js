@@ -223,7 +223,7 @@ export async function getPublicPaymentLinkDetail(req, res) {
     lang: link.lang,
     inWallet: link.inWallet,
     recipient: link.recipient,
-    checkoutUrl: link.checkoutUrl || `/fixed-pay/${link.paymentLinkId}`,
+    checkoutUrl: link.checkoutUrl,
     merchantSupport: {
       email: String(project.supportEmail || ""),
       telegram: String(project.supportTelegram || ""),
@@ -326,7 +326,7 @@ export async function postPublicPaymentLinkOrder(req, res) {
     signature,
     paymentUrl,
     fixedLinkId: link.paymentLinkId,
-    checkoutUrl: link.checkoutUrl || `/fixed-pay/${link.paymentLinkId}`,
+    checkoutUrl: link.checkoutUrl,
     merchantSupport: {
       email: String(project.supportEmail || ""),
       telegram: String(project.supportTelegram || ""),

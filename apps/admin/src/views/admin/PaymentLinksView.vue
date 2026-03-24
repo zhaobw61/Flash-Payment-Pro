@@ -20,6 +20,16 @@ const query = reactive({
   page: 1,
   pageSize: 20,
 });
+const buyerWebBase = String(import.meta.env.VITE_PUBLIC_WEB_BASE_URL || '').trim().replace(/\/+$/, '');
+
+function resolveBuyerUrl(url = '') {
+  const raw = String(url || '').trim();
+  if (!raw) return '';
+  if (/^https?:\/\//i.test(raw)) return raw;
+  if (!buyerWebBase) return raw;
+  if (raw.startsWith('/')) return `${buyerWebBase}${raw}`;
+  return `${buyerWebBase}/${raw}`;
+}
 
 const columns = [
   { title: '收款码ID', dataIndex: 'paymentLinkId', width: 200 },
@@ -87,8 +97,10 @@ function viewDetail(record: any) {
 
 function buildPaymentLinkDetail(record: any = {}) {
   const paymentLinkId = String(record.paymentLinkId || '').trim();
-  const checkoutUrl = String(record.checkoutUrl || '').trim() || (paymentLinkId ? `/fixed-pay/${paymentLinkId}` : '-');
-  const paymentUrl = String(record.paymentUrl || '').trim() || checkoutUrl;
+  const checkoutRaw = String(record.checkoutUrl || '').trim() || (paymentLinkId ? `/fixed-pay/${paymentLinkId}` : '-');
+  const paymentRaw = String(record.paymentUrl || '').trim() || checkoutRaw;
+  const checkoutUrl = resolveBuyerUrl(checkoutRaw) || checkoutRaw;
+  const paymentUrl = resolveBuyerUrl(paymentRaw) || paymentRaw;
   return {
     paymentLinkId: paymentLinkId || '-',
     merchantId: record.merchantId || record?.merchant?.merchantId || '-',

@@ -17,6 +17,16 @@ const query = reactive({
   page: 1,
   pageSize: 20,
 });
+const buyerWebBase = String(import.meta.env.VITE_PUBLIC_WEB_BASE_URL || '').trim().replace(/\/+$/, '');
+
+function resolveBuyerUrl(url = '') {
+  const raw = String(url || '').trim();
+  if (!raw) return '';
+  if (/^https?:\/\//i.test(raw)) return raw;
+  if (!buyerWebBase) return raw;
+  if (raw.startsWith('/')) return `${buyerWebBase}${raw}`;
+  return `${buyerWebBase}/${raw}`;
+}
 
 const columns = [
   { title: '订单ID', dataIndex: 'orderId', width: 180 },
@@ -45,10 +55,10 @@ async function fetchList() {
 
 function inferOrderPaymentUrl(record: any = {}) {
   const explicit = String(record?.paymentUrl || '').trim();
-  if (explicit) return explicit;
+  if (explicit) return resolveBuyerUrl(explicit);
   const serialNo = String(record?.merchantOrderNo || '').trim();
   const fixedMatch = serialNo.match(/^FL-(plink_[A-Za-z0-9]+)-\d+-\d+$/);
-  if (fixedMatch?.[1]) return `/fixed-pay/${fixedMatch[1]}`;
+  if (fixedMatch?.[1]) return resolveBuyerUrl(`/fixed-pay/${fixedMatch[1]}`);
   return '-';
 }
 
