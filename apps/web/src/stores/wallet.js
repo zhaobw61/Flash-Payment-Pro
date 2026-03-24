@@ -131,6 +131,7 @@ export const useWalletStore = defineStore("wallet", {
     chainOptions: [],
     selectedChainKey: DEFAULT_CHAIN_KEY,
     detectedChainKey: "",
+    manualDisconnected: false,
     providerReady: false,
     connected: false,
     address: "",
@@ -180,6 +181,7 @@ export const useWalletStore = defineStore("wallet", {
     persist() {
       safeWriteStorage({
         selectedChainKey: this.selectedChainKey,
+        manualDisconnected: this.manualDisconnected,
         paymentHistory: this.paymentHistory,
       });
     },
@@ -188,6 +190,9 @@ export const useWalletStore = defineStore("wallet", {
       const stored = safeReadStorage();
       if (stored?.selectedChainKey) {
         this.selectedChainKey = stored.selectedChainKey;
+      }
+      if (typeof stored?.manualDisconnected === "boolean") {
+        this.manualDisconnected = stored.manualDisconnected;
       }
       if (Array.isArray(stored?.paymentHistory)) {
         this.paymentHistory = stored.paymentHistory;
@@ -233,9 +238,20 @@ export const useWalletStore = defineStore("wallet", {
       this.shortAddress = "";
       this.lastError = message;
     },
+    disconnectWallet() {
+      this.manualDisconnected = true;
+      this.detectedChainKey = "";
+      this.resetWalletState(Boolean(window?.tronLink || window?.tronWeb || window?.ethereum), "");
+      this.persist();
+    },
     async syncWallet(options = {}) {
       if (typeof window === "undefined") return;
       const interactive = options?.interactive === true;
+      if (!interactive && this.manualDisconnected) {
+        this.detectedChainKey = "";
+        this.resetWalletState(Boolean(window?.tronLink || window?.tronWeb || window?.ethereum), "");
+        return;
+      }
       const selected = this.selectedChain;
 
       if (selected?.family === "evm") {
@@ -292,6 +308,7 @@ export const useWalletStore = defineStore("wallet", {
     async connectWallet() {
       this.hydrate();
       if (typeof window === "undefined") return false;
+      this.manualDisconnected = false;
       const selected = this.selectedChain;
       if (selected?.family === "evm") {
         const ethereum = window.ethereum;
@@ -310,6 +327,7 @@ export const useWalletStore = defineStore("wallet", {
           throw new Error("当前钱包网络与所选网络不一致，请切换钱包网络后重试");
         }
         this.lastError = "";
+        this.persist();
         return true;
       }
 
@@ -329,6 +347,7 @@ export const useWalletStore = defineStore("wallet", {
         throw new Error(this.lastError);
       }
       this.lastError = "";
+      this.persist();
       return true;
     },
     async signMessage(message) {

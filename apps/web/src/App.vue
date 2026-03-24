@@ -43,23 +43,45 @@ function toggleMobileMenu() {
   mobileMenuOpen.value = !mobileMenuOpen.value;
 }
 
-async function handleWalletAction() {
-  if (walletStore.connected) {
-    await router.push("/payment-history");
-    return;
-  }
+async function connectWalletThenToast() {
   try {
     await walletStore.connectWallet();
     toast.success("钱包已连接");
+    return true;
   } catch (error) {
     toast.error(error?.message || "连接钱包失败");
+    return false;
   }
 }
 
+async function handleWalletAction() {
+  if (walletStore.connected) {
+    walletStore.disconnectWallet();
+    mobileMenuOpen.value = false;
+    toast.success("钱包已断开");
+    return;
+  }
+  const connected = await connectWalletThenToast();
+  if (connected) {
+    mobileMenuOpen.value = false;
+  }
+}
+
+async function handleHistoryAction() {
+  if (!walletStore.connected) {
+    const connected = await connectWalletThenToast();
+    if (!connected) return;
+  }
+  mobileMenuOpen.value = false;
+  await router.push("/payment-history");
+}
+
 const walletButtonLabel = computed(() => {
-  if (walletStore.connected) return walletStore.shortAddress || "支付历史";
+  if (walletStore.connected) return `${walletStore.shortAddress || "已连接"} 断开`;
   return "连接钱包";
 });
+
+const historyButtonLabel = computed(() => (walletStore.connected ? "支付历史" : "连接钱包后查看历史"));
 
 onMounted(() => {
   walletStore.hydrate();
@@ -72,6 +94,9 @@ onMounted(() => {
 onBeforeUnmount(() => {
   walletStore.stopAutoSync();
   window.removeEventListener("scroll", onWindowScroll);
+  if (typeof document !== "undefined") {
+    document.body.style.overflow = "";
+  }
 });
 
 watch(
@@ -80,6 +105,11 @@ watch(
     mobileMenuOpen.value = false;
   },
 );
+
+watch(mobileMenuOpen, (open) => {
+  if (typeof document === "undefined") return;
+  document.body.style.overflow = open ? "hidden" : "";
+});
 </script>
 
 <template>
@@ -142,8 +172,10 @@ watch(
                 </button>
               </div>
             </details>
-            <RouterLink class="control-pill" to="/payment-history">支付历史</RouterLink>
-            <button type="button" class="wallet-pill-big" @click="handleWalletAction">
+            <button type="button" class="control-pill" @click="handleHistoryAction">
+              {{ historyButtonLabel }}
+            </button>
+            <button type="button" class="wallet-pill-big" :class="walletStore.connected ? 'is-connected' : ''" @click="handleWalletAction">
               {{ walletButtonLabel }}
             </button>
           </div>
@@ -160,52 +192,71 @@ watch(
           </button>
         </div>
 
-        <div v-if="mobileMenuOpen" class="mobile-nav-panel">
-          <nav class="mobile-nav-list">
-            <RouterLink
-              v-for="item in navLinks"
-              :key="`mobile-${item.label}`"
-              class="mobile-nav-link"
-              :to="item.to"
-            >
-              {{ item.label }}
-            </RouterLink>
-            <RouterLink
-              v-for="item in developerMenu"
-              :key="`mobile-doc-${item.label}`"
-              class="mobile-nav-link mobile-nav-link-soft"
-              :to="item.to"
-            >
-              {{ item.label }}
-            </RouterLink>
-          </nav>
+        <div v-if="mobileMenuOpen" class="mobile-drawer-backdrop" @click="mobileMenuOpen = false">
+          <aside class="mobile-drawer" @click.stop>
+            <div class="mobile-drawer-head">
+              <div>
+                <p class="mobile-drawer-kicker">FLASH MENU</p>
+                <strong>移动端导航</strong>
+              </div>
+              <button type="button" class="mobile-drawer-close" @click="mobileMenuOpen = false">×</button>
+            </div>
 
-          <div class="mobile-nav-actions">
-            <span class="lang-pill">🌐 中文</span>
-            <details class="chain-menu">
-              <summary class="network-pill">
-                <span class="network-dot">⛓</span>
-                <span>{{ walletStore.currentChainLabel }}</span>
-                <span class="caret">▾</span>
-              </summary>
-              <div class="dev-menu-panel chain-menu-panel">
-                <button
-                  v-for="item in walletStore.chains"
-                  :key="`mobile-chain-${item.key}`"
-                  type="button"
-                  class="dev-menu-item chain-menu-item"
-                  :class="walletStore.selectedChainKey === item.key ? 'is-active' : ''"
-                  @click="walletStore.setSelectedChain(item.key)"
+            <div class="mobile-nav-panel">
+              <nav class="mobile-nav-list">
+                <RouterLink
+                  v-for="item in navLinks"
+                  :key="`mobile-${item.label}`"
+                  class="mobile-nav-link"
+                  :to="item.to"
                 >
                   {{ item.label }}
+                </RouterLink>
+                <RouterLink
+                  v-for="item in developerMenu"
+                  :key="`mobile-doc-${item.label}`"
+                  class="mobile-nav-link mobile-nav-link-soft"
+                  :to="item.to"
+                >
+                  {{ item.label }}
+                </RouterLink>
+              </nav>
+
+              <div class="mobile-nav-actions">
+                <span class="lang-pill">🌐 中文</span>
+                <details class="chain-menu">
+                  <summary class="network-pill">
+                    <span class="network-dot">⛓</span>
+                    <span>{{ walletStore.currentChainLabel }}</span>
+                    <span class="caret">▾</span>
+                  </summary>
+                  <div class="dev-menu-panel chain-menu-panel">
+                    <button
+                      v-for="item in walletStore.chains"
+                      :key="`mobile-chain-${item.key}`"
+                      type="button"
+                      class="dev-menu-item chain-menu-item"
+                      :class="walletStore.selectedChainKey === item.key ? 'is-active' : ''"
+                      @click="walletStore.setSelectedChain(item.key)"
+                    >
+                      {{ item.label }}
+                    </button>
+                  </div>
+                </details>
+                <button type="button" class="control-pill" @click="handleHistoryAction">
+                  {{ historyButtonLabel }}
+                </button>
+                <button
+                  type="button"
+                  class="wallet-pill-big"
+                  :class="walletStore.connected ? 'is-connected' : ''"
+                  @click="handleWalletAction"
+                >
+                  {{ walletButtonLabel }}
                 </button>
               </div>
-            </details>
-            <RouterLink class="control-pill" to="/payment-history">支付历史</RouterLink>
-            <button type="button" class="wallet-pill-big" @click="handleWalletAction">
-              {{ walletButtonLabel }}
-            </button>
-          </div>
+            </div>
+          </aside>
         </div>
       </div>
     </header>

@@ -647,12 +647,22 @@ onBeforeUnmount(() => {
           </div>
         </div>
 
-        <aside class="checkout-qr">
+        <aside v-if="!paidDone" class="checkout-qr">
           <p class="qr-title">扫码支付</p>
           <div class="qr-box">
             <img v-if="qrDataUrl" :src="qrDataUrl" alt="payment qrcode" class="qr-image" />
           </div>
           <p class="qr-tips">支持当前链钱包扫码支付</p>
+        </aside>
+        <aside v-else class="checkout-qr">
+          <p class="qr-title">支付已完成</p>
+          <div class="qr-box">
+            <div class="checkout-success-box">
+              <strong>SUCCESS</strong>
+              <span>订单已确认，正在跳转回商户页面</span>
+            </div>
+          </div>
+          <p class="qr-tips">无需继续扫码或重复发起支付</p>
         </aside>
       </div>
 
