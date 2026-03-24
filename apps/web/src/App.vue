@@ -15,6 +15,7 @@ const envNetwork = String(import.meta.env.VITE_DEFAULT_NETWORK || "nile").toLowe
 const envBadgeLabel = envNetwork === "mainnet" ? "MAINNET" : "NILE";
 const hasScrolled = ref(false);
 const mobileMenuOpen = ref(false);
+const compactHeader = ref(false);
 const isBuyerPage = computed(() => {
   const path = String(route.path || "");
   return path.startsWith("/pay") || path.startsWith("/fixed-pay/");
@@ -37,6 +38,11 @@ const developerMenu = [
 
 function onWindowScroll() {
   hasScrolled.value = window.scrollY > 8;
+}
+
+function syncViewportMode() {
+  if (typeof window === "undefined") return;
+  compactHeader.value = window.innerWidth <= 1180;
 }
 
 function toggleMobileMenu() {
@@ -87,13 +93,16 @@ onMounted(() => {
   walletStore.hydrate();
   walletStore.loadChainOptions().catch(() => {});
   walletStore.startAutoSync();
+  syncViewportMode();
   onWindowScroll();
   window.addEventListener("scroll", onWindowScroll, { passive: true });
+  window.addEventListener("resize", syncViewportMode, { passive: true });
 });
 
 onBeforeUnmount(() => {
   walletStore.stopAutoSync();
   window.removeEventListener("scroll", onWindowScroll);
+  window.removeEventListener("resize", syncViewportMode);
 });
 
 watch(
@@ -119,7 +128,7 @@ watch(
             </b>
           </RouterLink>
 
-          <nav class="app-nav app-nav-pro app-nav-desktop">
+          <nav v-if="!compactHeader" class="app-nav app-nav-pro app-nav-desktop">
             <RouterLink
               v-for="item in navLinks"
               :key="item.label"
@@ -144,7 +153,7 @@ watch(
             </details>
           </nav>
 
-          <div class="app-header-right app-header-right-desktop">
+          <div v-if="!compactHeader" class="app-header-right app-header-right-desktop">
             <span class="lang-pill">🌐 中文</span>
             <details class="chain-menu">
               <summary class="network-pill">
@@ -174,6 +183,7 @@ watch(
           </div>
 
           <button
+            v-if="compactHeader"
             type="button"
             class="mobile-menu-trigger"
             :class="mobileMenuOpen ? 'is-open' : ''"
@@ -185,7 +195,7 @@ watch(
           </button>
         </div>
 
-        <div v-if="mobileMenuOpen" class="mobile-nav-panel">
+        <div v-if="compactHeader && mobileMenuOpen" class="mobile-nav-panel">
           <div class="mobile-menu-sheet">
             <div class="mobile-drawer-head">
               <div>
