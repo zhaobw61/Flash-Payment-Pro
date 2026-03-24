@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { h, onMounted, reactive, ref } from 'vue';
-import { Button, message } from 'ant-design-vue';
+import { Button, Space, message } from 'ant-design-vue';
 import { adminApi } from '#/api';
 import QueryTableSection from './components/QueryTableSection.vue';
 import JsonDetailModal from './components/JsonDetailModal.vue';
@@ -31,23 +31,33 @@ const columns = [
   {
     title: '操作',
     key: 'action',
-    width: 120,
+    width: 180,
     customRender: ({ record }: any) =>
-      h(
-        Button,
-        {
-          size: 'small',
-          type: 'primary',
-          ghost: true,
-          disabled: !['failed', 'retrying'].includes(String(record?.status || '')),
-          onClick: async () => {
-            await adminApi.retryWebhookDelivery(record.deliveryId);
-            message.success('已触发重试');
-            await fetchList();
+      h(Space, {}, () => [
+        h(
+          Button,
+          {
+            size: 'small',
+            onClick: () => openDetail(record),
           },
-        },
-        () => '重试',
-      ),
+          () => '详情',
+        ),
+        h(
+          Button,
+          {
+            size: 'small',
+            type: 'primary',
+            ghost: true,
+            disabled: !['failed', 'retrying'].includes(String(record?.status || '')),
+            onClick: async () => {
+              await adminApi.retryWebhookDelivery(record.deliveryId);
+              message.success('已触发重试');
+              await fetchList();
+            },
+          },
+          () => '重试',
+        ),
+      ]),
   },
 ];
 
@@ -104,7 +114,7 @@ onMounted(fetchList);
           showSizeChanger: true,
           onChange: (page:number, pageSize:number) => { query.page = page; query.pageSize = pageSize; fetchList(); },
         }"
-        :scroll="{ x: 1300 }"
+        :scroll="{ x: 1420 }"
       >
         <template #bodyCell="{ column, record }">
           <template v-if="['deliveryId', 'projectId'].includes(String(column.dataIndex || ''))">

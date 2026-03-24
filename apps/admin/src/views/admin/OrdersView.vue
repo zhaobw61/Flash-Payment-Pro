@@ -29,6 +29,7 @@ const columns = [
   { title: '代币', dataIndex: 'token', width: 90 },
   { title: '状态', dataIndex: 'status', width: 100 },
   { title: '创建时间', dataIndex: 'createdAt', width: 180 },
+  { title: '操作', key: 'actions', width: 110, fixed: 'right' },
 ];
 
 async function fetchList() {
@@ -42,8 +43,41 @@ async function fetchList() {
   }
 }
 
+function inferOrderPaymentUrl(record: any = {}) {
+  const explicit = String(record?.paymentUrl || '').trim();
+  if (explicit) return explicit;
+  const serialNo = String(record?.merchantOrderNo || '').trim();
+  const fixedMatch = serialNo.match(/^FL-(plink_[A-Za-z0-9]+)-\d+-\d+$/);
+  if (fixedMatch?.[1]) return `/fixed-pay/${fixedMatch[1]}`;
+  return '-';
+}
+
+function buildOrderDetail(record: any = {}) {
+  return {
+    orderId: record.orderId || '-',
+    merchantId: record.merchantId || record?.merchant?.merchantId || '-',
+    projectId: record.projectId || '-',
+    merchantOrderNo: record.merchantOrderNo || '-',
+    chain: record.chain || '-',
+    network: record.network || '-',
+    token: record.token || '-',
+    tokenAddress: record.token === 'TRX' ? '-' : (record.tokenAddress || '-'),
+    tokenDecimals: record.tokenDecimals ?? '-',
+    displayAmount: record.displayAmount || '-',
+    amount: record.amount || '-',
+    amountSun: record.amountSun || '-',
+    paymentUrl: inferOrderPaymentUrl(record),
+    redirect: record.redirect || '-',
+    status: record.status || '-',
+    expiredAt: record.expiredAt || '-',
+    createdAt: record.createdAt || '-',
+    updatedAt: record.updatedAt || '-',
+    confirmedAt: record.confirmedAt || '-',
+  };
+}
+
 function openDetail(record: any) {
-  currentDetail.value = record;
+  currentDetail.value = buildOrderDetail(record);
   detailOpen.value = true;
 }
 
@@ -82,7 +116,7 @@ onMounted(fetchList);
           showSizeChanger: true,
           onChange: (page:number, pageSize:number) => { query.page = page; query.pageSize = pageSize; fetchList(); },
         }"
-        :scroll="{ x: 1380 }"
+        :scroll="{ x: 1500 }"
       >
         <template #bodyCell="{ column, record }">
           <template v-if="['orderId', 'merchantId', 'projectId', 'merchantOrderNo'].includes(String(column.dataIndex || ''))">
@@ -93,6 +127,9 @@ onMounted(fetchList);
           </template>
           <template v-else-if="column.dataIndex === 'network'">
             <a-tag color="purple">{{ String(record.network || '-').toUpperCase() }}</a-tag>
+          </template>
+          <template v-else-if="column.key === 'actions'">
+            <a-button size="small" @click="openDetail(record)">详情</a-button>
           </template>
         </template>
       </a-table>

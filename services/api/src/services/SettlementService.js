@@ -462,11 +462,11 @@ export async function getDailyReconciliation({ merchantId, projectId, chain, net
 
   const [orders, payments] = await Promise.all([
     OrderModel.find(orderQuery)
-      .select({ createdAt: 1, status: 1 })
+      .select({ createdAt: 1, status: 1, chain: 1, network: 1 })
       .lean()
       .exec(),
     PaymentModel.find(paymentQuery)
-      .select({ createdAt: 1, confirmedAt: 1, amount: 1, fee: 1, status: 1, token: 1 })
+      .select({ createdAt: 1, confirmedAt: 1, amount: 1, fee: 1, status: 1, token: 1, chain: 1, network: 1 })
       .lean()
       .exec(),
   ]);
@@ -519,29 +519,45 @@ export async function getDailyReconciliation({ merchantId, projectId, chain, net
 
   const dayOrderMap = new Map();
   const dayTokenMap = new Map();
-  const ensureDayOrder = (day) => {
-    if (!dayOrderMap.has(day)) {
-      dayOrderMap.set(day, {
+  const scopeChainFallback = String(scope.chain || "").trim();
+  const scopeNetworkFallback = String(scope.network || "").trim();
+
+  const makeDayScopeKey = (day, chainValue, networkValue) =>
+    `${day}::${String(chainValue || "").trim().toLowerCase()}::${String(networkValue || "").trim().toLowerCase()}`;
+
+  const ensureDayOrder = (day, chainValue, networkValue) => {
+    const chainText = String(chainValue || "").trim().toLowerCase() || scopeChainFallback || "-";
+    const networkText = String(networkValue || "").trim().toLowerCase() || scopeNetworkFallback || "-";
+    const key = makeDayScopeKey(day, chainText, networkText);
+    if (!dayOrderMap.has(key)) {
+      dayOrderMap.set(key, {
+        date: day,
+        chain: chainText,
+        network: networkText,
         orderCount: 0,
         pendingOrderCount: 0,
       });
     }
-    return dayOrderMap.get(day);
+    return dayOrderMap.get(key);
   };
 
   for (const order of orders) {
     const day = String(order.createdAt || "").slice(0, 10);
     if (!day) continue;
-    const row = ensureDayOrder(day);
+    const row = ensureDayOrder(day, order.chain, order.network);
     row.orderCount += 1;
     if (order.status === "pending") row.pendingOrderCount += 1;
   }
 
-  const ensureDayToken = (day, tokenCode, decimals) => {
-    const key = `${day}::${tokenCode}`;
+  const ensureDayToken = (day, chainValue, networkValue, tokenCode, decimals) => {
+    const chainText = String(chainValue || "").trim().toLowerCase() || scopeChainFallback || "-";
+    const networkText = String(networkValue || "").trim().toLowerCase() || scopeNetworkFallback || "-";
+    const key = `${day}::${chainText}::${networkText}::${tokenCode}`;
     if (!dayTokenMap.has(key)) {
       dayTokenMap.set(key, {
         date: day,
+        chain: chainText,
+        network: networkText,
         token: tokenCode,
         decimals,
         confirmedPaymentCount: 0,
@@ -558,7 +574,7 @@ export async function getDailyReconciliation({ merchantId, projectId, chain, net
     const day = String(payment.confirmedAt || payment.createdAt || "").slice(0, 10);
     if (!day) continue;
     const tokenMeta = resolveTokenMeta(payment.token);
-    const row = ensureDayToken(day, tokenMeta.code, tokenMeta.decimals);
+    const row = ensureDayToken(day, payment.chain, payment.network, tokenMeta.code, tokenMeta.decimals);
     if (payment.status === "confirmed") row.confirmedPaymentCount += 1;
 
     const gross = toBigIntSafe(row.grossAmountSun) + toBigIntSafe(payment.amount);
@@ -569,25 +585,39 @@ export async function getDailyReconciliation({ merchantId, projectId, chain, net
     row.feeAmount = sunToDisplay(row.feeAmountSun, tokenMeta.decimals);
   }
 
-  for (const [day, orderStats] of dayOrderMap.entries()) {
-    const hasTokenRow = [...dayTokenMap.values()].some((item) => item.date === day);
+  for (const [, orderStats] of dayOrderMap.entries()) {
+    const hasTokenRow = [...dayTokenMap.values()].some(
+      (item) =>
+        item.date === orderStats.date
+        && String(item.chain || "") === String(orderStats.chain || "")
+        && String(item.network || "") === String(orderStats.network || ""),
+    );
     if (hasTokenRow) continue;
-    ensureDayToken(day, native.code, Number(native.decimals || 6));
+    ensureDayToken(
+      orderStats.date,
+      orderStats.chain,
+      orderStats.network,
+      native.code,
+      Number(native.decimals || 6),
+    );
   }
 
   const items = [...dayTokenMap.values()]
     .map((item) => ({
       ...item,
       token: item.token || native.code,
-      orderCount: dayOrderMap.get(item.date)?.orderCount || 0,
-      pendingOrderCount: dayOrderMap.get(item.date)?.pendingOrderCount || 0,
+      orderCount: dayOrderMap.get(makeDayScopeKey(item.date, item.chain, item.network))?.orderCount || 0,
+      pendingOrderCount: dayOrderMap.get(makeDayScopeKey(item.date, item.chain, item.network))?.pendingOrderCount || 0,
     }))
     .sort((a, b) => {
       if (a.date !== b.date) return a.date > b.date ? -1 : 1;
+      if (a.chain !== b.chain) return String(a.chain || "").localeCompare(String(b.chain || ""));
+      if (a.network !== b.network) return String(a.network || "").localeCompare(String(b.network || ""));
       return String(a.token || "").localeCompare(String(b.token || ""));
     });
+  const uniqueDays = new Set(items.map((item) => String(item.date || "").trim()).filter(Boolean));
   return {
     items,
-    totalDays: items.length,
+    totalDays: uniqueDays.size,
   };
 }

@@ -81,8 +81,38 @@ const columns = [
 ];
 
 function viewDetail(record: any) {
-  currentDetail.value = record;
+  currentDetail.value = buildPaymentLinkDetail(record);
   detailOpen.value = true;
+}
+
+function buildPaymentLinkDetail(record: any = {}) {
+  const paymentLinkId = String(record.paymentLinkId || '').trim();
+  const checkoutUrl = String(record.checkoutUrl || '').trim() || (paymentLinkId ? `/fixed-pay/${paymentLinkId}` : '-');
+  const paymentUrl = String(record.paymentUrl || '').trim() || checkoutUrl;
+  return {
+    paymentLinkId: paymentLinkId || '-',
+    merchantId: record.merchantId || record?.merchant?.merchantId || '-',
+    projectId: record.projectId || '-',
+    name: record.name || '-',
+    mode: record.mode || 'fixed',
+    chain: record.chain || '-',
+    network: record.network || '-',
+    status: record.status || '-',
+    amount: record.amount || '-',
+    amountSun: record.amountSun || '-',
+    token: record.token || 'TRX',
+    tokenAddress: !record.token || String(record.token).toUpperCase() === 'TRX' ? '-' : (record.tokenAddress || '-'),
+    tokenDecimals: record.tokenDecimals ?? '-',
+    checkoutUrl,
+    paymentUrl,
+    redirect: record.redirect || '-',
+    recipient: record.recipient || '-',
+    brand: record.brand || '-',
+    lang: record.lang || '-',
+    inWallet: typeof record.inWallet === 'boolean' ? String(record.inWallet) : '-',
+    createdAt: record.createdAt || '-',
+    updatedAt: record.updatedAt || '-',
+  };
 }
 
 async function fetchList() {

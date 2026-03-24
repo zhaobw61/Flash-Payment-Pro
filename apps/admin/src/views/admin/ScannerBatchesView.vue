@@ -48,6 +48,7 @@ const runtimeColumns = [
   { title: '下次执行', dataIndex: 'nextRunAt', width: 180 },
   { title: '最近结束', dataIndex: 'lastTickEndedAt', width: 180 },
   { title: '最新错误', dataIndex: 'latestError', width: 260 },
+  { title: '操作', key: 'actions', width: 110, fixed: 'right' },
 ];
 
 const columns = [
@@ -61,6 +62,7 @@ const columns = [
   { title: '支付入账', dataIndex: 'paymentsInserted', width: 100 },
   { title: '提现记录', dataIndex: 'withdrawalsRecorded', width: 100 },
   { title: '结束时间', dataIndex: 'endedAt', width: 180 },
+  { title: '操作', key: 'actions', width: 110, fixed: 'right' },
 ];
 
 const networkOptions = computed(() => {
@@ -115,8 +117,40 @@ function runtimeStatusText(record: any) {
 }
 
 function openDetail(record: any) {
-  currentDetail.value = record;
+  currentDetail.value = buildScannerDetail(record);
   detailOpen.value = true;
+}
+
+function buildScannerDetail(record: any = {}) {
+  return {
+    taskId: record.taskId || '-',
+    recordType: record.recordType || '-',
+    lifecycleAction: record.lifecycleAction || '-',
+    runtimeStatus: runtimeStatusText(record),
+    running: typeof record.running === 'boolean' ? String(record.running) : '-',
+    family: record.family || '-',
+    chain: record.chain || '-',
+    network: record.network || '-',
+    contractType: record.contractType || '-',
+    contractAddress: record.contractAddress || '-',
+    fromBlock: record.fromBlock ?? '-',
+    toBlock: record.toBlock ?? '-',
+    latestConfirmedBlock: record.latestConfirmedBlock ?? '-',
+    lastScannedBlock: record.lastScannedBlock ?? '-',
+    scannedEvents: record.scannedEvents ?? '-',
+    businessMatched: record.businessMatched ?? '-',
+    paymentsInserted: record.paymentsInserted ?? '-',
+    withdrawalsRecorded: record.withdrawalsRecorded ?? '-',
+    consecutiveFailures: record.consecutiveFailures ?? '-',
+    latestError: record.latestError || '-',
+    nextRunAt: formatDateTime(record.nextRunAt || ''),
+    startedAt: formatDateTime(record.startedAt || ''),
+    endedAt: formatDateTime(record.endedAt || ''),
+    lastTickStartedAt: formatDateTime(record.lastTickStartedAt || ''),
+    lastTickEndedAt: formatDateTime(record.lastTickEndedAt || ''),
+    durationMs: record.durationMs ?? '-',
+    rawEvent: record,
+  };
 }
 
 function resetRuntimeQuery() {
@@ -240,7 +274,7 @@ onMounted(refreshAll);
           row-key="taskId"
           :pagination="false"
           :custom-row="(record:any) => ({ onDblclick: () => openDetail(record) })"
-          :scroll="{ x: 2000 }"
+          :scroll="{ x: 2120 }"
         >
           <template #bodyCell="{ column, record }">
             <template v-if="column.dataIndex === 'runtimeStatus'">
@@ -265,6 +299,9 @@ onMounted(refreshAll);
             </template>
             <template v-else-if="column.dataIndex === 'latestError'">
               <CopyTextValue :value="record.latestError || '-'" :short="true" />
+            </template>
+            <template v-else-if="column.key === 'actions'">
+              <a-button size="small" @click="openDetail(record)">详情</a-button>
             </template>
           </template>
         </a-table>
@@ -331,7 +368,7 @@ onMounted(refreshAll);
           showSizeChanger: true,
           onChange: (page:number, pageSize:number) => { query.page = page; query.pageSize = pageSize; fetchList(); },
         }"
-        :scroll="{ x: 1560 }"
+        :scroll="{ x: 1680 }"
       >
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'chainScope'">
@@ -342,6 +379,9 @@ onMounted(refreshAll);
           </template>
           <template v-else-if="column.dataIndex === 'endedAt'">
             {{ formatDateTime(record.endedAt || '') }}
+          </template>
+          <template v-else-if="column.key === 'actions'">
+            <a-button size="small" @click="openDetail(record)">详情</a-button>
           </template>
         </template>
       </a-table>

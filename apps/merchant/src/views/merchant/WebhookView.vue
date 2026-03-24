@@ -4,11 +4,14 @@ import { onMounted, reactive, ref } from "vue";
 import { merchantApi } from "#/api/core/merchant";
 import { fmtDate, fmtJson } from "#/utils/format";
 import CopyTextValue from "#/views/merchant/components/CopyTextValue.vue";
+import JsonDetailModal from "#/views/merchant/components/JsonDetailModal.vue";
 
 const projects = ref([]);
 const deliveries = ref([]);
 const loading = ref(false);
 const saving = ref(false);
+const detailOpen = ref(false);
+const currentDetail = ref(null);
 const selectedProjectId = ref("");
 const currentConfig = ref(null);
 const form = reactive({
@@ -98,8 +101,13 @@ const columns = [
   { title: "responseCode", dataIndex: "responseCode", key: "responseCode", width: 120 },
   { title: "errorMessage", dataIndex: "errorMessage", key: "errorMessage", width: 280 },
   { title: "createdAt", dataIndex: "createdAt", key: "createdAt", width: 180 },
-  { title: "操作", key: "actions", width: 120 },
+  { title: "操作", key: "actions", width: 180 },
 ];
+
+function openDetail(record) {
+  currentDetail.value = record;
+  detailOpen.value = true;
+}
 
 onMounted(async () => {
   await loadProjects();
@@ -166,11 +174,15 @@ onMounted(async () => {
               {{ fmtDate(record.createdAt) }}
             </template>
             <template v-else-if="column.key === 'actions'">
-              <a-button size="small" @click="retryDelivery(record.deliveryId)">重试</a-button>
+              <a-space>
+                <a-button size="small" @click="openDetail(record)">详情</a-button>
+                <a-button size="small" @click="retryDelivery(record.deliveryId)">重试</a-button>
+              </a-space>
             </template>
           </template>
         </a-table>
       </a-card>
     </a-space>
+    <JsonDetailModal v-model:open="detailOpen" title="Webhook 投递详情" :value="currentDetail" />
   </div>
 </template>

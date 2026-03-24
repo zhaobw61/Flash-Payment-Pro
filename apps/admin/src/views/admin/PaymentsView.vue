@@ -48,6 +48,7 @@ const columns = [
   { title: '状态', dataIndex: 'status', width: 100 },
   { title: '交易哈希', dataIndex: 'txHash', ellipsis: true },
   { title: '确认时间', dataIndex: 'confirmedAt', width: 180 },
+  { title: '操作', key: 'actions', width: 110, fixed: 'right' },
 ];
 
 function formatUnits(raw: any, decimals: number) {
@@ -145,8 +146,40 @@ async function fetchList() {
 }
 
 function openDetail(record: any) {
-  currentDetail.value = record;
+  currentDetail.value = buildPaymentDetail(record);
   detailOpen.value = true;
+}
+
+function buildPaymentDetail(record: any = {}) {
+  const tokenMeta = inferToken(record);
+  const tokenCode = String(tokenMeta?.code || record?.token || '-');
+  const amount = String(record?.amount ?? '').trim();
+  const fee = String(record?.fee ?? '').trim();
+  return {
+    paymentId: record.paymentId || '-',
+    orderId: record.orderId || '-',
+    merchantOrderNo: record.merchantOrderNo || '-',
+    merchantId: record.merchantId || record?.merchant?.merchantId || '-',
+    projectId: record.projectId || '-',
+    chain: record.chain || '-',
+    network: record.network || '-',
+    txHash: record.txHash || '-',
+    token: tokenCode,
+    tokenAddress: tokenCode === 'TRX' ? '-' : (record.tokenAddress || '-'),
+    tokenDecimals: record.tokenDecimals ?? tokenMeta?.decimals ?? '-',
+    amount: amount ? `${formatUnits(amount, Number(tokenMeta?.decimals || 6))} ${tokenCode}` : '-',
+    amountSun: amount || '-',
+    fee: fee ? `${formatUnits(fee, Number(tokenMeta?.decimals || 6))} ${tokenCode}` : '-',
+    feeSun: fee || '-',
+    payer: record.payer || '-',
+    recipient: record.recipient || '-',
+    status: record.status || '-',
+    blockNumber: record.blockNumber ?? '-',
+    confirmations: record.confirmations ?? '-',
+    createdAt: record.createdAt || '-',
+    confirmedAt: record.confirmedAt || '-',
+    updatedAt: record.updatedAt || '-',
+  };
 }
 
 onMounted(async () => {
@@ -198,7 +231,7 @@ onMounted(async () => {
           showSizeChanger: true,
           onChange: (page:number, pageSize:number) => { query.page = page; query.pageSize = pageSize; fetchList(); },
         }"
-        :scroll="{ x: 1760 }"
+        :scroll="{ x: 1880 }"
       >
         <template #bodyCell="{ column, record }">
           <template v-if="column.dataIndex === 'payer'">
@@ -221,6 +254,9 @@ onMounted(async () => {
           </template>
           <template v-else-if="column.dataIndex === 'fee'">
             {{ formatTokenAmount(record, 'fee') }}
+          </template>
+          <template v-else-if="column.key === 'actions'">
+            <a-button size="small" @click="openDetail(record)">详情</a-button>
           </template>
         </template>
       </a-table>

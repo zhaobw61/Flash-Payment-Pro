@@ -2,7 +2,7 @@
 import { computed } from 'vue';
 
 import { useAntdDesignTokens } from '@vben/hooks';
-import { preferences, usePreferences } from '@vben/preferences';
+import { preferences } from '@vben/preferences';
 
 import { App, ConfigProvider, theme } from 'ant-design-vue';
 
@@ -10,16 +10,13 @@ import { antdLocale } from '#/locales';
 
 defineOptions({ name: 'App' });
 
-const { isDark } = usePreferences();
 const { tokens } = useAntdDesignTokens();
 const envChain = String(import.meta.env.VITE_DEFAULT_CHAIN || 'tron').toUpperCase();
 const envNetwork = String(import.meta.env.VITE_DEFAULT_NETWORK || 'test').toUpperCase();
 const envBadgeLabel = `${envChain} / ${envNetwork}`;
 
 const tokenTheme = computed(() => {
-  const algorithm = isDark.value
-    ? [theme.darkAlgorithm]
-    : [theme.defaultAlgorithm];
+  const algorithm = [theme.defaultAlgorithm];
 
   // antd 紧凑模式算法
   if (preferences.app.compact) {

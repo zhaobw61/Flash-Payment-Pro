@@ -2,7 +2,7 @@
 import { computed } from 'vue';
 
 import { useAntdDesignTokens } from '@vben/hooks';
-import { preferences, usePreferences } from '@vben/preferences';
+import { preferences } from '@vben/preferences';
 
 import { App, ConfigProvider, theme } from 'ant-design-vue';
 
@@ -11,7 +11,6 @@ import SupportFloatWidget from './components/SupportFloatWidget.vue';
 
 defineOptions({ name: 'App' });
 
-const { isDark } = usePreferences();
 const { tokens } = useAntdDesignTokens();
 const envChain = String(import.meta.env.VITE_DEFAULT_CHAIN || 'tron').toLowerCase();
 const envNetwork = String(import.meta.env.VITE_DEFAULT_NETWORK || 'nile').toLowerCase();
@@ -21,9 +20,7 @@ const envBadgeClass = computed(() =>
 );
 
 const tokenTheme = computed(() => {
-  const algorithm = isDark.value
-    ? [theme.darkAlgorithm]
-    : [theme.defaultAlgorithm];
+  const algorithm = [theme.defaultAlgorithm];
 
   // antd 紧凑模式算法
   if (preferences.app.compact) {

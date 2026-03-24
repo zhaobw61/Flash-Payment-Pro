@@ -6,7 +6,6 @@ import { $t } from '@vben/locales';
 import {
   preferences,
   updatePreferences,
-  usePreferences,
 } from '@vben/preferences';
 
 import {
@@ -15,8 +14,6 @@ import {
   VbenTooltip,
 } from '@vben-core/shadcn-ui';
 
-import ThemeButton from './theme-button.vue';
-
 defineOptions({
   name: 'ThemeToggle',
 });
@@ -24,14 +21,6 @@ defineOptions({
 withDefaults(defineProps<{ shouldOnHover?: boolean }>(), {
   shouldOnHover: false,
 });
-
-function handleChange(isDark: boolean | undefined) {
-  updatePreferences({
-    theme: { mode: isDark ? 'dark' : 'light' },
-  });
-}
-
-const { isDark } = usePreferences();
 
 const PRESETS = [
   {
@@ -54,13 +43,13 @@ const PRESETS = [
 <template>
   <div>
     <VbenTooltip :disabled="!shouldOnHover" side="bottom">
-      <template #trigger>
+      <!-- <template #trigger>
         <ThemeButton
           :model-value="isDark"
           type="icon"
           @update:model-value="handleChange"
         />
-      </template>
+      </template> -->
       <ToggleGroup
         :model-value="preferences.theme.mode"
         class="gap-2"

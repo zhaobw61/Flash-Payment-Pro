@@ -152,6 +152,15 @@ function viewCreatedOrder() {
   detailOpen.value = true;
 }
 
+function inferOrderPaymentUrl(record = {}) {
+  const explicit = String(record.paymentUrl || "").trim();
+  if (explicit) return explicit;
+  const serialNo = String(record.merchantOrderNo || "").trim();
+  const fixedMatch = serialNo.match(/^FL-(plink_[A-Za-z0-9]+)-\d+-\d+$/);
+  if (fixedMatch?.[1]) return `/fixed-pay/${fixedMatch[1]}`;
+  return "-";
+}
+
 function buildOrderDetail(record = {}) {
   const project = projectById.value.get(record.projectId) || null;
   return {
@@ -164,7 +173,7 @@ function buildOrderDetail(record = {}) {
     amount: record.amount || "-",
     token: record.token || "-",
     tokenAddress: record.tokenAddress || "-",
-    paymentUrl: record.paymentUrl || "-",
+    paymentUrl: inferOrderPaymentUrl(record),
     redirect: record.redirect || "-",
     createdAt: fmtDate(record.createdAt),
     updatedAt: fmtDate(record.updatedAt),
