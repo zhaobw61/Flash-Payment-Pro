@@ -1085,6 +1085,7 @@ body {
 .docs-content {
   display: grid;
   gap: 12px;
+  min-width: 0;
 }
 
 .docs-section h2,
@@ -1120,6 +1121,15 @@ body {
   overflow: auto;
   font-size: 12px;
   line-height: 1.5;
+  max-width: 100%;
+  -webkit-overflow-scrolling: touch;
+  white-space: pre;
+}
+
+.docs-section code,
+.debug-card code {
+  word-break: normal;
+  overflow-wrap: normal;
 }
 
 .docs-alert {
@@ -3038,6 +3048,20 @@ body {
     position: static;
   }
 
+  .docs-layout {
+    gap: 12px;
+  }
+
+  .docs-toc {
+    padding: 14px;
+  }
+
+  .docs-toc a {
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: rgba(15, 23, 42, 0.42);
+  }
+
   .docs-hero h1,
   .debug-hero h1 {
     font-size: 28px;
@@ -3191,5 +3215,45 @@ body {
 
   .history-hero h1 {
     font-size: 30px;
+  }
+
+  .docs-shell {
+    gap: 12px;
+  }
+
+  .docs-hero,
+  .docs-section,
+  .docs-toc {
+    border-radius: 16px;
+  }
+
+  .docs-hero,
+  .docs-section {
+    padding: 16px;
+  }
+
+  .docs-hero p,
+  .docs-section p,
+  .docs-section li {
+    font-size: 13px;
+    line-height: 1.72;
+    word-break: break-word;
+  }
+
+  .docs-section h2 {
+    font-size: 18px;
+    line-height: 1.35;
+  }
+
+  .docs-section pre {
+    margin-left: -4px;
+    margin-right: -4px;
+    border-radius: 14px;
+    padding: 12px 12px 12px 14px;
+    font-size: 11px;
+  }
+
+  .docs-footer {
+    padding-bottom: 20px;
   }
 }
