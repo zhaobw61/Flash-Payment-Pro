@@ -32,7 +32,8 @@ npm install
 
 1. `PORT`
 2. `LOG_LEVEL`
-3. 其他 worker/rate limit 参数
+3. `PUBLIC_WEB_BASE_URL`（用于后端返回完整 buyer 链接）
+4. 其他 worker/rate limit 参数
 
 ## 3. 初始化配置中心
 
@@ -97,6 +98,19 @@ npm run pm2:logs
 
 1. API 与 Scanner 分进程。
 2. Scanner 在同一网络任务上保持单活（避免重复扫块竞争）。
+
+### 5.3 一键部署脚本（推荐）
+
+```bash
+bash scripts/ops/deploy-server.sh
+```
+
+说明：
+
+1. 脚本默认部署目录：`/opt/flash-payment/Flash-Payment`。
+2. 默认分支：`main`。
+3. 默认会同步 `PUBLIC_WEB_BASE_URL` 到 `services/api/.env`。
+4. 脚本执行后会自动重载 Nginx 并做基础健康检查。
 
 ## 6. 部署后验收
 

@@ -58,3 +58,10 @@
 1. EVM 支付与提现链路继续从“骨架”推进到“生产可用”。
 2. 补齐更多链（BSC/ETH）真实网络配置模板与批量初始化脚本。
 3. 持续扩展回归场景（异常链上回执、重试风暴、并发订单压测）。
+
+## 7. 2026-03-24 新增：跨电脑无缝部署能力
+
+1. 新增服务器统一部署脚本：`scripts/ops/deploy-server.sh`（拉代码、安装、构建、重启、健康检查一体化）。
+2. 新增 GitHub Actions 工作流：`.github/workflows/deploy-server.yml`（push main 自动部署，支持手动触发）。
+3. 新增文档：`docs/common/github-server-auto-deploy.md`（含 Secrets/Variables 配置与回滚步骤）。
+4. 部署环境新增关键配置：`PUBLIC_WEB_BASE_URL`，用于后端返回完整支付/收款链接。

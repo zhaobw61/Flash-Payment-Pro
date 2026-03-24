@@ -16,11 +16,13 @@
 4. `docs/common/cross-chain-refactor-plan.md`
 5. `docs/common/cross-chain-progress.md`
 6. `docs/common/vercel-github-auto-deploy.md`
-7. `docs/step1/contract-design.md`
-8. `docs/step1/sharedpayment-method-guide.md`
-9. `docs/step2-3/acceptance-manual.md`
-10. `docs/step2-3/step2-step3-acceptance.md`
-11. `docs/step4/step4-webhook-acceptance.md`
+7. `docs/common/deploy-ubuntu-quickstart.md`
+8. `docs/common/github-server-auto-deploy.md`
+9. `docs/step1/contract-design.md`
+10. `docs/step1/sharedpayment-method-guide.md`
+11. `docs/step2-3/acceptance-manual.md`
+12. `docs/step2-3/step2-step3-acceptance.md`
+13. `docs/step4/step4-webhook-acceptance.md`
 
 `ARCHIVE（历史归档，不作为开发依据）`：
 
@@ -38,10 +40,12 @@
 6. `docs/common/operations-manual.md`：运营/运维操作手册
 7. `docs/common/deployment-manual.md`：部署与回滚手册
 8. `docs/common/backend-onboarding-guide.md`：后端新人快速上手
-9. `test/backend/README.md`：后端自动化回归说明
-10. `test/backend/TEST_REPORT.md`：最近一次后端回归报告
-11. `docs/common/vercel-github-auto-deploy.md`：`apps/*` 自动部署
-12. `docs/common/admin-console.md`：管理端功能与登录
+9. `docs/common/deploy-ubuntu-quickstart.md`：Ubuntu 部署速查
+10. `docs/common/github-server-auto-deploy.md`：跨电脑自动部署手册
+11. `test/backend/README.md`：后端自动化回归说明
+12. `test/backend/TEST_REPORT.md`：最近一次后端回归报告
+13. `docs/common/vercel-github-auto-deploy.md`：`apps/*` 自动部署
+14. `docs/common/admin-console.md`：管理端功能与登录
 
 Step 1（合约）：
 
@@ -89,3 +93,9 @@ Step 4（Webhook）：
 1. 新增后端自动化回归套件：`test/backend/full-suite.mjs`。
 2. 新增后端测试说明与产物：`test/backend/README.md`、`test/backend/TEST_REPORT.md`。
 3. 新增并扩写“最新总结 / 操作手册 / 部署手册 / 新人引导”四份文档。
+
+## 7. 2026-03-24 自动部署能力更新
+
+1. 新增服务器一键部署脚本：`scripts/ops/deploy-server.sh`。
+2. 新增 GitHub Actions 工作流：`.github/workflows/deploy-server.yml`。
+3. 新增跨电脑部署文档：`docs/common/github-server-auto-deploy.md`。

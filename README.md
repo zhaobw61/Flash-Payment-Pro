@@ -8,7 +8,9 @@
 
 ```bash
 corepack enable
-npm run install:all
+npm ci
+corepack pnpm -C apps/admin install --frozen-lockfile
+corepack pnpm -C apps/merchant install --frozen-lockfile
 ```
 
 说明：
@@ -150,6 +152,8 @@ npm run repair:auth-indexes
 - `docs/common/system-architecture.md`：系统架构与目录规划
 - `docs/common/cross-chain-refactor-plan.md`：跨链重构拆分步骤
 - `docs/common/cross-chain-progress.md`：跨链重构进度跟踪
+- `docs/common/deploy-ubuntu-quickstart.md`：Ubuntu 部署速查
+- `docs/common/github-server-auto-deploy.md`：GitHub 自动部署（跨电脑无缝）
 - `docs/step1/contract-design.md`：SharedPayment 合约设计
 - `docs/step1/sharedpayment-method-guide.md`：合约方法参数与示例
 - `docs/step2-3/api-spec.md`：开放 API 规范
