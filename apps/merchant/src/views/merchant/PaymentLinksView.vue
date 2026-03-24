@@ -2,6 +2,7 @@
 import { message, Modal } from "ant-design-vue";
 import { computed, onMounted, reactive, ref, watch } from "vue";
 import { merchantApi } from "#/api/core/merchant";
+import { copyTextSafe } from "#/utils/clipboard";
 import { fmtDate } from "#/utils/format";
 import CopyTextValue from "#/views/merchant/components/CopyTextValue.vue";
 import FormActionModal from "#/views/merchant/components/FormActionModal.vue";
@@ -185,8 +186,10 @@ async function enableLink(paymentLinkId) {
 }
 
 function copyText(text) {
-  navigator.clipboard.writeText(resolveBuyerUrl(text || ""));
-  message.success("已复制");
+  copyTextSafe(resolveBuyerUrl(text || "")).then((ok) => {
+    if (ok) message.success("已复制");
+    else message.error("复制失败，请手动复制");
+  });
 }
 
 function openDetail(record) {

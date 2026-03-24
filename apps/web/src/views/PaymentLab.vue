@@ -3,6 +3,7 @@ import axios from "axios";
 import QRCode from "qrcode";
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { useWalletStore } from "../stores/wallet";
+import { copyTextSafe } from "../utils/clipboard";
 
 const walletStore = useWalletStore();
 
@@ -260,7 +261,8 @@ async function createFixedLink() {
 async function copyText(value, label) {
   const text = String(value || "").trim();
   if (!text) throw new Error(`${label}为空`);
-  await navigator.clipboard.writeText(text);
+  const ok = await copyTextSafe(text);
+  if (!ok) throw new Error(`${label}复制失败，请手动复制`);
   pushLog("复制成功", { label, value: text });
 }
 

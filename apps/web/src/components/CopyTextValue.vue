@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref } from "vue";
+import { copyTextSafe } from "../utils/clipboard";
 
 const props = defineProps({
   value: { type: [String, Number], default: "" },
@@ -21,14 +22,14 @@ const displayValue = computed(() => {
 
 async function copyValue() {
   if (!textValue.value) return;
-  try {
-    await navigator.clipboard.writeText(textValue.value);
+  const ok = await copyTextSafe(textValue.value);
+  if (ok) {
     copied.value = true;
     if (copiedTimer) window.clearTimeout(copiedTimer);
     copiedTimer = window.setTimeout(() => {
       copied.value = false;
     }, 1200);
-  } catch {
+  } else {
     copied.value = false;
   }
 }

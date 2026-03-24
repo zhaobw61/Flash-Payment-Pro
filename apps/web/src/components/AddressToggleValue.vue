@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref, watch } from "vue";
+import { copyTextSafe } from "../utils/clipboard";
 import {
   isBase58TronAddress,
   isHexLikeTronAddress,
@@ -49,14 +50,14 @@ function toggleMode() {
 
 async function copyValue() {
   if (!displayValue.value || displayValue.value === props.emptyText) return;
-  try {
-    await navigator.clipboard.writeText(displayValue.value);
+  const ok = await copyTextSafe(displayValue.value);
+  if (ok) {
     copied.value = true;
     if (copiedTimer) window.clearTimeout(copiedTimer);
     copiedTimer = window.setTimeout(() => {
       copied.value = false;
     }, 1200);
-  } catch {
+  } else {
     copied.value = false;
   }
 }
