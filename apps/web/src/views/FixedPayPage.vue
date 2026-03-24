@@ -4,6 +4,7 @@ import QRCode from "qrcode";
 import { computed, onMounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { useToast } from "../composables/toast";
+import { normalizeApiBase } from "../utils/api-base";
 
 const route = useRoute();
 const toast = useToast();
@@ -13,7 +14,9 @@ const linkInfo = ref(null);
 const qrDataUrl = ref("");
 
 const paymentLinkId = computed(() => String(route.params.paymentLinkId || ""));
-const apiBase = computed(() => String(route.query.apiBase || "http://localhost:3000").replace(/\/+$/, ""));
+const apiBase = computed(() =>
+  normalizeApiBase(route.query.apiBase || import.meta.env.VITE_API_BASE_URL, "http://localhost:3000"),
+);
 const paymentChain = computed(() => String(linkInfo.value?.chain || "").trim().toLowerCase() || "tron");
 const paymentNetwork = computed(() => String(linkInfo.value?.network || "").trim());
 const paymentChainLabel = computed(() => `${paymentChain.value}${paymentNetwork.value ? ` / ${paymentNetwork.value}` : ""}`);

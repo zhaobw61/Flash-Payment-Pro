@@ -2,6 +2,7 @@
 import axios from "axios";
 import { computed, onMounted, reactive, ref, watch } from "vue";
 import { useRoute } from "vue-router";
+import { normalizeApiBase } from "../utils/api-base";
 
 const route = useRoute();
 const open = ref(false);
@@ -15,7 +16,7 @@ const support = reactive({
 });
 
 const apiBase = computed(() =>
-  String(route.query.apiBase || import.meta.env.VITE_API_BASE_URL || "http://localhost:3000").replace(/\/+$/, ""),
+  normalizeApiBase(route.query.apiBase || import.meta.env.VITE_API_BASE_URL, "http://localhost:3000"),
 );
 
 async function loadSupport() {

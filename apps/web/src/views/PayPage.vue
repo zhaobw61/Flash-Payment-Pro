@@ -7,6 +7,7 @@ import { SHARED_PAYMENT_ABI } from "../constants/sharedPaymentAbi";
 import { TRC20_ABI } from "../constants/trc20Abi";
 import { useToast } from "../composables/toast";
 import { useWalletStore } from "../stores/wallet";
+import { normalizeApiBase } from "../utils/api-base";
 
 const route = useRoute();
 const toast = useToast();
@@ -30,7 +31,9 @@ const statusHint = ref("");
 const payerAddress = ref("");
 
 const query = computed(() => route.query || {});
-const apiBase = computed(() => String(route.query.apiBase || "http://localhost:3000").replace(/\/+$/, ""));
+const apiBase = computed(() =>
+  normalizeApiBase(route.query.apiBase || import.meta.env.VITE_API_BASE_URL, "http://localhost:3000"),
+);
 const paymentUrl = computed(() => window.location.href);
 const paidDone = computed(() => pollInfo.value.serialUsed || pollInfo.value.txSuccess);
 const autoPay = computed(() => String(query.value.autoPay || "1").trim() !== "0");
