@@ -583,6 +583,7 @@ body {
   backdrop-filter: blur(8px);
   box-shadow: 0 12px 34px rgba(15, 23, 42, 0.08);
   padding: 14px 16px;
+  position: relative;
 }
 
 .app-header-row {
@@ -2150,8 +2151,7 @@ body {
 }
 
 .mobile-menu-trigger,
-.mobile-nav-panel,
-.mobile-drawer-backdrop {
+.mobile-nav-panel {
   display: none;
 }
 
@@ -2190,29 +2190,23 @@ body {
 }
 
 .mobile-nav-panel {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 10px);
+  z-index: 120;
+}
+
+.mobile-menu-sheet {
   display: grid;
   gap: 18px;
-}
-
-.mobile-drawer-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 120;
-  background: rgba(2, 8, 20, 0.68);
-  backdrop-filter: blur(10px);
-}
-
-.mobile-drawer {
-  margin-left: auto;
-  width: min(88vw, 380px);
-  height: 100vh;
-  padding: 22px 18px 26px;
+  padding: 18px 16px 16px;
   background:
     radial-gradient(circle at top left, rgba(0, 245, 160, 0.12), transparent 34%),
     linear-gradient(180deg, rgba(5, 12, 24, 0.98), rgba(3, 8, 18, 0.98));
-  border-left: 1px solid rgba(148, 163, 184, 0.18);
-  box-shadow: -20px 0 50px rgba(0, 0, 0, 0.34);
-  overflow-y: auto;
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  border-radius: 18px;
+  box-shadow: 0 24px 50px rgba(0, 0, 0, 0.34);
 }
 
 .mobile-drawer-head {
@@ -2892,7 +2886,7 @@ body {
     margin-left: auto;
   }
 
-  .mobile-drawer-backdrop {
+  .mobile-nav-panel {
     display: block;
   }
 
@@ -3138,10 +3132,12 @@ body {
     border-radius: 14px;
   }
 
-  .mobile-drawer {
-    width: 100%;
-    max-width: none;
-    padding: 20px 16px 24px;
+  .mobile-nav-panel {
+    top: calc(100% + 8px);
+  }
+
+  .mobile-menu-sheet {
+    padding: 16px 14px 14px;
   }
 
   .app-shell .app-brand {

@@ -94,9 +94,6 @@ onMounted(() => {
 onBeforeUnmount(() => {
   walletStore.stopAutoSync();
   window.removeEventListener("scroll", onWindowScroll);
-  if (typeof document !== "undefined") {
-    document.body.style.overflow = "";
-  }
 });
 
 watch(
@@ -106,10 +103,6 @@ watch(
   },
 );
 
-watch(mobileMenuOpen, (open) => {
-  if (typeof document === "undefined") return;
-  document.body.style.overflow = open ? "hidden" : "";
-});
 </script>
 
 <template>
@@ -192,8 +185,8 @@ watch(mobileMenuOpen, (open) => {
           </button>
         </div>
 
-        <div v-if="mobileMenuOpen" class="mobile-drawer-backdrop" @click="mobileMenuOpen = false">
-          <aside class="mobile-drawer" @click.stop>
+        <div v-if="mobileMenuOpen" class="mobile-nav-panel">
+          <div class="mobile-menu-sheet">
             <div class="mobile-drawer-head">
               <div>
                 <p class="mobile-drawer-kicker">FLASH MENU</p>
@@ -202,61 +195,59 @@ watch(mobileMenuOpen, (open) => {
               <button type="button" class="mobile-drawer-close" @click="mobileMenuOpen = false">×</button>
             </div>
 
-            <div class="mobile-nav-panel">
-              <nav class="mobile-nav-list">
-                <RouterLink
-                  v-for="item in navLinks"
-                  :key="`mobile-${item.label}`"
-                  class="mobile-nav-link"
-                  :to="item.to"
-                >
-                  {{ item.label }}
-                </RouterLink>
-                <RouterLink
-                  v-for="item in developerMenu"
-                  :key="`mobile-doc-${item.label}`"
-                  class="mobile-nav-link mobile-nav-link-soft"
-                  :to="item.to"
-                >
-                  {{ item.label }}
-                </RouterLink>
-              </nav>
+            <nav class="mobile-nav-list">
+              <RouterLink
+                v-for="item in navLinks"
+                :key="`mobile-${item.label}`"
+                class="mobile-nav-link"
+                :to="item.to"
+              >
+                {{ item.label }}
+              </RouterLink>
+              <RouterLink
+                v-for="item in developerMenu"
+                :key="`mobile-doc-${item.label}`"
+                class="mobile-nav-link mobile-nav-link-soft"
+                :to="item.to"
+              >
+                {{ item.label }}
+              </RouterLink>
+            </nav>
 
-              <div class="mobile-nav-actions">
-                <span class="lang-pill">🌐 中文</span>
-                <details class="chain-menu">
-                  <summary class="network-pill">
-                    <span class="network-dot">⛓</span>
-                    <span>{{ walletStore.currentChainLabel }}</span>
-                    <span class="caret">▾</span>
-                  </summary>
-                  <div class="dev-menu-panel chain-menu-panel">
-                    <button
-                      v-for="item in walletStore.chains"
-                      :key="`mobile-chain-${item.key}`"
-                      type="button"
-                      class="dev-menu-item chain-menu-item"
-                      :class="walletStore.selectedChainKey === item.key ? 'is-active' : ''"
-                      @click="walletStore.setSelectedChain(item.key)"
-                    >
-                      {{ item.label }}
-                    </button>
-                  </div>
-                </details>
-                <button type="button" class="control-pill" @click="handleHistoryAction">
-                  {{ historyButtonLabel }}
-                </button>
-                <button
-                  type="button"
-                  class="wallet-pill-big"
-                  :class="walletStore.connected ? 'is-connected' : ''"
-                  @click="handleWalletAction"
-                >
-                  {{ walletButtonLabel }}
-                </button>
-              </div>
+            <div class="mobile-nav-actions">
+              <span class="lang-pill">🌐 中文</span>
+              <details class="chain-menu">
+                <summary class="network-pill">
+                  <span class="network-dot">⛓</span>
+                  <span>{{ walletStore.currentChainLabel }}</span>
+                  <span class="caret">▾</span>
+                </summary>
+                <div class="dev-menu-panel chain-menu-panel">
+                  <button
+                    v-for="item in walletStore.chains"
+                    :key="`mobile-chain-${item.key}`"
+                    type="button"
+                    class="dev-menu-item chain-menu-item"
+                    :class="walletStore.selectedChainKey === item.key ? 'is-active' : ''"
+                    @click="walletStore.setSelectedChain(item.key)"
+                  >
+                    {{ item.label }}
+                  </button>
+                </div>
+              </details>
+              <button type="button" class="control-pill" @click="handleHistoryAction">
+                {{ historyButtonLabel }}
+              </button>
+              <button
+                type="button"
+                class="wallet-pill-big"
+                :class="walletStore.connected ? 'is-connected' : ''"
+                @click="handleWalletAction"
+              >
+                {{ walletButtonLabel }}
+              </button>
             </div>
-          </aside>
+          </div>
         </div>
       </div>
     </header>
