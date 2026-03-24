@@ -1,7 +1,8 @@
 <script setup>
 import { computed } from "vue";
+import { normalizeApiBase } from "../utils/api-base";
 
-const apiBase = import.meta.env.VITE_API_BASE_URL || "http://localhost:3000";
+const apiBase = normalizeApiBase(import.meta.env.VITE_API_BASE_URL, "http://localhost:3000");
 const sampleChain = "tron";
 const defaultNetwork = import.meta.env.VITE_DEFAULT_NETWORK || "nile";
 const sampleMerchantWallet = "TKdQiH76JBQuUnhA8Ak8D8w2YWhR7xeWdj";

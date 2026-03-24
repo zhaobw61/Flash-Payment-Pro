@@ -3,9 +3,10 @@ import axios from "axios";
 import { computed, onMounted, ref } from "vue";
 import { RouterLink } from "vue-router";
 import { useWalletStore } from "../stores/wallet";
+import { normalizeApiBase } from "../utils/api-base";
 
 const walletStore = useWalletStore();
-const apiBase = import.meta.env.VITE_API_BASE_URL || "http://localhost:3000";
+const apiBase = normalizeApiBase(import.meta.env.VITE_API_BASE_URL, "http://localhost:3000");
 const runtimeLoading = ref(false);
 const runtimeError = ref("");
 const runtimeItems = ref([]);

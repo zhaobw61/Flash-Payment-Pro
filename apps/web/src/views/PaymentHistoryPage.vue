@@ -5,6 +5,7 @@ import { RouterLink } from "vue-router";
 import AddressToggleValue from "../components/AddressToggleValue.vue";
 import CopyTextValue from "../components/CopyTextValue.vue";
 import { useWalletStore } from "../stores/wallet";
+import { normalizeApiBase } from "../utils/api-base";
 import { buildTronAddressCandidates } from "../utils/tron-address";
 
 const walletStore = useWalletStore();
@@ -19,6 +20,7 @@ const history = computed(() => mapHistoryItems(remoteHistory.value));
 const walletLabel = computed(() => walletStore.shortAddress || "未连接钱包");
 const activeChain = computed(() => walletStore.currentChainScope);
 const activeChainLabel = computed(() => walletStore.currentChainLabel || "Tron");
+const apiBase = normalizeApiBase(import.meta.env.VITE_API_BASE_URL, "http://localhost:3000");
 
 function buildTokenCandidatesByChain(value, chainScope) {
   const raw = String(value || "").trim();
@@ -107,7 +109,6 @@ async function loadHistory(forceSign = false) {
   loadError.value = "";
   try {
     authState.value = "signing";
-    const apiBase = import.meta.env.VITE_API_BASE_URL || "http://localhost:3000";
     const challengeResp = await axios.post(`${apiBase}/api/public/payments/history/challenge`, {
       walletAddress: walletStore.address,
       chain: activeChain.value.chain,
@@ -145,7 +146,6 @@ async function loadHistory(forceSign = false) {
 
 async function loadTokenOptions() {
   try {
-    const apiBase = import.meta.env.VITE_API_BASE_URL || "http://localhost:3000";
     const { data } = await axios.get(`${apiBase}/api/system/tokens`, {
       timeout: 10000,
       params: {
