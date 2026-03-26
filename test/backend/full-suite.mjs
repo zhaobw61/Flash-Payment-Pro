@@ -1,8 +1,8 @@
 import { spawn } from "node:child_process";
 import { writeFile, mkdir } from "node:fs/promises";
+import { createRequire } from "node:module";
 import path from "node:path";
 import process from "node:process";
-import TronWeb from "tronweb";
 import { env } from "../../services/api/src/config/env.js";
 
 const ROOT = process.cwd();
@@ -22,6 +22,43 @@ const checks = [];
 
 let apiProc = null;
 let scannerProc = null;
+
+const require = createRequire(import.meta.url);
+let TronWeb = null;
+
+async function loadTronWeb() {
+  if (TronWeb) return TronWeb;
+  try {
+    const mod = await import("tronweb");
+    TronWeb = mod?.default || mod?.TronWeb || mod;
+    return TronWeb;
+  } catch {
+    const localPath = require.resolve("tronweb", {
+      paths: [path.join(ROOT, "services/api/node_modules"), path.join(ROOT, "node_modules")],
+    });
+    const cjs = require(localPath);
+    TronWeb = cjs?.default || cjs?.TronWeb || cjs;
+    return TronWeb;
+  }
+}
+
+function createTronClient(TronWebLib, fullHost) {
+  if (typeof TronWebLib?.TronWeb === "function") {
+    return new TronWebLib.TronWeb({ fullHost });
+  }
+  if (typeof TronWebLib === "function") {
+    return new TronWebLib({ fullHost });
+  }
+  throw new Error("tronweb constructor is unavailable");
+}
+
+function generateTronAccount(TronWebLib) {
+  const utils = TronWebLib?.utils || TronWebLib?.TronWeb?.utils;
+  if (!utils?.accounts?.generateAccount) {
+    throw new Error("tronweb utils.accounts.generateAccount is unavailable");
+  }
+  return utils.accounts.generateAccount();
+}
 
 function nowIso() {
   return new Date().toISOString();
@@ -176,13 +213,14 @@ async function stopService(proc) {
 
 async function runSuite() {
   await mkdir(REPORT_DIR, { recursive: true });
+  const TronWebLib = await loadTronWeb();
 
   apiProc = spawnService("api", "services/api/src/server.js");
   await waitForHealth();
   scannerProc = spawnService("scanner", "services/api/src/scanner.js");
 
   const seed = Date.now();
-  const tronAccount = TronWeb.utils.accounts.generateAccount();
+  const tronAccount = generateTronAccount(TronWebLib);
   const merchantWallet = tronAccount.address.base58;
   const chain = "tron";
 
@@ -214,6 +252,7 @@ async function runSuite() {
   });
 
   const selectedToken = tokenOptions.find((item) => String(item.code || "").toUpperCase() === "USDT") || tokenOptions[0];
+  const selectedNativeToken = tokenOptions.find((item) => Boolean(item?.isNative)) || tokenOptions[0];
 
   await ensureOk("auth.challenge-login", async () => {
     const challengeResp = await requestJson("POST", "/api/auth/challenge", {
@@ -223,7 +262,7 @@ async function runSuite() {
     ensureHttpStatus(challengeResp, "POST /api/auth/challenge");
     const challengeData = ensureBusinessOk(challengeResp.json, "POST /api/auth/challenge");
 
-    const tronWeb = new TronWeb.TronWeb({ fullHost: String(scoped?.rpcUrl || "https://api.nileex.io") });
+    const tronWeb = createTronClient(TronWebLib, String(scoped?.rpcUrl || "https://api.nileex.io"));
     const signature = await tronWeb.trx.signMessageV2(challengeData.challenge, tronAccount.privateKey);
 
     const loginResp = await requestJson("POST", "/api/auth/login", {
@@ -397,6 +436,127 @@ async function runSuite() {
     return { paymentLinkId: paymentLink.paymentLinkId };
   });
 
+  const flexiblePaymentLink = await ensureOk("merchant.payment-link.flexible.create", async () => {
+    const response = await requestJson("POST", "/api/payment-links", {
+      headers: merchantHeaders,
+      body: {
+        projectId: project.projectId,
+        projectIds: [project.projectId],
+        mode: "flexible",
+        name: `autotest-flex-link-${unique}`,
+      },
+    });
+    ensureHttpStatus(response, "POST /api/payment-links (flexible)");
+    const data = ensureBusinessOk(response.json, "POST /api/payment-links (flexible)");
+    if (!data?.paymentLinkId) throw new Error("flexible paymentLinkId missing");
+    if (String(data?.mode || "") !== "flexible") throw new Error("flexible payment link mode mismatch");
+    return data;
+  });
+
+  await ensureOk("merchant.payment-link.flexible.query-and-order", async () => {
+    const [pubResp, detailResp, updateResp] = await Promise.all([
+      requestJson("GET", `/api/public/payment-links/${flexiblePaymentLink.paymentLinkId}`),
+      requestJson("GET", `/api/payment-links/${flexiblePaymentLink.paymentLinkId}`, { headers: merchantHeaders }),
+      requestJson("PATCH", `/api/payment-links/${flexiblePaymentLink.paymentLinkId}`, {
+        headers: merchantHeaders,
+        body: {
+          name: `autotest-flex-link-updated-${unique}`,
+          projectId: project.projectId,
+          projectIds: [project.projectId],
+        },
+      }),
+    ]);
+
+    ensureHttpStatus(pubResp, "GET /api/public/payment-links/:id (flexible)");
+    ensureHttpStatus(detailResp, "GET /api/payment-links/:id (flexible)");
+    ensureHttpStatus(updateResp, "PATCH /api/payment-links/:id (flexible)");
+
+    const publicData = ensureBusinessOk(pubResp.json, "GET /api/public/payment-links/:id (flexible)");
+    const detailData = ensureBusinessOk(detailResp.json, "GET /api/payment-links/:id (flexible)");
+    const updateData = ensureBusinessOk(updateResp.json, "PATCH /api/payment-links/:id (flexible)");
+
+    if (String(publicData?.mode || "") !== "flexible") throw new Error("public flexible mode mismatch");
+    if (!Array.isArray(publicData?.projectOptions) || publicData.projectOptions.length === 0) {
+      throw new Error("flexible projectOptions missing");
+    }
+    if (String(detailData?.mode || "") !== "flexible") throw new Error("merchant flexible detail mode mismatch");
+    if (String(updateData?.name || "").indexOf("autotest-flex-link-updated-") !== 0) {
+      throw new Error("flexible payment link update failed");
+    }
+
+    const primaryScope = publicData.projectOptions[0];
+    const optionTokens = Array.isArray(primaryScope?.tokenOptions) ? primaryScope.tokenOptions : [];
+    if (optionTokens.length === 0) throw new Error("flexible token options missing");
+
+    const dynamicToken = optionTokens.find((item) => !item?.isNative) || optionTokens[0];
+    const nativeToken = optionTokens.find((item) => item?.isNative) || dynamicToken;
+
+    const createDynamicResp = await requestJson("POST", `/api/public/payment-links/${flexiblePaymentLink.paymentLinkId}/orders`, {
+      headers: createHeaders(),
+      body: {
+        projectId: primaryScope.projectId,
+        chain: primaryScope.chain,
+        network: primaryScope.network,
+        token: dynamicToken.code,
+        tokenAddress: dynamicToken.contractAddress || undefined,
+        amount: "2.25",
+      },
+    });
+    ensureHttpStatus(createDynamicResp, "POST /api/public/payment-links/:id/orders (flexible dynamic)");
+    const dynamicOrder = ensureBusinessOk(
+      createDynamicResp.json,
+      "POST /api/public/payment-links/:id/orders (flexible dynamic)",
+    );
+    if (!dynamicOrder?.orderId) throw new Error("flexible dynamic orderId missing");
+    if (String(dynamicOrder?.mode || "") !== "flexible") throw new Error("flexible dynamic order mode mismatch");
+    if (String(dynamicOrder?.projectId || "") !== String(primaryScope.projectId || "")) {
+      throw new Error("flexible dynamic order project mismatch");
+    }
+
+    const createNativeResp = await requestJson("POST", `/api/public/payment-links/${flexiblePaymentLink.paymentLinkId}/orders`, {
+      headers: createHeaders(),
+      body: {
+        projectId: primaryScope.projectId,
+        chain: primaryScope.chain,
+        network: primaryScope.network,
+        token: nativeToken.code || selectedNativeToken.code,
+        tokenAddress: nativeToken.contractAddress || selectedNativeToken.contractAddress || undefined,
+        amount: "0.75",
+      },
+    });
+    ensureHttpStatus(createNativeResp, "POST /api/public/payment-links/:id/orders (flexible native)");
+    const nativeOrder = ensureBusinessOk(
+      createNativeResp.json,
+      "POST /api/public/payment-links/:id/orders (flexible native)",
+    );
+    if (!nativeOrder?.orderId) throw new Error("flexible native orderId missing");
+
+    const invalidAmountResp = await requestJson("POST", `/api/public/payment-links/${flexiblePaymentLink.paymentLinkId}/orders`, {
+      headers: createHeaders(),
+      body: {
+        projectId: primaryScope.projectId,
+        chain: primaryScope.chain,
+        network: primaryScope.network,
+        token: dynamicToken.code,
+        tokenAddress: dynamicToken.contractAddress || undefined,
+      },
+    });
+    ensureHttpStatus(invalidAmountResp, "POST /api/public/payment-links/:id/orders (flexible invalid amount)", 400);
+    if (Number(invalidAmountResp?.json?.code) !== 3006) {
+      throw new Error(`flexible invalid amount expected code=3006, got=${invalidAmountResp?.json?.code}`);
+    }
+
+    return {
+      paymentLinkId: flexiblePaymentLink.paymentLinkId,
+      projectId: primaryScope.projectId,
+      dynamicToken: dynamicToken.code,
+      nativeToken: nativeToken.code || selectedNativeToken.code,
+      dynamicOrderId: dynamicOrder.orderId,
+      nativeOrderId: nativeOrder.orderId,
+      invalidAmountCode: invalidAmountResp?.json?.code,
+    };
+  });
+
   await ensureOk("merchant.payments", async () => {
     const listResp = await requestJson("GET", "/api/payments?page=1&pageSize=20", { headers: merchantHeaders });
     ensureHttpStatus(listResp, "GET /api/payments");
@@ -469,7 +629,7 @@ async function runSuite() {
     ensureHttpStatus(challengeResp, "POST /api/public/payments/history/challenge");
     const challengeData = ensureBusinessOk(challengeResp.json, "POST /api/public/payments/history/challenge");
 
-    const tronWeb = new TronWeb.TronWeb({ fullHost: String(scoped?.rpcUrl || "https://api.nileex.io") });
+    const tronWeb = createTronClient(TronWebLib, String(scoped?.rpcUrl || "https://api.nileex.io"));
     const signature = await tronWeb.trx.signMessageV2(challengeData.challenge, tronAccount.privateKey);
 
     const queryResp = await requestJson("POST", "/api/public/payments/history/query", {

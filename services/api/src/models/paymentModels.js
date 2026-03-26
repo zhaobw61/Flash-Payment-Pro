@@ -72,6 +72,8 @@ const paymentLinkSchema = new Schema(
     tokenDecimals: { type: Number, required: true },
     /** 支付模式（fixed）。 */
     mode: { type: String, default: "fixed" },
+    /** 可用项目ID集合（用于可选链路支付场景）。 */
+    projectIds: { type: [String], default: [] },
     /** 支付后跳转地址。 */
     redirect: { type: String, default: "" },
     /** 品牌名。 */
@@ -90,6 +92,8 @@ const paymentLinkSchema = new Schema(
     checkoutUrl: { type: String, default: "" },
     /** 创建时间（ISO 字符串）。 */
     createdAt: { type: String, required: true },
+    /** 更新时间（ISO 字符串）。 */
+    updatedAt: { type: String, default: "" },
   },
   BASE_SCHEMA_OPTIONS,
 );

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, h, onMounted, reactive, ref, watch } from 'vue';
-import { Button, Space, Tag, message } from 'ant-design-vue';
+import { Tag, message } from 'ant-design-vue';
 
 import { adminApi } from '#/api';
 import { SHARED_PAYMENT_ABI } from '#/constants/sharedPaymentAbi';
@@ -582,47 +582,7 @@ const columns = [
   {
     title: '操作',
     key: 'action',
-    width: 440,
-    customRender: ({ record }: any) =>
-      h(Space, {}, () => [
-        h(
-          Button,
-          {
-            size: 'small',
-            onClick: () => openMerchantDetail(record),
-          },
-          () => '详情',
-        ),
-        h(
-          Button,
-          {
-            size: 'small',
-            type: 'primary',
-            ghost: true,
-            onClick: () => openProjectLimitModal(record),
-          },
-          () => '项目上限',
-        ),
-        h(
-          Button,
-          {
-            size: 'small',
-            onClick: () => openFeeModal(record),
-          },
-          () => '商户费率',
-        ),
-        h(
-          Button,
-          {
-            size: 'small',
-            danger: String(record?.status || '') === 'active',
-            type: String(record?.status || '') === 'active' ? 'default' : 'primary',
-            ghost: String(record?.status || '') !== 'active',
-            onClick: () => toggleMerchantStatus(record),
-          },
-          () => (String(record?.status || '') === 'active' ? '禁用商户' : '启用商户'),
-        ),
-      ]),
+    width: 160,
   },
 ];
 
@@ -688,7 +648,25 @@ onMounted(async () => {
           onChange: (page:number, pageSize:number) => { query.page = page; query.pageSize = pageSize; fetchList(); },
         }"
         :scroll="{ x: 1460 }"
-      />
+      >
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.key === 'action'">
+            <a-dropdown trigger="click">
+              <a-button size="small">操作</a-button>
+              <template #overlay>
+                <a-menu>
+                  <a-menu-item key="detail" @click="openMerchantDetail(record)">详情</a-menu-item>
+                  <a-menu-item key="limit" @click="openProjectLimitModal(record)">项目上限</a-menu-item>
+                  <a-menu-item key="fee" @click="openFeeModal(record)">商户费率</a-menu-item>
+                  <a-menu-item key="toggle" @click="toggleMerchantStatus(record)">
+                    {{ String(record?.status || '') === 'active' ? '禁用商户' : '启用商户' }}
+                  </a-menu-item>
+                </a-menu>
+              </template>
+            </a-dropdown>
+          </template>
+        </template>
+      </a-table>
     </QueryTableSection>
 
     <FormActionModal

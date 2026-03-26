@@ -13,7 +13,7 @@
     "contracts/*"
   ],
   "scripts": {
-    "install:all": "npm ci && corepack pnpm -C apps/admin install --frozen-lockfile && corepack pnpm -C apps/merchant install --frozen-lockfile",
+    "install:all": "corepack pnpm -C services/api install && corepack pnpm -C apps/web install && corepack pnpm -C contracts/tron install && corepack pnpm -C apps/admin install --frozen-lockfile && corepack pnpm -C apps/merchant install --frozen-lockfile",
     "dev": "node scripts/dev-runner.mjs all",
     "dev:all": "node scripts/dev-runner.mjs all",
     "dev:core": "node scripts/dev-runner.mjs core",
@@ -47,6 +47,7 @@
     "check:contracts": "npm run check -w @flash-payment/contracts-tron",
     "check:all": "npm run check:api && npm run check:web && npm run check:merchant && npm run check:admin && npm run check:contracts",
     "test:backend": "node test/backend/full-suite.mjs",
+    "test:backend:webhook-types": "node test/backend/webhook-payment-types.mjs",
     "sync:tron-artifacts": "node scripts/sync-tron-artifacts.mjs",
     "deploy:shared-contract": "node contracts/tron/scripts/deploySharedContract.js",
     "verify:shared-contract": "node contracts/tron/scripts/verifyDeploymentConfig.js",

@@ -166,8 +166,8 @@ function inferOrderPaymentUrl(record = {}) {
   const explicit = String(record.paymentUrl || "").trim();
   if (explicit) return resolveBuyerUrl(explicit);
   const serialNo = String(record.merchantOrderNo || "").trim();
-  const fixedMatch = serialNo.match(/^FL-(plink_[A-Za-z0-9]+)-\d+-\d+$/);
-  if (fixedMatch?.[1]) return resolveBuyerUrl(`/fixed-pay/${fixedMatch[1]}`);
+  const linkMatch = serialNo.match(/^[A-Z]{2}-(plink_[A-Za-z0-9]+)-\d+-\d+$/);
+  if (linkMatch?.[1]) return resolveBuyerUrl(`/fixed-pay/${linkMatch[1]}`);
   return "-";
 }
 
@@ -340,10 +340,15 @@ watch(
               {{ fmtDate(record.createdAt) }}
             </template>
             <template v-else-if="column.key === 'actions'">
-              <a-space>
-                <a-button size="small" @click="openOrderDetail(record)">详情</a-button>
-                <a-button size="small" @click="refreshStatus(record.orderId)">刷新状态</a-button>
-              </a-space>
+              <a-dropdown trigger="click">
+                <a-button size="small">操作</a-button>
+                <template #overlay>
+                  <a-menu>
+                    <a-menu-item key="detail" @click="openOrderDetail(record)">详情</a-menu-item>
+                    <a-menu-item key="refresh" @click="refreshStatus(record.orderId)">刷新状态</a-menu-item>
+                  </a-menu>
+                </template>
+              </a-dropdown>
             </template>
           </template>
         </a-table>

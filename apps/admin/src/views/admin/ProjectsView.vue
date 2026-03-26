@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, h, onMounted, reactive, ref } from 'vue';
-import { Button, Space, Tag } from 'ant-design-vue';
+import { Tag } from 'ant-design-vue';
 import { adminApi } from '#/api';
 import QueryTableSection from './components/QueryTableSection.vue';
 import JsonDetailModal from './components/JsonDetailModal.vue';
@@ -52,42 +52,7 @@ const columns = [
   {
     title: '操作',
     key: 'action',
-    width: 220,
-    customRender: ({ record }: any) =>
-      h(Space, {}, () => [
-        h(
-          Button,
-          { size: 'small', onClick: () => viewDetail(record) },
-          () => '详情',
-        ),
-        h(
-          Button,
-          {
-            size: 'small',
-            type: 'primary',
-            ghost: true,
-            disabled: record.status === 'active',
-            onClick: async () => {
-              await adminApi.enableProject(record.projectId);
-              await fetchList();
-            },
-          },
-          () => '启用',
-        ),
-        h(
-          Button,
-          {
-            size: 'small',
-            danger: true,
-            disabled: record.status === 'disabled',
-            onClick: async () => {
-              await adminApi.disableProject(record.projectId);
-              await fetchList();
-            },
-          },
-          () => '禁用',
-        ),
-      ]),
+    width: 140,
   },
 ];
 
@@ -125,6 +90,18 @@ async function fetchList() {
   } finally {
     loading.value = false;
   }
+}
+
+async function enableProjectItem(record: any) {
+  if (!record?.projectId || record?.status === 'active') return;
+  await adminApi.enableProject(record.projectId);
+  await fetchList();
+}
+
+async function disableProjectItem(record: any) {
+  if (!record?.projectId || record?.status === 'disabled') return;
+  await adminApi.disableProject(record.projectId);
+  await fetchList();
 }
 
 async function loadChainOptions() {
@@ -198,6 +175,18 @@ onMounted(loadChainOptions);
           </template>
           <template v-else-if="column.dataIndex === 'network'">
             <a-tag color="purple">{{ String(record.network || '-').toUpperCase() }}</a-tag>
+          </template>
+          <template v-else-if="column.key === 'action'">
+            <a-dropdown trigger="click">
+              <a-button size="small">操作</a-button>
+              <template #overlay>
+                <a-menu>
+                  <a-menu-item key="detail" @click="viewDetail(record)">详情</a-menu-item>
+                  <a-menu-item key="enable" :disabled="record.status === 'active'" @click="enableProjectItem(record)">启用</a-menu-item>
+                  <a-menu-item key="disable" :disabled="record.status === 'disabled'" @click="disableProjectItem(record)">禁用</a-menu-item>
+                </a-menu>
+              </template>
+            </a-dropdown>
           </template>
         </template>
       </a-table>

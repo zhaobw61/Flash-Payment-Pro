@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { h, onMounted, reactive, ref } from 'vue';
-import { Button, Space, Tag, message } from 'ant-design-vue';
+import { Tag, message } from 'ant-design-vue';
 
 import { adminApi } from '#/api';
 import JsonDetailModal from './components/JsonDetailModal.vue';
@@ -49,44 +49,7 @@ const columns = [
   {
     title: '操作',
     key: 'action',
-    width: 220,
-    customRender: ({ record }: any) =>
-      h(Space, {}, () => [
-        h(
-          Button,
-          { size: 'small', onClick: () => viewDetail(record) },
-          () => '详情',
-        ),
-        h(
-          Button,
-          {
-            size: 'small',
-            type: 'primary',
-            ghost: true,
-            disabled: record.status === 'active',
-            onClick: async () => {
-              await adminApi.enablePaymentLink(record.paymentLinkId);
-              message.success('收款码已启用');
-              await fetchList();
-            },
-          },
-          () => '启用',
-        ),
-        h(
-          Button,
-          {
-            size: 'small',
-            danger: true,
-            disabled: record.status === 'disabled',
-            onClick: async () => {
-              await adminApi.disablePaymentLink(record.paymentLinkId);
-              message.success('收款码已禁用');
-              await fetchList();
-            },
-          },
-          () => '禁用',
-        ),
-      ]),
+    width: 140,
   },
 ];
 
@@ -138,6 +101,20 @@ async function fetchList() {
   }
 }
 
+async function enableLink(record: any) {
+  if (!record?.paymentLinkId || record?.status === 'active') return;
+  await adminApi.enablePaymentLink(record.paymentLinkId);
+  message.success('收款码已启用');
+  await fetchList();
+}
+
+async function disableLink(record: any) {
+  if (!record?.paymentLinkId || record?.status === 'disabled') return;
+  await adminApi.disablePaymentLink(record.paymentLinkId);
+  message.success('收款码已禁用');
+  await fetchList();
+}
+
 function resetQuery() {
   query.merchantId = '';
   query.projectId = '';
@@ -184,7 +161,22 @@ onMounted(fetchList);
           onChange: (page:number, pageSize:number) => { query.page = page; query.pageSize = pageSize; fetchList(); },
         }"
         :scroll="{ x: 1400 }"
-      />
+      >
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.key === 'action'">
+            <a-dropdown trigger="click">
+              <a-button size="small">操作</a-button>
+              <template #overlay>
+                <a-menu>
+                  <a-menu-item key="detail" @click="viewDetail(record)">详情</a-menu-item>
+                  <a-menu-item key="enable" :disabled="record.status === 'active'" @click="enableLink(record)">启用</a-menu-item>
+                  <a-menu-item key="disable" :disabled="record.status === 'disabled'" @click="disableLink(record)">禁用</a-menu-item>
+                </a-menu>
+              </template>
+            </a-dropdown>
+          </template>
+        </template>
+      </a-table>
     </QueryTableSection>
 
     <JsonDetailModal v-model:open="detailOpen" title="收款码详情" :value="currentDetail" />

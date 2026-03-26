@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { h, onMounted, reactive, ref } from 'vue';
-import { Button, Space, message } from 'ant-design-vue';
+import { onMounted, reactive, ref } from 'vue';
+import { message } from 'ant-design-vue';
 import { adminApi } from '#/api';
 import QueryTableSection from './components/QueryTableSection.vue';
 import JsonDetailModal from './components/JsonDetailModal.vue';
@@ -31,33 +31,7 @@ const columns = [
   {
     title: '操作',
     key: 'action',
-    width: 180,
-    customRender: ({ record }: any) =>
-      h(Space, {}, () => [
-        h(
-          Button,
-          {
-            size: 'small',
-            onClick: () => openDetail(record),
-          },
-          () => '详情',
-        ),
-        h(
-          Button,
-          {
-            size: 'small',
-            type: 'primary',
-            ghost: true,
-            disabled: !['failed', 'retrying'].includes(String(record?.status || '')),
-            onClick: async () => {
-              await adminApi.retryWebhookDelivery(record.deliveryId);
-              message.success('已触发重试');
-              await fetchList();
-            },
-          },
-          () => '重试',
-        ),
-      ]),
+    width: 140,
   },
 ];
 
@@ -75,6 +49,13 @@ async function fetchList() {
 function openDetail(record: any) {
   currentDetail.value = record;
   detailOpen.value = true;
+}
+
+async function retryDelivery(record: any) {
+  if (!record?.deliveryId || !['failed', 'retrying'].includes(String(record?.status || ''))) return;
+  await adminApi.retryWebhookDelivery(record.deliveryId);
+  message.success('已触发重试');
+  await fetchList();
 }
 
 onMounted(fetchList);
@@ -119,6 +100,23 @@ onMounted(fetchList);
         <template #bodyCell="{ column, record }">
           <template v-if="['deliveryId', 'projectId'].includes(String(column.dataIndex || ''))">
             <CopyTextValue :value="record[column.dataIndex]" />
+          </template>
+          <template v-else-if="column.key === 'action'">
+            <a-dropdown trigger="click">
+              <a-button size="small">操作</a-button>
+              <template #overlay>
+                <a-menu>
+                  <a-menu-item key="detail" @click="openDetail(record)">详情</a-menu-item>
+                  <a-menu-item
+                    key="retry"
+                    :disabled="!['failed', 'retrying'].includes(String(record?.status || ''))"
+                    @click="retryDelivery(record)"
+                  >
+                    重试
+                  </a-menu-item>
+                </a-menu>
+              </template>
+            </a-dropdown>
           </template>
         </template>
       </a-table>

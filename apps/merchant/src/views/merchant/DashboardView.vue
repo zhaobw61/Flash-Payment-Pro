@@ -278,7 +278,7 @@ const contractColumns = [
           <StatCard title="活跃项目" :value="stats.activeProjects" tone="ok" />
         </a-col>
         <a-col :xs="24" :sm="12" :lg="8">
-          <StatCard title="固定收款码" :value="stats.paymentLinks" tone="warm" />
+          <StatCard title="收款链接" :value="stats.paymentLinks" tone="warm" />
         </a-col>
         <a-col :xs="24" :sm="12" :lg="8">
           <StatCard title="待确认订单" :value="stats.pendingOrders" tone="warn" />

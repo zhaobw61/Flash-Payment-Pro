@@ -65,3 +65,10 @@
 2. 新增 GitHub Actions 工作流：`.github/workflows/deploy-server.yml`（push main 自动部署，支持手动触发）。
 3. 新增文档：`docs/common/github-server-auto-deploy.md`（含 Secrets/Variables 配置与回滚步骤）。
 4. 部署环境新增关键配置：`PUBLIC_WEB_BASE_URL`，用于后端返回完整支付/收款链接。
+
+## 8. 2026-03-26 新增：灵活金额/链币收款链接
+
+1. 支付链接新增 `mode=fixed|flexible`，其中 `flexible` 支持买家自主选择链路（项目）、币种（含原生币）和任意金额。
+2. 后端新增灵活模式公开下单能力：`POST /api/public/payment-links/:paymentLinkId/orders` 在灵活模式下接收 `projectId/token/amount` 参数创建真实订单。
+3. 商户端“固定收款”升级为“收款链接管理”，支持创建/编辑灵活模式链接并配置可选项目集合。
+4. 买家页 `/fixed-pay/:paymentLinkId` 升级为通用收款页：固定模式保持原行为，灵活模式新增链路/币种/金额选择后再进入签名支付。

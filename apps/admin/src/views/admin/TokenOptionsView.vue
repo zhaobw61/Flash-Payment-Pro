@@ -160,10 +160,15 @@ onMounted(loadChainOptions);
       >
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'action'">
-            <a-space>
-              <a-button size="small" @click="openDetail(record)">详情</a-button>
-              <a-button size="small" type="primary" ghost @click="openEdit(record)">编辑</a-button>
-            </a-space>
+            <a-dropdown trigger="click">
+              <a-button size="small">操作</a-button>
+              <template #overlay>
+                <a-menu>
+                  <a-menu-item key="detail" @click="openDetail(record)">详情</a-menu-item>
+                  <a-menu-item key="edit" @click="openEdit(record)">编辑</a-menu-item>
+                </a-menu>
+              </template>
+            </a-dropdown>
           </template>
         </template>
       </a-table>

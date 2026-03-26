@@ -5,23 +5,42 @@ import { normalizeDateRange, packPage, parsePagination } from "../utils/paginati
 import { getChainNetworkConfig } from "./ChainConfigService.js";
 import { toPublicWebUrl } from "../lib/UrlBuilder.js";
 
-function buildFixedEntryPath(paymentLinkId) {
+function buildCheckoutEntryPath(paymentLinkId) {
   return `/fixed-pay/${String(paymentLinkId || "").trim()}`;
 }
 
-function normalizeStoredFixedUrls(link) {
+function normalizeLinkMode(mode) {
+  const raw = String(mode || "").trim().toLowerCase();
+  if (raw === "flexible" || raw === "custom" || raw === "open") return "flexible";
+  return "fixed";
+}
+
+function normalizeProjectIds(projectId, projectIds = []) {
+  const normalized = new Set();
+  const primary = String(projectId || "").trim();
+  if (primary) normalized.add(primary);
+  for (const item of Array.isArray(projectIds) ? projectIds : []) {
+    const value = String(item || "").trim();
+    if (value) normalized.add(value);
+  }
+  return [...normalized];
+}
+
+function normalizeStoredCheckoutUrls(link) {
   if (!link) return link;
-  const fallbackPath = buildFixedEntryPath(link.paymentLinkId);
+  const fallbackPath = buildCheckoutEntryPath(link.paymentLinkId);
   return {
     ...link,
+    mode: normalizeLinkMode(link.mode),
+    projectIds: normalizeProjectIds(link.projectId, link.projectIds),
     checkoutUrl: String(link.checkoutUrl || "").trim() || fallbackPath,
     paymentUrl: String(link.paymentUrl || "").trim() || String(link.checkoutUrl || "").trim() || fallbackPath,
   };
 }
 
-function withPublicFixedUrls(link) {
+function withPublicCheckoutUrls(link) {
   if (!link) return link;
-  const normalized = normalizeStoredFixedUrls(link);
+  const normalized = normalizeStoredCheckoutUrls(link);
   const checkoutUrl = toPublicWebUrl(normalized.checkoutUrl);
   return {
     ...normalized,
@@ -87,7 +106,8 @@ export async function buildPayParams(project, source) {
  */
 export async function createFixedPriceLink(payload, project, merchantId) {
   const paymentLinkId = newId("plink");
-  const checkoutPath = buildFixedEntryPath(paymentLinkId);
+  const checkoutPath = buildCheckoutEntryPath(paymentLinkId);
+  const now = new Date().toISOString();
   const base = {
     paymentLinkId,
     merchantId,
@@ -107,7 +127,9 @@ export async function createFixedPriceLink(payload, project, merchantId) {
     inWallet: Boolean(payload.inWallet),
     recipient: payload.recipient || project.recipientAddress,
     status: "active",
-    createdAt: new Date().toISOString(),
+    createdAt: now,
+    updatedAt: now,
+    projectIds: normalizeProjectIds(payload.projectId, payload.projectIds),
     checkoutUrl: checkoutPath,
     // 固定收款场景下，paymentUrl 即固定入口地址（可长期复用），
     // 实际链上支付链接会在买家打开入口后动态生成。
@@ -115,7 +137,48 @@ export async function createFixedPriceLink(payload, project, merchantId) {
   };
 
   await PaymentLinkModel.create(base);
-  return withPublicFixedUrls(base);
+  return withPublicCheckoutUrls(base);
+}
+
+/**
+ * 创建可选链路/币种/金额支付链接。
+ * @param {object} payload 创建参数。
+ * @param {object} project 默认项目信息。
+ * @param {string} merchantId 商户ID。
+ * @returns {Promise<object>}
+ */
+export async function createFlexiblePriceLink(payload, project, merchantId) {
+  const paymentLinkId = newId("plink");
+  const checkoutPath = buildCheckoutEntryPath(paymentLinkId);
+  const now = new Date().toISOString();
+  const base = {
+    paymentLinkId,
+    merchantId,
+    projectId: payload.projectId,
+    chain: project.chain,
+    network: project.network,
+    mode: "flexible",
+    projectIds: normalizeProjectIds(payload.projectId, payload.projectIds),
+    name: payload.name,
+    amount: "0",
+    amountSun: "0",
+    token: "",
+    tokenAddress: "",
+    tokenDecimals: 0,
+    redirect: payload.redirect || "",
+    brand: payload.brand || project.brandName || "",
+    lang: payload.lang || "zh",
+    inWallet: Boolean(payload.inWallet),
+    recipient: payload.recipient || project.recipientAddress,
+    status: "active",
+    createdAt: now,
+    updatedAt: now,
+    checkoutUrl: checkoutPath,
+    paymentUrl: checkoutPath,
+  };
+
+  await PaymentLinkModel.create(base);
+  return withPublicCheckoutUrls(base);
 }
 
 /**
@@ -148,7 +211,7 @@ export async function listPaymentLinks(filters = {}, merchantId) {
     PaymentLinkModel.countDocuments(query).exec(),
   ]);
 
-  return packPage(items.map(withPublicFixedUrls), total, page, pageSize);
+  return packPage(items.map(withPublicCheckoutUrls), total, page, pageSize);
 }
 
 /**
@@ -158,7 +221,7 @@ export async function listPaymentLinks(filters = {}, merchantId) {
  */
 export async function getPaymentLink(paymentLinkId) {
   const link = await PaymentLinkModel.findOne({ paymentLinkId }).lean().exec();
-  return withPublicFixedUrls(link);
+  return withPublicCheckoutUrls(link);
 }
 
 /**
@@ -167,12 +230,13 @@ export async function getPaymentLink(paymentLinkId) {
  * @returns {Promise<object|null>}
  */
 export async function disablePaymentLink(paymentLinkId) {
+  const updatedAt = new Date().toISOString();
   const updated = await PaymentLinkModel.findOneAndUpdate(
     { paymentLinkId },
-    { $set: { status: "disabled" } },
+    { $set: { status: "disabled", updatedAt } },
     { new: true, lean: true },
   ).exec();
-  return withPublicFixedUrls(updated);
+  return withPublicCheckoutUrls(updated);
 }
 
 /**
@@ -181,12 +245,13 @@ export async function disablePaymentLink(paymentLinkId) {
  * @returns {Promise<object|null>}
  */
 export async function enablePaymentLink(paymentLinkId) {
+  const updatedAt = new Date().toISOString();
   const updated = await PaymentLinkModel.findOneAndUpdate(
     { paymentLinkId },
-    { $set: { status: "active" } },
+    { $set: { status: "active", updatedAt } },
     { new: true, lean: true },
   ).exec();
-  return withPublicFixedUrls(updated);
+  return withPublicCheckoutUrls(updated);
 }
 
 /**
@@ -203,20 +268,26 @@ export async function updatePaymentLink(paymentLinkId, patch = {}) {
     ...current,
     ...patch,
   };
+  const mode = normalizeLinkMode(next.mode);
+  const updatedAt = new Date().toISOString();
 
   const setPayload = {
+    mode,
+    projectId: next.projectId,
+    projectIds: normalizeProjectIds(next.projectId, next.projectIds),
     name: next.name,
-    amount: next.amount,
-    amountSun: next.amountSun,
-    token: next.token,
-    tokenAddress: next.tokenAddress,
-    tokenDecimals: Number(next.tokenDecimals || 0),
+    amount: mode === "fixed" ? next.amount : "0",
+    amountSun: mode === "fixed" ? next.amountSun : "0",
+    token: mode === "fixed" ? next.token : "",
+    tokenAddress: mode === "fixed" ? next.tokenAddress : "",
+    tokenDecimals: mode === "fixed" ? Number(next.tokenDecimals || 0) : 0,
     redirect: next.redirect || "",
+    updatedAt,
   };
   const updated = await PaymentLinkModel.findOneAndUpdate(
     { paymentLinkId },
     { $set: setPayload },
     { new: true, lean: true },
   ).exec();
-  return withPublicFixedUrls(updated);
+  return withPublicCheckoutUrls(updated);
 }

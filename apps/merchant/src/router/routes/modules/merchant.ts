@@ -36,7 +36,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('#/views/merchant/PaymentLinksView.vue'),
     meta: {
       icon: 'mdi:qrcode-scan',
-      title: '固定收款',
+      title: '收款链接',
     },
   },
   {
