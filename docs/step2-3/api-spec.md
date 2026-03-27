@@ -8,7 +8,7 @@
 - 原生代币 `TRX` 与 `TRC20`（如 USDT）
 - `shared` 公共合约模式
 - 资金托管 + 商户手动提款
-- 两种收款模式：`order`（按单支付）与 `fixed`（固定收款）
+- 收款模式：`order`（按单支付）与 `payment-link`（`fixed` 固定 / `flexible` 灵活）
 
 金额口径（重要）：
 
@@ -31,6 +31,7 @@
 - `shared`：共享合约模式。
 - `order`：按单支付，一次下单对应一次性 `paymentUrl`。
 - `fixed`：固定收款，长期入口为 `checkoutUrl`，每次支付由后端新建订单并返回新的 `paymentUrl`。
+- `flexible`：灵活收款，买家在收款页选择链路（项目）、币种（含原生币）与金额后创建订单。
 - 监听器（Listener）与扫块器（Scanner）：监听器负责控制与状态，扫块器负责区块扫描与事件入账。
 - `Webhook` 与“回调”：同一概念。
 - TRX 原生币：`token=""` 表示原生 TRX。
@@ -169,12 +170,12 @@ x-merchant-chain
 ### 6.7 查询 serial 是否已使用
 - `GET /api/tron/contracts/shared/serial-used?contractAddress=...&serialNo=...`
 
-## 7. 固定收款接口（fixed）
+## 7. 收款链接接口（fixed / flexible）
 
-### 7.1 商户创建固定收款码
+### 7.1 商户创建收款链接
 - `POST /api/payment-links`
 
-请求示例：
+`fixed` 请求示例：
 
 ```json
 {
@@ -186,59 +187,100 @@ x-merchant-chain
 }
 ```
 
+`flexible` 请求示例：
+
+```json
+{
+  "projectId": "proj_xxx",
+  "projectIds": ["proj_xxx", "proj_yyy"],
+  "mode": "flexible",
+  "name": "多链灵活收银台",
+  "redirect": "https://merchant.example.com/pay/success"
+}
+```
+
 返回重点字段：
 
-- `mode`（固定为 `fixed`，存储在 paymentLink）
+- `mode`（`fixed` 或 `flexible`）
 - `paymentLinkId`
 - `checkoutUrl`（固定入口，可长期复用）
 - `paymentUrl`（当前等同于 `checkoutUrl`）
+- `projectIds`（`flexible` 下为可选项目集合）
 
 金额说明：
 
-- `amount` 为商户输入的标准化展示金额。
-- `amountSun` 为按当前代币 `decimals` 换算后的最小单位金额。
+- `fixed`：`amount` 为商户输入的标准化展示金额，`amountSun` 为最小单位金额。
+- `flexible`：链接本身不固化金额与代币，实际金额和代币在买家下单时确定。
 
-### 7.2 商户查询固定收款码列表
+### 7.2 商户查询收款链接列表
 - `GET /api/payment-links?projectId=...`
 - 常用 query：`status/keyword/page/pageSize`
 
-### 7.3 买家侧读取固定收款信息（公开）
+### 7.3 买家侧读取收款链接信息（公开）
 - `GET /api/public/payment-links/:paymentLinkId`
 
 返回重点字段：
 
-- `mode`（固定为 `fixed`）
+- `mode`（`fixed` 或 `flexible`）
 - `paymentLinkId`
 - `name`
-- `amount`
-- `token`
+- `amount`（`fixed` 有值）
+- `token`（`fixed` 有值）
+- `projectOptions`（`flexible` 返回，含 `projectId/chain/network/tokenOptions`）
 - `checkoutUrl`
 - `merchantSupport`
 - `platformSupport`
 
-### 7.4 买家侧基于固定收款码创建新订单（公开）
+### 7.4 买家侧基于收款链接创建新订单（公开）
 - `POST /api/public/payment-links/:paymentLinkId/orders`
+
+`fixed` 请求体示例：
+
+```json
+{}
+```
+
+`flexible` 请求体示例：
+
+```json
+{
+  "projectId": "proj_xxx",
+  "chain": "tron",
+  "network": "nile",
+  "token": "USDT",
+  "tokenAddress": "TQn9Y2khEsLJW1ChVWFMSMeRDow5KcbLSE",
+  "amount": "2.25"
+}
+```
 
 返回重点字段：
 
-- `mode`（固定为 `fixed`）
+- `mode`（`fixed` 或 `flexible`）
 - `orderId`
-- `merchantOrderNo`（系统自动生成，固定前缀 `FL-...`）
+- `merchantOrderNo`（`fixed` 前缀 `FL-...`；`flexible` 前缀 `CL-...`）
 - `paymentUrl`（本次支付的一次性链接）
 - `fixedLinkId`
 - `merchantSupport`
 - `platformSupport`
 
-### 7.5 禁用固定收款码
+说明：
+
+1. `fixed` 下单不接受自定义 `projectId/token/amount`。
+2. `flexible` 下单必须传 `projectId/token/amount`，否则返回 `3006`（如 amount 缺失/非法）。
+3. `flexible` 仅允许在 `projectOptions` 暴露的活跃项目与币种范围内下单。
+
+### 7.5 禁用收款链接
 - `POST /api/payment-links/:paymentLinkId/disable`
 
-### 7.6 启用固定收款码
+### 7.6 启用收款链接
 - `POST /api/payment-links/:paymentLinkId/enable`
 - `PATCH /api/payment-links/:paymentLinkId/enable`（兼容）
 
-### 7.7 编辑固定收款码
+### 7.7 编辑收款链接
 - `PATCH /api/payment-links/:paymentLinkId`
-- 可更新字段：`name/amount/token/tokenAddress/redirect`
+- 可更新字段：
+  - `fixed`：`name/amount/token/tokenAddress/redirect`
+  - `flexible`：`name/projectId/projectIds/redirect`
 
 请求示例：
 
@@ -519,7 +561,8 @@ Webhook 执行口径补充：
 ## 15. 验收要求
 
 - 商户可独立完成：创建项目 -> 下单 -> 支付 -> 状态确认 -> Webhook 查询
-- 商户可独立完成：创建固定收款码 -> 买家打开 -> 自动创建新订单 -> 支付
+- 商户可独立完成：创建固定收款链接 -> 买家打开 -> 自动创建新订单 -> 支付
+- 商户可独立完成：创建灵活收款链接 -> 买家选择链路/币种/金额 -> 创建订单 -> 支付
 - 监听可稳定把订单从 `pending` 更新为 `confirmed`
 - 支付后资金进入合约托管余额
 - 支持商户提款与 owner 提手续费余额（新增目标）

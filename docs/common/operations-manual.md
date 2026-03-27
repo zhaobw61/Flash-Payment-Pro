@@ -35,9 +35,10 @@ npm run check:api
 ### 2.2 线上问题排查
 
 1. 下单失败：检查项目状态、代币配置、金额精度。
-2. 支付未确认：检查 scanner runtime、scanner batch、链上交易状态。
-3. 回调失败：检查 webhook delivery 列表与错误码，必要时重试。
-4. 提现失败：核对可提余额、手续费余额、txHash 与链上回执。
+2. 灵活收款创建订单失败：检查 `projectOptions` 是否为空、所选项目是否仍为 active、`amount` 是否为正数且精度合法。
+3. 支付未确认：检查 scanner runtime、scanner batch、链上交易状态。
+4. 回调失败：检查 webhook delivery 列表与错误码，必要时重试。
+5. 提现失败：核对可提余额、手续费余额、txHash 与链上回执。
 
 ## 3. 管理端操作 SOP
 
@@ -70,9 +71,10 @@ npm run check:api
 ## 5. 变更发布值班规范
 
 1. 发布前：执行 `npm run doctor` + `npm run test:backend`。
-2. 发布中：先 API 后 Scanner，观察 5-10 分钟错误率。
-3. 发布后：抽样验证创建订单、查询状态、webhook 到达、提现记录。
-4. 回滚条件：支付确认率异常、订单失败率突增、scanner 心跳中断。
+2. 发布前（支付链接专项）：执行 `npm run test:backend:webhook-types`，确认普通单/固定单/灵活单回调链路正常。
+3. 发布中：先 API 后 Scanner，观察 5-10 分钟错误率。
+4. 发布后：抽样验证创建订单、固定收款、灵活收款（链路/币种/金额选择）、查询状态、webhook 到达、提现记录。
+5. 回滚条件：支付确认率异常、订单失败率突增、scanner 心跳中断。
 
 ## 6. 应急处理策略
 

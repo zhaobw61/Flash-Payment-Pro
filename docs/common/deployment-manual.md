@@ -15,7 +15,7 @@
 ### 2.1 安装依赖
 
 ```bash
-npm install
+npm run install:all
 ```
 
 ### 2.2 配置服务端环境
@@ -37,10 +37,13 @@ npm install
 
 ## 3. 初始化配置中心
 
-### 3.1 导入 Tron Nile（当前默认）
+### 3.1 初始化策略（当前默认）
+
+1. 服务启动后会自动执行默认配置补齐（`chain_networks / chain_contracts / token_options`）。
+2. 若当前环境只允许 `tron/nile`，执行：
 
 ```bash
-npm run import:tron-env -w @flash-payment/api
+npm run db:disable-non-tron-nile
 ```
 
 ### 3.2 校验配置中心
@@ -124,12 +127,14 @@ bash scripts/ops/deploy-server.sh
 
 ```bash
 npm run test:backend
+npm run test:backend:webhook-types
 ```
 
 产物：
 
 1. `test/backend/TEST_REPORT.md`
 2. `test/backend/reports/latest.json`
+3. `test:backend:webhook-types` 直接在日志输出三类订单 webhook 校验结论（normal/fixed/flexible）。
 
 ## 7. 回滚流程
 
