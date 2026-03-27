@@ -1,9 +1,16 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 import { adminApi } from '#/api';
 import QueryTableSection from './components/QueryTableSection.vue';
 import JsonDetailModal from './components/JsonDetailModal.vue';
 import CopyTextValue from './components/CopyTextValue.vue';
+
+const props = defineProps({
+  embedded: {
+    type: Boolean,
+    default: false,
+  },
+});
 
 const loading = ref(false);
 const items = ref<any[]>([]);
@@ -41,6 +48,7 @@ const columns = [
   { title: '创建时间', dataIndex: 'createdAt', width: 180 },
   { title: '操作', key: 'actions', width: 110, fixed: 'right' },
 ];
+const tableTitle = computed(() => (props.embedded ? '一次性付款码列表' : '订单管理'));
 
 async function fetchList() {
   loading.value = true;
@@ -96,7 +104,7 @@ onMounted(fetchList);
 
 <template>
   <div class="merchant-page">
-    <QueryTableSection title="订单管理">
+    <QueryTableSection :title="tableTitle">
       <template #query>
         <a-space wrap>
           <a-input v-model:value="query.merchantId" placeholder="商户ID" allow-clear style="width: 180px" />

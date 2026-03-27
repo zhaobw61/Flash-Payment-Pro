@@ -1,10 +1,21 @@
 <script setup lang="ts">
-import { h, onMounted, reactive, ref } from 'vue';
+import { computed, h, onMounted, reactive, ref, watch } from 'vue';
 import { Tag, message } from 'ant-design-vue';
 
 import { adminApi } from '#/api';
 import JsonDetailModal from './components/JsonDetailModal.vue';
 import QueryTableSection from './components/QueryTableSection.vue';
+
+const props = defineProps({
+  embedded: {
+    type: Boolean,
+    default: false,
+  },
+  modePreset: {
+    type: String,
+    default: '',
+  },
+});
 
 const loading = ref(false);
 const items = ref<any[]>([]);
@@ -36,6 +47,15 @@ const columns = [
   { title: '名称', dataIndex: 'name', width: 180 },
   { title: '商户ID', dataIndex: ['merchant', 'merchantId'], width: 180 },
   { title: '项目ID', dataIndex: 'projectId', width: 180 },
+  {
+    title: '模式',
+    dataIndex: 'mode',
+    width: 120,
+    customRender: ({ text }: any) =>
+      h(Tag, { color: String(text || '').toLowerCase() === 'flexible' ? 'gold' : 'blue' }, () =>
+        String(text || '').toLowerCase() === 'flexible' ? '动态费用' : '固定费用',
+      ),
+  },
   { title: '金额', dataIndex: 'amount', width: 90 },
   { title: '代币', dataIndex: 'token', width: 100, customRender: ({ text }: any) => text || 'TRX' },
   {
@@ -52,6 +72,21 @@ const columns = [
     width: 140,
   },
 ];
+
+const forcedMode = computed(() => {
+  const normalized = String(props.modePreset || '').trim().toLowerCase();
+  if (normalized === 'flexible') return 'flexible';
+  if (normalized === 'fixed') return 'fixed';
+  return '';
+});
+const tableTitle = computed(() => {
+  if (forcedMode.value === 'fixed') return '固定费用链接';
+  if (forcedMode.value === 'flexible') return '动态费用链接';
+  return '收款码管理';
+});
+const visibleColumns = computed(() =>
+  forcedMode.value ? columns.filter((column: any) => column.dataIndex !== 'mode') : columns,
+);
 
 function viewDetail(record: any) {
   currentDetail.value = buildPaymentLinkDetail(record);
@@ -93,7 +128,10 @@ function buildPaymentLinkDetail(record: any = {}) {
 async function fetchList() {
   loading.value = true;
   try {
-    const pageData = await adminApi.listPaymentLinks(query);
+    const pageData = await adminApi.listPaymentLinks({
+      ...query,
+      mode: forcedMode.value || undefined,
+    });
     items.value = pageData.items || [];
     total.value = Number(pageData.total || 0);
   } finally {
@@ -125,11 +163,19 @@ function resetQuery() {
 }
 
 onMounted(fetchList);
+
+watch(
+  () => forcedMode.value,
+  () => {
+    query.page = 1;
+    fetchList();
+  },
+);
 </script>
 
 <template>
   <div class="merchant-page">
-    <QueryTableSection title="收款码管理">
+    <QueryTableSection :title="tableTitle">
       <template #query>
         <a-space wrap>
           <a-input v-model:value="query.merchantId" placeholder="商户ID" allow-clear style="width: 180px" />
@@ -149,7 +195,7 @@ onMounted(fetchList);
       </template>
 
       <a-table
-        :columns="columns"
+        :columns="visibleColumns"
         :data-source="items"
         :loading="loading"
         row-key="paymentLinkId"

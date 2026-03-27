@@ -8,6 +8,13 @@ import FormActionModal from "#/views/merchant/components/FormActionModal.vue";
 import JsonDetailModal from "#/views/merchant/components/JsonDetailModal.vue";
 import QueryTableSection from "#/views/merchant/components/QueryTableSection.vue";
 
+const props = defineProps({
+  embedded: {
+    type: Boolean,
+    default: false,
+  },
+});
+
 const loading = ref(false);
 const creating = ref(false);
 const projects = ref([]);
@@ -231,6 +238,15 @@ const tokenSelectOptions = computed(() =>
     value: item.code,
   })),
 );
+const pageTitle = computed(() => (props.embedded ? "一次性付款码" : "订单运营台"));
+const pageDescription = computed(() =>
+  props.embedded
+    ? "针对一次性支付场景创建订单和支付链接，适合临时收款。"
+    : "面向按单支付场景，完成订单创建、状态跟踪与支付链接分发。",
+);
+const tableTitle = computed(() => (props.embedded ? "一次性付款码列表" : "订单列表"));
+const createButtonText = computed(() => (props.embedded ? "新建一次性付款码" : "新建订单"));
+const createModalTitle = computed(() => (props.embedded ? "新建一次性付款码" : "新建订单"));
 
 const columns = [
   { title: "订单ID", dataIndex: "orderId", key: "orderId", width: 240 },
@@ -268,12 +284,12 @@ watch(
 <template>
   <div class="page">
     <a-space direction="vertical" size="large" style="width: 100%">
-      <section class="page-hero page-hero--orders">
-        <h2 class="page-hero-title">订单运营台</h2>
-        <p class="page-hero-desc">面向按单支付场景，完成订单创建、状态跟踪与支付链接分发。</p>
+      <section v-if="!props.embedded" class="page-hero page-hero--orders">
+        <h2 class="page-hero-title">{{ pageTitle }}</h2>
+        <p class="page-hero-desc">{{ pageDescription }}</p>
       </section>
 
-      <QueryTableSection title="订单列表">
+      <QueryTableSection :title="tableTitle">
         <template #query>
           <a-form-item label="项目">
             <a-select
@@ -309,7 +325,7 @@ watch(
           </a-form-item>
         </template>
         <template #queryActions>
-          <a-button type="primary" @click="openCreateModal">新建订单</a-button>
+          <a-button type="primary" @click="openCreateModal">{{ createButtonText }}</a-button>
           <a-button type="primary" @click="loadOrders({ page: 1 })">查询</a-button>
           <a-button @click="resetFilters">重置</a-button>
         </template>
@@ -357,7 +373,7 @@ watch(
 
     <FormActionModal
       v-model:open="createOpen"
-      title="新建订单"
+      :title="createModalTitle"
       :loading="creating"
       ok-text="创建"
       @submit="createOrder"

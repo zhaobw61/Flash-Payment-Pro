@@ -189,6 +189,7 @@ export async function createFlexiblePriceLink(payload, project, merchantId) {
  */
 export async function listPaymentLinks(filters = {}, merchantId) {
   const query = { merchantId };
+  if (filters.mode) query.mode = normalizeLinkMode(filters.mode);
   if (filters.chain) query.chain = String(filters.chain).trim();
   if (filters.network) query.network = String(filters.network).trim();
   if (filters.projectId) query.projectId = filters.projectId;

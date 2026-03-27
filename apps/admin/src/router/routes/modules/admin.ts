@@ -31,12 +31,22 @@ const routes: RouteRecordRaw[] = [
     },
   },
   {
+    name: 'AdminPaymentCenter',
+    path: '/admin/payment-center',
+    component: () => import('#/views/admin/PaymentCenterView.vue'),
+    meta: {
+      icon: 'mdi:cash-register',
+      title: '收款中心',
+    },
+  },
+  {
     name: 'AdminOrders',
     path: '/admin/orders',
     component: () => import('#/views/admin/OrdersView.vue'),
     meta: {
       icon: 'mdi:cart-outline',
       title: '订单管理',
+      hideInMenu: true,
     },
   },
   {
@@ -46,6 +56,7 @@ const routes: RouteRecordRaw[] = [
     meta: {
       icon: 'mdi:qrcode',
       title: '收款码管理',
+      hideInMenu: true,
     },
   },
   {

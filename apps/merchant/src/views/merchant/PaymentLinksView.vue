@@ -9,6 +9,17 @@ import FormActionModal from "#/views/merchant/components/FormActionModal.vue";
 import JsonDetailModal from "#/views/merchant/components/JsonDetailModal.vue";
 import QueryTableSection from "#/views/merchant/components/QueryTableSection.vue";
 
+const props = defineProps({
+  embedded: {
+    type: Boolean,
+    default: false,
+  },
+  modePreset: {
+    type: String,
+    default: "",
+  },
+});
+
 const loading = ref(false);
 const submitting = ref(false);
 const projects = ref([]);
@@ -83,6 +94,10 @@ function modeLabel(mode) {
   return String(mode || "").trim().toLowerCase() === "flexible" ? "灵活金额/链币" : "固定金额";
 }
 
+function normalizeMode(mode) {
+  return String(mode || "").trim().toLowerCase() === "flexible" ? "flexible" : "fixed";
+}
+
 function normalizeProjectIdList(primaryProjectId, projectIds = []) {
   const set = new Set();
   const primary = String(primaryProjectId || "").trim();
@@ -124,6 +139,7 @@ async function loadLinks(params = {}) {
   try {
     const [dateFromRaw, dateToRaw] = filter.dateRange || [];
     const resp = await merchantApi.listPaymentLinks({
+      mode: forcedMode.value || undefined,
       projectId: filter.projectId || undefined,
       status: filter.status || undefined,
       keyword: filter.keyword || undefined,
@@ -146,7 +162,7 @@ async function createLink() {
     message.warning("请填写完整收款配置");
     return;
   }
-  const mode = String(form.mode || "fixed").trim().toLowerCase() === "flexible" ? "flexible" : "fixed";
+  const mode = forcedMode.value || normalizeMode(form.mode);
   const projectIds = normalizeProjectIdList(form.projectId, form.projectIds);
   if (mode === "fixed" && !String(form.amount || "").trim()) {
     message.warning("固定金额模式必须填写金额");
@@ -191,7 +207,7 @@ async function updateLink() {
     message.warning("请填写完整收款配置");
     return;
   }
-  const mode = String(editForm.mode || "fixed").trim().toLowerCase() === "flexible" ? "flexible" : "fixed";
+  const mode = forcedMode.value || normalizeMode(editForm.mode);
   const projectIds = normalizeProjectIdList(editForm.projectId, editForm.projectIds);
   if (mode === "fixed" && !String(editForm.amount || "").trim()) {
     message.warning("固定金额模式必须填写金额");
@@ -265,6 +281,9 @@ function openDetail(record) {
 
 function openCreateModal() {
   createdLink.value = null;
+  if (forcedMode.value) {
+    form.mode = forcedMode.value;
+  }
   createOpen.value = true;
 }
 
@@ -303,6 +322,9 @@ function handleTableChange(pagination) {
 function continueCreate() {
   createdLink.value = null;
   form.name = "";
+  if (forcedMode.value) {
+    form.mode = forcedMode.value;
+  }
 }
 
 function openCheckoutUrl(url) {
@@ -363,6 +385,37 @@ const projectSelectOptions = computed(() =>
   projects.value.map((x) => ({ label: `${x.name} (${x.projectId})`, value: x.projectId })),
 );
 
+const forcedMode = computed(() => {
+  const normalized = String(props.modePreset || "").trim().toLowerCase();
+  if (normalized === "flexible") return "flexible";
+  if (normalized === "fixed") return "fixed";
+  return "";
+});
+const pageTitle = computed(() => {
+  if (forcedMode.value === "fixed") return "固定费用收款";
+  if (forcedMode.value === "flexible") return "动态费用收款";
+  return "收款链接管理";
+});
+const pageDescription = computed(() => {
+  if (forcedMode.value === "fixed") return "集中维护固定金额的长期收款入口。";
+  if (forcedMode.value === "flexible") return "集中维护可选链路、可选币种与自定义金额的长期收款入口。";
+  return "支持固定金额与灵活链币金额两种模式，统一管理长期有效的支付入口。";
+});
+const tableTitle = computed(() => {
+  if (forcedMode.value === "fixed") return "固定费用链接";
+  if (forcedMode.value === "flexible") return "动态费用链接";
+  return "收款链接列表";
+});
+const createButtonText = computed(() => {
+  if (forcedMode.value === "fixed") return "新建固定费用链接";
+  if (forcedMode.value === "flexible") return "新建动态费用链接";
+  return "新建收款链接";
+});
+const createModalTitle = computed(() => createButtonText.value);
+const visibleColumns = computed(() =>
+  forcedMode.value ? columns.filter((column) => column.key !== "mode") : columns,
+);
+
 const tokenSelectOptions = computed(() =>
   tokenOptions.value.map((item) => ({
     label: item.isNative
@@ -391,6 +444,9 @@ const columns = [
 ];
 
 onMounted(async () => {
+  if (forcedMode.value) {
+    form.mode = forcedMode.value;
+  }
   await loadProjects();
   await loadTokenOptions({
     chain: selectedProject.value?.chain,
@@ -398,6 +454,18 @@ onMounted(async () => {
   });
   await loadLinks();
 });
+
+watch(
+  () => forcedMode.value,
+  (mode) => {
+    if (!mode) return;
+    form.mode = mode;
+    if (createOpen.value) {
+      form.mode = mode;
+    }
+    loadLinks({ page: 1 });
+  },
+);
 
 watch(
   () => form.projectId,
@@ -413,6 +481,10 @@ watch(
 watch(
   () => form.mode,
   () => {
+    if (forcedMode.value && form.mode !== forcedMode.value) {
+      form.mode = forcedMode.value;
+      return;
+    }
     if (String(form.mode || "").trim().toLowerCase() === "flexible") {
       form.projectIds = normalizeProjectIdList(form.projectId, form.projectIds);
     }
@@ -436,12 +508,12 @@ watch(
 <template>
   <div class="page">
     <a-space direction="vertical" size="large" style="width: 100%">
-      <section class="page-hero page-hero--links">
-        <h2 class="page-hero-title">收款链接管理</h2>
-        <p class="page-hero-desc">支持固定金额与灵活链币金额两种模式，统一管理长期有效的支付入口。</p>
+      <section v-if="!props.embedded" class="page-hero page-hero--links">
+        <h2 class="page-hero-title">{{ pageTitle }}</h2>
+        <p class="page-hero-desc">{{ pageDescription }}</p>
       </section>
 
-      <QueryTableSection title="收款链接列表">
+      <QueryTableSection :title="tableTitle">
         <template #query>
           <a-form-item label="项目">
             <a-select
@@ -477,13 +549,13 @@ watch(
           </a-form-item>
         </template>
         <template #queryActions>
-          <a-button type="primary" @click="openCreateModal">新建收款链接</a-button>
+          <a-button type="primary" @click="openCreateModal">{{ createButtonText }}</a-button>
           <a-button type="primary" @click="loadLinks({ page: 1 })">查询</a-button>
           <a-button @click="resetFilters">重置</a-button>
         </template>
 
         <a-table
-          :columns="columns"
+          :columns="visibleColumns"
           :data-source="links"
           :loading="loading"
           row-key="paymentLinkId"
@@ -546,7 +618,7 @@ watch(
 
     <FormActionModal
       v-model:open="createOpen"
-      title="新建收款链接"
+      :title="createModalTitle"
       :loading="submitting"
       ok-text="创建"
       @submit="createLink"
@@ -559,8 +631,11 @@ watch(
             </a-form-item>
           </a-col>
           <a-col :xs="24" :md="12">
-            <a-form-item label="收款模式" required>
+            <a-form-item v-if="!forcedMode" label="收款模式" required>
               <a-select v-model:value="form.mode" :options="linkModeOptions" />
+            </a-form-item>
+            <a-form-item v-else label="收款模式">
+              <a-input :value="modeLabel(forcedMode)" disabled />
             </a-form-item>
           </a-col>
           <a-col :xs="24" :md="12">

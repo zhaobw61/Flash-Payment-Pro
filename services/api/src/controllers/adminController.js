@@ -581,10 +581,12 @@ export async function getAdminProjects(req, res) {
 export async function getAdminPaymentLinks(req, res) {
   const { page, pageSize, skip } = parsePagination(req.query || {}, { page: 1, pageSize: 20, maxPageSize: 200 });
   const query = {};
+  const mode = String(req.query?.mode || "").trim().toLowerCase();
   const status = String(req.query?.status || "").trim();
   const projectId = String(req.query?.projectId || "").trim();
   const merchantId = String(req.query?.merchantId || "").trim();
   const keywordRegex = toRegex(req.query?.keyword);
+  if (mode) query.mode = mode === "flexible" ? "flexible" : "fixed";
   if (status) query.status = status;
   if (projectId) query.projectId = projectId;
   if (merchantId) query.merchantId = merchantId;

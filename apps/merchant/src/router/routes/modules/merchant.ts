@@ -22,12 +22,22 @@ const routes: RouteRecordRaw[] = [
     },
   },
   {
+    name: 'MerchantPaymentCenter',
+    path: '/merchant/payment-center',
+    component: () => import('#/views/merchant/PaymentCenterView.vue'),
+    meta: {
+      icon: 'mdi:cash-register',
+      title: '收款中心',
+    },
+  },
+  {
     name: 'MerchantOrders',
     path: '/merchant/orders',
     component: () => import('#/views/merchant/OrdersView.vue'),
     meta: {
       icon: 'mdi:cart-outline',
       title: '订单管理',
+      hideInMenu: true,
     },
   },
   {
@@ -37,6 +47,7 @@ const routes: RouteRecordRaw[] = [
     meta: {
       icon: 'mdi:qrcode-scan',
       title: '收款链接',
+      hideInMenu: true,
     },
   },
   {
