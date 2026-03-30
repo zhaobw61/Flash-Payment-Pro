@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-03-26T03:46:23.138Z",
-  "durationMs": 33773,
+  "generatedAt": "2026-03-30T10:49:51.329Z",
+  "durationMs": 26865,
   "apiBase": "http://127.0.0.1:3000",
   "defaultScope": {
     "chain": "tron",
@@ -44,7 +44,7 @@
         "sort": 1,
         "status": "active",
         "symbol": "TRX",
-        "updatedAt": "2026-03-26T03:45:55.041Z"
+        "updatedAt": "2026-03-30T10:49:30.401Z"
       },
       {
         "_id": "69c0ad9216ab9b1c945dc387",
@@ -83,7 +83,7 @@
         "isDefault": true,
         "sort": 100,
         "createdAt": "2026-03-23T03:03:48.340Z",
-        "updatedAt": "2026-03-26T03:45:54.654Z"
+        "updatedAt": "2026-03-30T10:49:29.781Z"
       }
     ],
     "scannerTasks": [
@@ -114,7 +114,7 @@
     {
       "label": "system.config",
       "status": "passed",
-      "durationMs": 288,
+      "durationMs": 498,
       "detail": {
         "chain": "tron",
         "network": "nile",
@@ -153,7 +153,7 @@
             "sort": 1,
             "status": "active",
             "symbol": "TRX",
-            "updatedAt": "2026-03-26T03:45:55.041Z"
+            "updatedAt": "2026-03-30T10:49:30.401Z"
           },
           {
             "_id": "69c0ad9216ab9b1c945dc387",
@@ -192,7 +192,7 @@
             "isDefault": true,
             "sort": 100,
             "createdAt": "2026-03-23T03:03:48.340Z",
-            "updatedAt": "2026-03-26T03:45:54.654Z"
+            "updatedAt": "2026-03-30T10:49:29.781Z"
           }
         ],
         "scannerTasks": [
@@ -217,7 +217,7 @@
     {
       "label": "system.chains",
       "status": "passed",
-      "durationMs": 92,
+      "durationMs": 93,
       "detail": [
         {
           "chain": "tron",
@@ -232,7 +232,7 @@
           "isDefault": true,
           "sort": 100,
           "createdAt": "2026-03-23T03:03:48.340Z",
-          "updatedAt": "2026-03-26T03:45:54.654Z"
+          "updatedAt": "2026-03-30T10:49:29.781Z"
         }
       ]
     },
@@ -255,7 +255,7 @@
           "sort": 1,
           "status": "active",
           "symbol": "TRX",
-          "updatedAt": "2026-03-26T03:45:55.041Z"
+          "updatedAt": "2026-03-30T10:49:30.401Z"
         },
         {
           "_id": "69c0ad9216ab9b1c945dc387",
@@ -278,19 +278,19 @@
     {
       "label": "auth.challenge-login",
       "status": "passed",
-      "durationMs": 1243,
+      "durationMs": 1182,
       "detail": {
-        "merchantId": "mch_be6ebf8709a9"
+        "merchantId": "mch_7d3e064cffaa"
       }
     },
     {
       "label": "merchant.project.create",
       "status": "passed",
-      "durationMs": 906,
+      "durationMs": 636,
       "detail": {
-        "projectId": "proj_518406a9785b",
-        "merchantId": "mch_be6ebf8709a9",
-        "name": "autotest-project-1774496756765",
+        "projectId": "proj_db1374d29f76",
+        "merchantId": "mch_7d3e064cffaa",
+        "name": "autotest-project-1774867770875",
         "chain": "tron",
         "network": "nile",
         "contractType": "shared_payment",
@@ -301,17 +301,17 @@
         "brandName": "",
         "supportEmail": "merchant-autotest@example.com",
         "supportTelegram": "@autotestmerchant",
-        "signerAddress": "TTMRx6ydif3Q4zE2vw61doPa7zTDtpVnkG",
-        "recipientAddress": "TTMRx6ydif3Q4zE2vw61doPa7zTDtpVnkG",
+        "signerAddress": "TKBCDZGebULdQKuX4xWt8nz5Ln1gVBuouN",
+        "recipientAddress": "TKBCDZGebULdQKuX4xWt8nz5Ln1gVBuouN",
         "contractAddress": "TTr9ivBw9GN1RjRkzRwBDxQyV3J6s15dzq",
-        "createdAt": "2026-03-26T03:45:59.413Z",
-        "updatedAt": "2026-03-26T03:45:59.413Z"
+        "createdAt": "2026-03-30T10:49:33.403Z",
+        "updatedAt": "2026-03-30T10:49:33.403Z"
       }
     },
     {
       "label": "merchant.project.list",
       "status": "passed",
-      "durationMs": 409,
+      "durationMs": 188,
       "detail": {
         "total": 1
       }
@@ -319,15 +319,15 @@
     {
       "label": "merchant.project.patch",
       "status": "passed",
-      "durationMs": 379,
+      "durationMs": 391,
       "detail": {
-        "projectId": "proj_518406a9785b"
+        "projectId": "proj_db1374d29f76"
       }
     },
     {
       "label": "merchant.project.credentials",
       "status": "passed",
-      "durationMs": 1369,
+      "durationMs": 860,
       "detail": {
         "hasApiKey": false,
         "hasRotatedSecret": false
@@ -336,15 +336,15 @@
     {
       "label": "merchant.order.create",
       "status": "passed",
-      "durationMs": 2526,
+      "durationMs": 1252,
       "detail": {
         "mode": "order",
-        "orderId": "ord_9abcd5a94399",
-        "merchantId": "mch_be6ebf8709a9",
-        "projectId": "proj_518406a9785b",
+        "orderId": "ord_1d4d598fb66a",
+        "merchantId": "mch_7d3e064cffaa",
+        "projectId": "proj_db1374d29f76",
         "chain": "tron",
         "network": "nile",
-        "merchantOrderNo": "MNO-1774496756765",
+        "merchantOrderNo": "MNO-1774867770875",
         "token": "USDT",
         "tokenAddress": "TXYZopYRdj2D9XRtbG411XZZ3kM5VkAeBf",
         "tokenDecimals": 6,
@@ -354,25 +354,25 @@
         "status": "pending",
         "expiredAt": null,
         "redirect": "",
-        "createdAt": "2026-03-26T03:46:03.487Z",
-        "updatedAt": "2026-03-26T03:46:03.487Z",
-        "signature": "0x2f769550eb961e6aacec55f372b276d2b2ca80a6cc0b13ded7c398364736e0fb39ad825a65fd5bdb2822e539ba0a28c48efc9f6e39463a58db95dedc81dab2c51b",
+        "createdAt": "2026-03-30T10:49:35.814Z",
+        "updatedAt": "2026-03-30T10:49:35.814Z",
+        "signature": "0x2200045283fa02daada7ffdd404806ecd0a3ba01886b9fae4151b583692ba9834a75b57af664bfb368ed916cc30b99367213ce678c05e7d42f498be8ba8b33cd1c",
         "paymentRequest": {
-          "projectId": "proj_518406a9785b",
-          "recipient": "TTMRx6ydif3Q4zE2vw61doPa7zTDtpVnkG",
+          "projectId": "proj_db1374d29f76",
+          "recipient": "TKBCDZGebULdQKuX4xWt8nz5Ln1gVBuouN",
           "token": "USDT",
           "amount": "1500000",
-          "serialNo": "MNO-1774496756765",
-          "deadline": 1774498563
+          "serialNo": "MNO-1774867770875",
+          "deadline": 1774869576
         },
         "payParams": {
           "chainId": "3448148188",
           "contractAddress": "TTr9ivBw9GN1RjRkzRwBDxQyV3J6s15dzq",
-          "projectId": "proj_518406a9785b",
-          "recipient": "TTMRx6ydif3Q4zE2vw61doPa7zTDtpVnkG",
+          "projectId": "proj_db1374d29f76",
+          "recipient": "TKBCDZGebULdQKuX4xWt8nz5Ln1gVBuouN",
           "amount": "1500000",
-          "serialNo": "MNO-1774496756765",
-          "deadline": 1774498563,
+          "serialNo": "MNO-1774867770875",
+          "deadline": 1774869576,
           "token": "USDT",
           "tokenAddress": "TXYZopYRdj2D9XRtbG411XZZ3kM5VkAeBf",
           "tokenDecimals": 6,
@@ -382,7 +382,7 @@
           "lang": "zh",
           "in_wallet": "1"
         },
-        "paymentUrl": "http://43.160.196.242:8080/pay?chainId=3448148188&contractAddress=TTr9ivBw9GN1RjRkzRwBDxQyV3J6s15dzq&projectId=proj_518406a9785b&recipient=TTMRx6ydif3Q4zE2vw61doPa7zTDtpVnkG&amount=1500000&serialNo=MNO-1774496756765&deadline=1774498563&token=USDT&tokenAddress=TXYZopYRdj2D9XRtbG411XZZ3kM5VkAeBf&tokenDecimals=6&displayAmount=1.5&brand=flash-payment&lang=zh&in_wallet=1&signature=0x2f769550eb961e6aacec55f372b276d2b2ca80a6cc0b13ded7c398364736e0fb39ad825a65fd5bdb2822e539ba0a28c48efc9f6e39463a58db95dedc81dab2c51b&flow=order&merchantSupportEmail=merchant-autotest%40example.com&merchantSupportTelegram=%40autotestmerchant_v2",
+        "paymentUrl": "http://43.160.196.242:8080/pay?chainId=3448148188&contractAddress=TTr9ivBw9GN1RjRkzRwBDxQyV3J6s15dzq&projectId=proj_db1374d29f76&recipient=TKBCDZGebULdQKuX4xWt8nz5Ln1gVBuouN&amount=1500000&serialNo=MNO-1774867770875&deadline=1774869576&token=USDT&tokenAddress=TXYZopYRdj2D9XRtbG411XZZ3kM5VkAeBf&tokenDecimals=6&displayAmount=1.5&brand=flash-payment&lang=zh&in_wallet=1&signature=0x2200045283fa02daada7ffdd404806ecd0a3ba01886b9fae4151b583692ba9834a75b57af664bfb368ed916cc30b99367213ce678c05e7d42f498be8ba8b33cd1c&flow=order&merchantSupportEmail=merchant-autotest%40example.com&merchantSupportTelegram=%40autotestmerchant_v2",
         "merchantSupport": {
           "email": "merchant-autotest@example.com",
           "telegram": "@autotestmerchant_v2"
@@ -398,23 +398,23 @@
     {
       "label": "merchant.order.query",
       "status": "passed",
-      "durationMs": 518,
+      "durationMs": 475,
       "detail": {
-        "orderId": "ord_9abcd5a94399"
+        "orderId": "ord_1d4d598fb66a"
       }
     },
     {
       "label": "merchant.payment-link.create",
       "status": "passed",
-      "durationMs": 1477,
+      "durationMs": 633,
       "detail": {
-        "paymentLinkId": "plink_98fdbf2d61e9",
-        "merchantId": "mch_be6ebf8709a9",
-        "projectId": "proj_518406a9785b",
+        "paymentLinkId": "plink_8ab8fb403252",
+        "merchantId": "mch_7d3e064cffaa",
+        "projectId": "proj_db1374d29f76",
         "chain": "tron",
         "network": "nile",
         "mode": "fixed",
-        "name": "autotest-fixed-link-1774496756765",
+        "name": "autotest-fixed-link-1774867770875",
         "amount": "1",
         "amountSun": "1000000",
         "token": "USDT",
@@ -424,40 +424,40 @@
         "brand": "",
         "lang": "zh",
         "inWallet": false,
-        "recipient": "TTMRx6ydif3Q4zE2vw61doPa7zTDtpVnkG",
+        "recipient": "TKBCDZGebULdQKuX4xWt8nz5Ln1gVBuouN",
         "status": "active",
-        "createdAt": "2026-03-26T03:46:05.783Z",
-        "updatedAt": "2026-03-26T03:46:05.783Z",
+        "createdAt": "2026-03-30T10:49:37.207Z",
+        "updatedAt": "2026-03-30T10:49:37.207Z",
         "projectIds": [
-          "proj_518406a9785b"
+          "proj_db1374d29f76"
         ],
-        "checkoutUrl": "http://43.160.196.242:8080/fixed-pay/plink_98fdbf2d61e9",
-        "paymentUrl": "http://43.160.196.242:8080/fixed-pay/plink_98fdbf2d61e9"
+        "checkoutUrl": "http://43.160.196.242:8080/fixed-pay/plink_8ab8fb403252",
+        "paymentUrl": "http://43.160.196.242:8080/fixed-pay/plink_8ab8fb403252"
       }
     },
     {
       "label": "merchant.payment-link.query",
       "status": "passed",
-      "durationMs": 1024,
+      "durationMs": 1013,
       "detail": {
-        "paymentLinkId": "plink_98fdbf2d61e9"
+        "paymentLinkId": "plink_8ab8fb403252"
       }
     },
     {
       "label": "merchant.payment-link.flexible.create",
       "status": "passed",
-      "durationMs": 513,
+      "durationMs": 773,
       "detail": {
-        "paymentLinkId": "plink_fd7155ad7844",
-        "merchantId": "mch_be6ebf8709a9",
-        "projectId": "proj_518406a9785b",
+        "paymentLinkId": "plink_7875dca66543",
+        "merchantId": "mch_7d3e064cffaa",
+        "projectId": "proj_db1374d29f76",
         "chain": "tron",
         "network": "nile",
         "mode": "flexible",
         "projectIds": [
-          "proj_518406a9785b"
+          "proj_db1374d29f76"
         ],
-        "name": "autotest-flex-link-1774496756765",
+        "name": "autotest-flex-link-1774867770875",
         "amount": "0",
         "amountSun": "0",
         "token": "",
@@ -467,32 +467,32 @@
         "brand": "",
         "lang": "zh",
         "inWallet": false,
-        "recipient": "TTMRx6ydif3Q4zE2vw61doPa7zTDtpVnkG",
+        "recipient": "TKBCDZGebULdQKuX4xWt8nz5Ln1gVBuouN",
         "status": "active",
-        "createdAt": "2026-03-26T03:46:07.655Z",
-        "updatedAt": "2026-03-26T03:46:07.655Z",
-        "checkoutUrl": "http://43.160.196.242:8080/fixed-pay/plink_fd7155ad7844",
-        "paymentUrl": "http://43.160.196.242:8080/fixed-pay/plink_fd7155ad7844"
+        "createdAt": "2026-03-30T10:49:38.993Z",
+        "updatedAt": "2026-03-30T10:49:38.993Z",
+        "checkoutUrl": "http://43.160.196.242:8080/fixed-pay/plink_7875dca66543",
+        "paymentUrl": "http://43.160.196.242:8080/fixed-pay/plink_7875dca66543"
       }
     },
     {
       "label": "merchant.payment-link.flexible.query-and-order",
       "status": "passed",
-      "durationMs": 5485,
+      "durationMs": 3841,
       "detail": {
-        "paymentLinkId": "plink_fd7155ad7844",
-        "projectId": "proj_518406a9785b",
+        "paymentLinkId": "plink_7875dca66543",
+        "projectId": "proj_db1374d29f76",
         "dynamicToken": "USDT",
         "nativeToken": "TRX",
-        "dynamicOrderId": "ord_a2cebe5653cc",
-        "nativeOrderId": "ord_9df12d4383ac",
+        "dynamicOrderId": "ord_91bb9dd1e27f",
+        "nativeOrderId": "ord_cf154cf1573b",
         "invalidAmountCode": 3006
       }
     },
     {
       "label": "merchant.payments",
       "status": "passed",
-      "durationMs": 963,
+      "durationMs": 403,
       "detail": {
         "total": 0
       }
@@ -500,7 +500,7 @@
     {
       "label": "merchant.webhook",
       "status": "passed",
-      "durationMs": 2387,
+      "durationMs": 1439,
       "detail": {
         "webhookEnabled": true,
         "deliveries": 0
@@ -509,7 +509,7 @@
     {
       "label": "merchant.settlement",
       "status": "passed",
-      "durationMs": 3065,
+      "durationMs": 2851,
       "detail": {
         "balanceTokens": 2,
         "withdrawals": 0
@@ -518,7 +518,7 @@
     {
       "label": "public.payment-history",
       "status": "passed",
-      "durationMs": 1362,
+      "durationMs": 1170,
       "detail": {
         "total": 0
       }
@@ -526,7 +526,7 @@
     {
       "label": "tron.scanner-endpoints",
       "status": "passed",
-      "durationMs": 400,
+      "durationMs": 1423,
       "detail": {
         "runtimeCount": 0
       }
@@ -534,9 +534,9 @@
     {
       "label": "admin.auth-and-endpoints",
       "status": "passed",
-      "durationMs": 1732,
+      "durationMs": 1114,
       "detail": {
-        "adminUsername": "autoadmin_1774496756765"
+        "adminUsername": "autoadmin_1774867770875"
       }
     }
   ]
